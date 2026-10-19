@@ -19,7 +19,7 @@ A Firestore transaction creates a missing profile exactly once and updates ident
 - `createdAt`, `updatedAt`: Firestore server timestamps; creation time never resets.
 - `accountStatus`: initially `active`; any other value blocks session creation and dashboard data access. Subsequent sign-ins cannot reset it.
 
-Updates touch only identity metadata and `updatedAt`; other user-managed fields are preserved. Concurrent sign-ins are serialized by Firestore transactions. No academic role, institution, records, or uploads are implemented. An Auth user with no profile may retry sign-in to create one; an existing inactive profile requires administrative attention.
+Updates touch only identity metadata and `updatedAt`; other user-managed fields are preserved. Concurrent sign-ins are serialized by Firestore transactions. No academic role, institution profile, or uploads are implemented. Academic records are kept in a separate owner-scoped subcollection; see [the library documentation](academic-record-library.md). An Auth user with no profile may retry sign-in to create one; an existing inactive profile requires administrative attention.
 
 ## Required Vercel configuration before production use
 
