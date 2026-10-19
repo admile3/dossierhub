@@ -20,7 +20,7 @@ To check production startup, stop the development server, run `npm run build`, t
 
 ## Security status
 
-Firestore and Storage rules deliberately deny all access. User profiles are accessed only through verified server sessions using Admin SDK authorization. Academic record create/view/update/archive/restore operations are server-authorized. Uploads and document generation are not implemented. Never loosen rules without ownership tests.
+Firestore and Storage rules deliberately deny all access. User profiles are accessed only through verified server sessions using Admin SDK authorization. Academic record create/view/update/archive/restore operations are server-authorized. Private supporting-document operations are server-authorized; document generation is not implemented. Never loosen rules without ownership tests.
 
 ## Deployment
 
@@ -29,3 +29,7 @@ The source repository is `admile3/dossierhub`. Vercel and Firebase provisioning 
 ## Academic Record Library
 
 Signed-in users can open `/library` from their dashboard to add, view, edit, search, filter, archive, and restore academic records. Category/status filtering and date/title sorting apply across the library in Firestore. Keyword search traverses the matching library through explicit bounded server-side search continuations, returning up to 25 matches per segment without a fixed collection cap. Sparse segments can be incomplete; choose Continue search until the traversal ends. Six composite indexes require manual deployment before the revised queries can run. See [the library documentation](docs/academic-record-library.md) for schema, ownership, pagination, index behavior, date conventions, and limitations. No additional production environment variables or Firebase projects are required.
+
+## Supporting documents
+
+Open a library record to upload, view/download, rename, and delete private supporting attachments. PDF, DOCX, PPTX, PNG and JPEG files are accepted up to 25 MB each. See [supporting-documents.md](docs/supporting-documents.md) for the required private bucket, CORS, lifecycle, cleanup worker, IAM, index, and server environment configuration **before merging/enabling uploads**. Local builds/tests do not need storage credentials.

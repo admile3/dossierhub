@@ -1,4 +1,5 @@
 "use client";
+import { Attachments } from "@/features/attachments/attachments";
 import { useEffect, useRef, useState } from "react";
 import {
   recordCategories,
@@ -264,6 +265,7 @@ export function Library({ initialPage }: { initialPage: RecordPage }) {
               <dd>{detail.updatedAt}</dd>
             </div>
           </dl>
+          <Attachments key={detail.id} recordId={detail.id} />
           <button
             className="button button-secondary mt-4"
             onClick={() => setDetail(null)}

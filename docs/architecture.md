@@ -85,6 +85,10 @@ A single publication record links to the final article PDF and optionally a draf
 7. Export/download requires authorization and short-lived access; do not expose permanently public tokens for private documents.
 8. Add antivirus/content scanning and PDF safety handling before public release; test failure and cleanup paths.
 
+### Implemented supporting documents
+
+Phase 6 attachment metadata is stored separately from objects at `users/{uid}/academicRecords/{recordId}/attachments/{attachmentId}`, with immutable version-1 storage objects, checksums/generations, private temporary transfer grants, and recoverable operation journals. See [supporting-documents.md](supporting-documents.md) for authorization, failure recovery, required configuration, and how this record-bound model can evolve toward a reusable file registry and immutable dossier references. No dossier snapshot or cross-record reuse is implemented yet.
+
 ## 5. Dossier Builder architecture
 
 - **Library pane:** search/filter canonical academic records and uploaded files.
