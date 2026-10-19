@@ -1,6 +1,6 @@
 # DossierHub foundation
 
-Clean-room foundation scaffold based on the approved architecture direction. The Replit proof of concept was used as a reference, not imported. This is **not** a functioning authenticated product.
+Clean-room foundation scaffold based on the approved architecture direction. The Replit proof of concept was used as a reference, not imported. Google sign-in, server-verified sessions, and a minimal user dashboard are implemented. Production authentication requires the configuration in [docs/authentication.md](docs/authentication.md).
 
 ## Local development
 
@@ -8,7 +8,7 @@ Clean-room foundation scaffold based on the approved architecture direction. The
 2. Run `npm ci` to install the versions in the committed `package-lock.json`.
 3. Run `npm run dev`.
 
-The foundation preview and checks require no Firebase credentials or external services. Authentication and data operations are not active. Do not provision infrastructure for this workflow. Future Firebase configuration belongs in ignored local environment files or provider settings, never in source control.
+The public preview and automated checks require no Firebase credentials or external services. Interactive Google sign-in requires client and server configuration; see [authentication setup](docs/authentication.md). Do not provision infrastructure for this workflow. Future Firebase configuration belongs in ignored local environment files or provider settings, never in source control.
 
 Use `npm install` only when intentionally updating dependencies, and include the resulting lockfile changes for review. Node.js 22 is also recorded in `.nvmrc`.
 
@@ -20,7 +20,7 @@ To check production startup, stop the development server, run `npm run build`, t
 
 ## Security status
 
-Firestore and Storage rules deliberately deny all access. Authentication, CRUD operations, uploads, permissions, and document generation are not yet implemented. Never loosen rules without ownership tests.
+Firestore and Storage rules deliberately deny all access. User profiles are accessed only through verified server sessions using Admin SDK authorization. Academic CRUD operations, uploads, and document generation are not implemented. Never loosen rules without ownership tests.
 
 ## Deployment
 
