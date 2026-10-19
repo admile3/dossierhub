@@ -1,0 +1,257 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import "@testing-library/jest-dom/vitest";
+import { Library } from "@/features/library/library";
+import { RecordForm } from "@/features/library/record-form";
+import type { AcademicRecord } from "@/schemas/record";
+const record: AcademicRecord = {
+  id: "A".repeat(20),
+  ownerUid: "owner",
+  schemaVersion: 1,
+  status: "active",
+  title: "Ocean paper",
+  category: "publication",
+  accomplishmentDate: "2026-10-19",
+  description: "A study",
+  startDate: "",
+  endDate: "",
+  organization: "University",
+  collaborators: [],
+  externalUrl: "",
+  tags: [],
+  createdAt: "2026-10-19T00:00:00Z",
+  updatedAt: "2026-10-19T00:00:00Z",
+};
+const response = (body: unknown, ok = true) => ({ ok, json: async () => body });
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+describe("academic library UI", () => {
+  it("shows a clear empty state and scoped search with accessible controls", () => {
+    render(<Library initialPage={{ records: [], nextCursor: null }} />);
+    expect(screen.getByText("No active records yet")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add Record" })).toBeEnabled();
+    expect(screen.getByLabelText("Search this page")).toBeInTheDocument();
+    expect(screen.getByText(/not your entire library/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+  });
+  it("filters a bounded page and distinguishes no matches from no records", () => {
+    render(<Library initialPage={{ records: [record], nextCursor: null }} />);
+    fireEvent.change(screen.getByLabelText("Search this page"), {
+      target: { value: "missing" },
+    });
+    expect(
+      screen.getByText("No matching records on this page"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("No active records yet")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Search this page"), {
+      target: { value: "" },
+    });
+    fireEvent.change(screen.getByLabelText("Category on this page"), {
+      target: { value: "teaching" },
+    });
+    expect(
+      screen.queryByRole("heading", { name: "Ocean paper" }),
+    ).not.toBeInTheDocument();
+  });
+  it("opens the creation form and reports client validation errors accessibly", async () => {
+    render(<Library initialPage={{ records: [], nextCursor: null }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Add Record" }));
+    expect(
+      screen.getByRole("heading", { name: "Add academic record" }),
+    ).toBeInTheDocument();
+    fireEvent.submit(
+      screen.getByRole("button", { name: "Save record" }).closest("form")!,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "highlighted fields",
+    );
+    expect(screen.getByLabelText("Title (required)")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(
+      screen.queryByRole("heading", { name: "Add academic record" }),
+    ).not.toBeInTheDocument();
+  });
+  it("submits only editable values and retains the form on server validation failure", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue(
+        response(
+          {
+            error: "Check your record.",
+            fields: { title: ["Title is invalid."] },
+          },
+          false,
+        ),
+      );
+    vi.stubGlobal("fetch", fetcher);
+    const onSaved = vi.fn();
+    render(
+      <RecordForm
+        record={record}
+        onSaved={onSaved}
+        onCancel={() => undefined}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Tags (comma-separated)"), {
+      target: { value: "science, teaching" },
+    });
+    fireEvent.submit(
+      screen.getByRole("button", { name: "Save record" }).closest("form")!,
+    );
+    expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Check your record.",
+    );
+    const input = JSON.parse(fetcher.mock.calls[0][1].body);
+    expect(input.tags).toEqual(["science", "teaching"]);
+    expect(input).not.toHaveProperty("ownerUid");
+    expect(input).not.toHaveProperty("id");
+    expect(input).not.toHaveProperty("createdAt");
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Title (required)")).toHaveValue(record.title);
+  });
+  it("reports network failures without dropping edited values", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    render(
+      <RecordForm
+        record={record}
+        onSaved={vi.fn()}
+        onCancel={() => undefined}
+      />,
+    );
+    fireEvent.submit(
+      screen.getByRole("button", { name: "Save record" }).closest("form")!,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Check your connection",
+    );
+    expect(screen.getByLabelText("Title (required)")).toHaveValue(record.title);
+  });
+  it("passes the saved ID to the parent after successful creation", async () => {
+    const onSaved = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(response({ id: record.id })),
+    );
+    render(<RecordForm onSaved={onSaved} onCancel={() => undefined} />);
+    fireEvent.change(screen.getByLabelText("Title (required)"), {
+      target: { value: "New paper" },
+    });
+    fireEvent.change(screen.getByLabelText("Accomplishment date (required)"), {
+      target: { value: "2026-10-19" },
+    });
+    fireEvent.submit(
+      screen.getByRole("button", { name: "Save record" }).closest("form")!,
+    );
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(record.id));
+  });
+  it("paginates with the returned cursor and supports going back", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(
+        response({
+          records: [{ ...record, title: "Next record" }],
+          nextCursor: null,
+        }),
+      )
+      .mockResolvedValueOnce(
+        response({ records: [record], nextCursor: record.id }),
+      );
+    vi.stubGlobal("fetch", fetcher);
+    render(
+      <Library initialPage={{ records: [record], nextCursor: record.id }} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(
+      await screen.findByRole("heading", { name: "Next record" }),
+    ).toBeInTheDocument();
+    expect(fetcher.mock.calls[0][0]).toContain(`cursor=${record.id}`);
+    fireEvent.click(screen.getByRole("button", { name: "Previous page" }));
+    expect(
+      await screen.findByRole("heading", { name: "Ocean paper" }),
+    ).toBeInTheDocument();
+    expect(fetcher.mock.calls[1][0]).not.toContain("cursor");
+  });
+  it("archives and restores with explicit status writes and refreshes the current view", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(response({ id: record.id }))
+      .mockResolvedValueOnce(response({ records: [], nextCursor: null }))
+      .mockResolvedValueOnce(
+        response({
+          records: [{ ...record, status: "archived" }],
+          nextCursor: null,
+        }),
+      )
+      .mockResolvedValueOnce(response({ id: record.id }))
+      .mockResolvedValueOnce(response({ records: [], nextCursor: null }));
+    vi.stubGlobal("fetch", fetcher);
+    render(<Library initialPage={{ records: [record], nextCursor: null }} />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Archive Ocean paper" }),
+    );
+    await screen.findByText(
+      "Record archived. You can restore it in the archived view.",
+    );
+    expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({
+      status: "archived",
+    });
+    fireEvent.change(screen.getByLabelText("View"), {
+      target: { value: "archived" },
+    });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Restore Ocean paper" }),
+    );
+    await screen.findByText("Record restored to the active library.");
+    expect(JSON.parse(fetcher.mock.calls[3][1].body)).toEqual({
+      status: "active",
+    });
+  });
+  it("fetches fresh record details and exposes the edit form", async () => {
+    const fetcher = vi.fn().mockResolvedValue(response(record));
+    vi.stubGlobal("fetch", fetcher);
+    render(<Library initialPage={{ records: [record], nextCursor: null }} />);
+    fireEvent.click(screen.getByRole("button", { name: "View Ocean paper" }));
+    expect(await screen.findByText("A study")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close record" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Ocean paper" }));
+    expect(
+      await screen.findByRole("heading", { name: "Edit record" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Title (required)")).toHaveValue(
+      "Ocean paper",
+    );
+  });
+  it("keeps the current page on failed navigation and shows an actionable error", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          response({ error: "Please sign in to access your library." }, false),
+        ),
+    );
+    render(
+      <Library initialPage={{ records: [record], nextCursor: record.id }} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Please sign in",
+    );
+    expect(
+      screen.getByRole("heading", { name: "Ocean paper" }),
+    ).toBeInTheDocument();
+  });
+});

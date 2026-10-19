@@ -48,12 +48,12 @@
 
 ## 4. Data model: proposed Firestore collections
 
-The following are conceptual collections, not final schema definitions.
+The following are conceptual collections except for user profiles and the implemented Academic Record Library. See [academic-record-library.md](academic-record-library.md) for the version-1 schema, user-scoped collection paths, bounded queries, authorization, and future dossier-reference strategy. Academic records use the owner-scoped path below rather than the original proposed root records collection.
 
 | Collection | Key fields / relationships | Ownership |
 |---|---|---|
 | `users/{uid}` | profile, preferences, selected track(s), institution | UID |
-| `records/{recordId}` | ownerUid, type, title, dates, status, metadata, tags, createdAt, updatedAt | ownerUid |
+| `users/{uid}/academicRecords/{recordId}` | ownerUid, type, title, dates, status, metadata, tags, createdAt, updatedAt | ownerUid |
 | `files/{fileId}` | ownerUid, storagePath, currentVersionId, filename, mimeType, size, checksum, lifecycle | ownerUid |
 | `files/{fileId}/versions/{versionId}` | immutable object path, hash, uploadedAt, size | parent owner |
 | `recordFiles/{linkId}` | recordId, fileId, relationshipType, displayOrder | ownerUid |

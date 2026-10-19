@@ -1,6 +1,6 @@
 # DossierHub foundation
 
-Clean-room foundation scaffold based on the approved architecture direction. The Replit proof of concept was used as a reference, not imported. Google sign-in, server-verified sessions, and a minimal user dashboard are implemented. Production authentication requires the configuration in [docs/authentication.md](docs/authentication.md).
+Clean-room foundation scaffold based on the approved architecture direction. The Replit proof of concept was used as a reference, not imported. Google sign-in, server-verified sessions, a user dashboard, and the Academic Record Library are implemented. Production authentication requires the configuration in [docs/authentication.md](docs/authentication.md).
 
 ## Local development
 
@@ -20,8 +20,12 @@ To check production startup, stop the development server, run `npm run build`, t
 
 ## Security status
 
-Firestore and Storage rules deliberately deny all access. User profiles are accessed only through verified server sessions using Admin SDK authorization. Academic CRUD operations, uploads, and document generation are not implemented. Never loosen rules without ownership tests.
+Firestore and Storage rules deliberately deny all access. User profiles are accessed only through verified server sessions using Admin SDK authorization. Academic record create/view/update/archive/restore operations are server-authorized. Uploads and document generation are not implemented. Never loosen rules without ownership tests.
 
 ## Deployment
 
 The source repository is `admile3/dossierhub`. Vercel and Firebase provisioning are separate from local setup and require explicit approval. Set environment variables through the deployment provider, not source control. See `docs/architecture.md` and `AGENTS.md`.
+
+## Academic Record Library
+
+Signed-in users can open `/library` from their dashboard to add, view, edit, search, filter, archive, and restore academic records. Search and sorting apply to the current page of up to 25 active or archived records. See [the library documentation](docs/academic-record-library.md) for schema, ownership, pagination, index behavior, date conventions, and limitations. No additional production environment variables or Firebase projects are required.

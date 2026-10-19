@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AppShell } from "@/components/shared/app-shell";
 import { PageHeader } from "@/components/shared/page-header";
 import { requireSession } from "@/lib/auth/session";
@@ -36,13 +37,14 @@ export default async function DashboardPage() {
         <SignOut />
       </PageHeader>
       <section className="surface-card mt-8">
-        <h2 className="text-lg font-semibold">
-          Your workspace is taking shape
-        </h2>
+        <h2 className="text-lg font-semibold">Academic Record Library</h2>
         <p className="muted-text mt-3">
-          Academic records, preparation tools, and dossier building are coming
-          in future updates.
+          Create and organize your academic accomplishments in one private
+          library.
         </p>
+        <Link href="/library" className="button mt-4">
+          Open Academic Record Library
+        </Link>
       </section>
     </AppShell>
   );
