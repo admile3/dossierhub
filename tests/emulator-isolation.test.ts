@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import net from "node:net";
+import { createServer } from "node:http";
 import { installEmulatorSocketFence } from "../integration/reconciliation/network";
 import {
   assertEmulatorEnvironment,
@@ -75,4 +76,56 @@ describe("actual test transport fence", () => {
       restore();
     }
   });
+});
+
+describe("Node normalized connection argument regression", () => {
+  it("allows fetch's normalized-array connection to the fixed Firestore loopback endpoint", async () => {
+    const requests: { method?: string; url?: string }[] = [];
+    const server = createServer((request, response) => {
+      requests.push({ method: request.method, url: request.url });
+      response.setHeader("Connection", "close");
+      response.end("local test server");
+    });
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(18080, "127.0.0.1", resolve);
+    });
+    const restore = installEmulatorSocketFence();
+    try {
+      const path =
+        "/emulator/v1/projects/demo-dossierhub-reconciliation/databases/(default)/documents";
+      const response = await fetch(`http://127.0.0.1:18080${path}`, {
+        method: "DELETE",
+      });
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe("local test server");
+      expect(requests).toEqual([{ method: "DELETE", url: path }]);
+    } finally {
+      restore();
+      server.closeAllConnections();
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
+    }
+  });
+  it.each([
+    { host: "firestore.googleapis.com", port: 443 },
+    { host: "storage.googleapis.com", port: 443 },
+    { host: "169.254.169.254", port: 80 },
+    { host: "127.0.0.1", port: 443 },
+    { host: "localhost", port: 18080 },
+    { path: "/tmp/forbidden-emulator-test-socket" },
+  ])(
+    "still blocks normalized createConnection arguments %j before connection",
+    (options) => {
+      const restore = installEmulatorSocketFence();
+      try {
+        expect(() => net.createConnection(options)).toThrow(
+          "blocked non-emulator",
+        );
+      } finally {
+        restore();
+      }
+    },
+  );
 });
