@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -30,6 +31,55 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 describe("supporting documents UI", () => {
+  it("reports an immediate fetch failure without crashing the attachment view", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => {
+        throw new Error("Network unavailable");
+      }),
+    );
+    render(<Attachments recordId={recordId} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Network unavailable",
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("status")).not.toHaveTextContent(
+        "Loading attachments",
+      ),
+    );
+  });
+
+  it("ignores a previous record's delayed response after cancellation", async () => {
+    let resolveOld!: (value: ReturnType<typeof response>) => void;
+    const old = new Promise<ReturnType<typeof response>>((resolve) => {
+      resolveOld = resolve;
+    });
+    const fetcher = vi
+      .fn()
+      .mockReturnValueOnce(old)
+      .mockResolvedValue(
+        response({
+          attachments: [{ ...row, displayName: "Current evidence" }],
+          nextCursor: null,
+        }),
+      );
+    vi.stubGlobal("fetch", fetcher);
+    const view = render(<Attachments recordId={recordId} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Loading attachments");
+    view.rerender(<Attachments recordId={"B".repeat(20)} />);
+    await screen.findByRole("heading", { name: "Current evidence" });
+    expect(fetcher.mock.calls[0][1].signal.aborted).toBe(true);
+    await act(async () => {
+      resolveOld(response({ attachments: [row], nextCursor: null }));
+    });
+    expect(
+      screen.getByRole("heading", { name: "Current evidence" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Evidence" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("lists private record-bound actions without permanent storage URLs", async () => {
     vi.stubGlobal(
       "fetch",

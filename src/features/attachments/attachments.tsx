@@ -31,19 +31,20 @@ export function Attachments({ recordId }: { recordId: string }) {
     return body;
   }
   const load = useCallback(
-    async (continuation?: string, signal?: AbortSignal) => {
-      const response = await fetch(
+    async (continuation?: string, signal?: AbortSignal) =>
+      fetch(
         `/api/academic-records/${recordId}/attachments${continuation ? `?cursor=${continuation}` : ""}`,
         { credentials: "same-origin", cache: "no-store", signal },
-      );
-      const body = await response.json();
-      if (!response.ok || !Array.isArray(body.attachments))
-        throw new Error(body.error ?? "Unable to load attachments.");
-      setItems((previous) =>
-        continuation ? [...previous, ...body.attachments] : body.attachments,
-      );
-      setCursor(body.nextCursor);
-    },
+      ).then(async (response) => {
+        const body = await response.json();
+        if (signal?.aborted) return;
+        if (!response.ok || !Array.isArray(body.attachments))
+          throw new Error(body.error ?? "Unable to load attachments.");
+        setItems((previous) =>
+          continuation ? [...previous, ...body.attachments] : body.attachments,
+        );
+        setCursor(body.nextCursor);
+      }),
     [recordId],
   );
   useEffect(() => {

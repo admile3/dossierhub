@@ -4,7 +4,7 @@ Clean-room foundation scaffold based on the approved architecture direction. The
 
 ## Local development
 
-1. Install Node.js 22.
+1. Install Node.js 22.23.3 or newer within the Node 22 release line (the worker pins 22.23.3).
 2. Run `npm ci` to install the versions in the committed `package-lock.json`.
 3. Run `npm run dev`.
 
@@ -33,3 +33,5 @@ Signed-in users can open `/library` from their dashboard to add, view, edit, sea
 ## Supporting documents
 
 Open a library record to upload, view/download, rename, and delete private supporting attachments. PDF, DOCX, PPTX, PNG and JPEG files are accepted up to 25 MB each. See [supporting-documents.md](docs/supporting-documents.md) for the required private bucket, CORS, lifecycle, cleanup worker, IAM, index, and server environment configuration **before merging/enabling uploads**. Local builds/tests do not need storage credentials.
+
+Dependency security decisions, supported upgrade constraints, and remaining upstream blockers are documented in [docs/dependency-security.md](docs/dependency-security.md).
