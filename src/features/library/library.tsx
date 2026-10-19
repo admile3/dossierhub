@@ -6,7 +6,7 @@ import {
   type RecordPage,
 } from "@/schemas/record";
 import { RecordForm } from "./record-form";
-import { selectRecords, type LibrarySort } from "./query";
+import type { LibrarySort } from "./query";
 
 export function Library({ initialPage }: { initialPage: RecordPage }) {
   const [page, setPage] = useState(initialPage);
@@ -16,6 +16,11 @@ export function Library({ initialPage }: { initialPage: RecordPage }) {
   const [keyword, setKeyword] = useState("");
   const [category, setCategory] = useState("");
   const [sort, setSort] = useState<LibrarySort>("date-desc");
+  const [applied, setApplied] = useState({
+    category: "",
+    keyword: "",
+    sort: "date-desc" as LibrarySort,
+  });
   const [editor, setEditor] = useState<AcademicRecord | "new" | null>(null);
   const [detail, setDetail] = useState<AcademicRecord | null>(null);
   const [busy, setBusy] = useState(false);
@@ -28,8 +33,14 @@ export function Library({ initialPage }: { initialPage: RecordPage }) {
   async function load(
     targetStatus = status,
     targetCursor: string | null = cursor,
+    filters = applied,
   ) {
-    const params = new URLSearchParams({ status: targetStatus });
+    const params = new URLSearchParams({
+      status: targetStatus,
+      sort: filters.sort,
+    });
+    if (filters.category) params.set("category", filters.category);
+    if (filters.keyword) params.set("keyword", filters.keyword);
     if (targetCursor) params.set("cursor", targetCursor);
     const response = await fetch(`/api/academic-records?${params}`, {
       credentials: "same-origin",
@@ -45,12 +56,14 @@ export function Library({ initialPage }: { initialPage: RecordPage }) {
     targetStatus: typeof status,
     targetCursor: string | null,
     targetHistory: typeof history,
+    filters = applied,
   ) {
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      await load(targetStatus, targetCursor);
+      await load(targetStatus, targetCursor, filters);
+      setApplied(filters);
       setStatus(targetStatus);
       setCursor(targetCursor);
       setHistory(targetHistory);
@@ -126,7 +139,7 @@ export function Library({ initialPage }: { initialPage: RecordPage }) {
     setBusy(true);
     setError("");
     setNotice(
-      "Record saved. Its details are shown above. Search and sorting apply only to the current page.",
+      "Record saved. Its details are shown above. The list follows your applied library filters.",
     );
     try {
       await load(targetStatus, null);
@@ -147,7 +160,7 @@ export function Library({ initialPage }: { initialPage: RecordPage }) {
       setBusy(false);
     }
   }
-  const records = selectRecords(page.records, keyword, category, sort);
+  const records = page.records;
   return (
     <div className="mt-8 grid min-w-0 grid-cols-1 gap-6">
       {editor && (
@@ -274,66 +287,111 @@ export function Library({ initialPage }: { initialPage: RecordPage }) {
           Add Record
         </button>
       </div>
-      <fieldset
-        disabled={busy || !!editor}
-        className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void navigate(status, null, [], {
+            category,
+            keyword: keyword.trim(),
+            sort,
+          });
+        }}
       >
-        <legend className="sr-only">Library filters</legend>
-        <div className="form-field">
-          <label htmlFor="library-status">View</label>
-          <select
-            id="library-status"
-            value={status}
-            onChange={(event) =>
-              void navigate(event.target.value as typeof status, null, [])
-            }
-          >
-            <option value="active">Active records</option>
-            <option value="archived">Archived records</option>
-          </select>
-        </div>
-        <div className="form-field">
-          <label htmlFor="library-search">Search this page</label>
-          <input
-            id="library-search"
-            type="search"
-            value={keyword}
-            maxLength={300}
-            onChange={(event) => setKeyword(event.target.value)}
-          />
-        </div>
-        <div className="form-field">
-          <label htmlFor="library-category">Category on this page</label>
-          <select
-            id="library-category"
-            value={category}
-            onChange={(event) => setCategory(event.target.value)}
-          >
-            <option value="">All categories</option>
-            {Object.entries(recordCategories).map(([id, label]) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="form-field">
-          <label htmlFor="library-sort">Sort this page</label>
-          <select
-            id="library-sort"
-            value={sort}
-            onChange={(event) => setSort(event.target.value as LibrarySort)}
-          >
-            <option value="date-desc">Date: newest first</option>
-            <option value="date-asc">Date: oldest first</option>
-            <option value="title">Title: A–Z</option>
-          </select>
-        </div>
-      </fieldset>
-      <p id="library-scope" className="muted-text text-sm">
-        Page {history.length + 1}: up to 25 {status} records. Search, category
-        filters, and sorting apply only to this page, not your entire library.
-        Pages use stable record ID order.
+        <fieldset
+          disabled={busy || !!editor}
+          className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        >
+          <legend className="sr-only">Library search and filters</legend>
+          <div className="form-field">
+            <label htmlFor="library-status">View</label>
+            <select
+              id="library-status"
+              value={status}
+              onChange={(event) =>
+                void navigate(event.target.value as typeof status, null, [])
+              }
+            >
+              <option value="active">Active records</option>
+              <option value="archived">Archived records</option>
+            </select>
+          </div>
+          <div className="form-field">
+            <label htmlFor="library-search">Search your library</label>
+            <input
+              id="library-search"
+              type="search"
+              value={keyword}
+              maxLength={300}
+              onChange={(event) => setKeyword(event.target.value)}
+            />
+          </div>
+          <div className="form-field">
+            <label htmlFor="library-category">Category</label>
+            <select
+              id="library-category"
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
+            >
+              <option value="">All categories</option>
+              {Object.entries(recordCategories).map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="form-field">
+            <label htmlFor="library-sort">Sort records</label>
+            <select
+              id="library-sort"
+              value={sort}
+              onChange={(event) => setSort(event.target.value as LibrarySort)}
+            >
+              <option value="date-desc">Date: newest first</option>
+              <option value="date-asc">Date: oldest first</option>
+              <option value="title">Title: A–Z</option>
+            </select>
+          </div>
+          <div className="flex flex-wrap gap-3 sm:col-span-2 lg:col-span-4">
+            <button className="button" type="submit">
+              Search / Apply filters
+            </button>
+            <button
+              className="button button-secondary"
+              type="button"
+              onClick={() => {
+                setKeyword("");
+                setCategory("");
+                setSort("date-desc");
+                void navigate(status, null, [], {
+                  keyword: "",
+                  category: "",
+                  sort: "date-desc",
+                });
+              }}
+            >
+              Clear search and filters
+            </button>
+          </div>
+        </fieldset>
+      </form>
+      <p id="library-scope" className="muted-text text-sm" aria-live="polite">
+        {applied.keyword
+          ? `Search segment ${history.length + 1}: ${records.length} matches from ${page.scanned ?? 0} inspected records. `
+          : `Page ${history.length + 1}: up to 25 records. `}
+        Applied to your entire {status} library
+        {applied.category
+          ? ` · ${recordCategories[applied.category as keyof typeof recordCategories]}`
+          : ""}
+        {applied.keyword ? ` · Search: “${applied.keyword}”` : ""}.
+        {applied.keyword &&
+          (page.nextCursor
+            ? " More records remain to be searched. Continue search to find later matches; these are not complete results."
+            : " End of this search traversal reached. Previous segments may contain other matches.")}
+        {applied.sort === "title" &&
+          " Title sorting uses case-sensitive Unicode order."}{" "}
+        Search and filter changes take effect when you choose Search / Apply
+        filters. Status changes apply immediately.
       </p>
       <div role="status" aria-live="polite" className="text-sm">
         {busy ? "Updating your library…" : notice}
@@ -358,18 +416,24 @@ export function Library({ initialPage }: { initialPage: RecordPage }) {
         {records.length === 0 ? (
           <div className="surface-card">
             <h3 className="font-semibold">
-              {page.records.length === 0 && !cursor
-                ? status === "active"
-                  ? "No active records yet"
-                  : "No archived records"
-                : "No matching records on this page"}
+              {applied.keyword && (page.nextCursor || history.length > 0)
+                ? "No matches in this search segment"
+                : applied.keyword || applied.category
+                  ? "No matching records"
+                  : !cursor
+                    ? status === "active"
+                      ? "No active records yet"
+                      : "No archived records"
+                    : "No more records"}
             </h3>
             <p className="muted-text mt-2">
-              {page.records.length === 0 && !cursor
-                ? status === "active"
-                  ? "Add your first academic accomplishment to begin your library."
-                  : "Archived records will appear here and can be restored."
-                : "Try another search or category, or move to another page."}
+              {page.nextCursor && applied.keyword
+                ? "More records remain. Choose Continue search to keep searching your library."
+                : applied.keyword || applied.category
+                  ? "Try a different search or category. Earlier search segments may contain matches."
+                  : !cursor && status === "active"
+                    ? "Add your first academic accomplishment to begin your library."
+                    : "Try another view or return to a previous page."}
             </p>
           </div>
         ) : (
@@ -436,7 +500,7 @@ export function Library({ initialPage }: { initialPage: RecordPage }) {
             )
           }
         >
-          Previous page
+          {applied.keyword ? "Previous search segment" : "Previous page"}
         </button>
         <button
           className="button button-secondary"
@@ -445,7 +509,7 @@ export function Library({ initialPage }: { initialPage: RecordPage }) {
             void navigate(status, page.nextCursor, [...history, cursor])
           }
         >
-          Next page
+          {applied.keyword ? "Continue search" : "Next page"}
         </button>
       </nav>
     </div>

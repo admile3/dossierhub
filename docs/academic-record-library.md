@@ -33,23 +33,52 @@ The `/library` server page requires the existing verified Firebase session. Ever
 
 All Firestore operations use the server-only Admin SDK. Client Firestore rules remain deny-by-default, and Cloud Storage rules are unchanged. No uploads or generic database endpoints exist.
 
-| Endpoint                                             | Behavior                                                                                            |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `GET /api/academic-records?status=active&cursor=...` | Owner's bounded page; status defaults to active; unknown or duplicate query parameters are rejected |
-| `POST /api/academic-records`                         | Validated creation; returns the generated ID, HTTP 201                                              |
-| `GET /api/academic-records/{recordId}`               | Owner-only detail; HTTP 404 for missing/foreign records                                             |
-| `PUT /api/academic-records/{recordId}`               | Full replacement of editable fields; immutable and future fields are preserved                      |
-| `PATCH /api/academic-records/{recordId}`             | Strict `{ "status": "active"                                                                        | "archived" }` for archive/restore |
+| Endpoint                                                                                             | Behavior                                                                                            |
+| ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `GET /api/academic-records?status=active&category=publication&sort=date-desc&keyword=...&cursor=...` | Owner's bounded page; status defaults to active; unknown or duplicate query parameters are rejected |
+| `POST /api/academic-records`                                                                         | Validated creation; returns the generated ID, HTTP 201                                              |
+| `GET /api/academic-records/{recordId}`                                                               | Owner-only detail; HTTP 404 for missing/foreign records                                             |
+| `PUT /api/academic-records/{recordId}`                                                               | Full replacement of editable fields; immutable and future fields are preserved                      |
+| `PATCH /api/academic-records/{recordId}`                                                             | Strict `{ "status": "active"                                                                        | "archived" }` for archive/restore |
 
 There is no delete operation. Mutations require the existing exact Origin protection, JSON input, and a bounded 128,000-byte streamed body. Zod validates server inputs regardless of browser validation. Responses use `Cache-Control: no-store`. Missing/invalid sessions return 401; inactive profiles or invalid origins return 403; malformed input returns 400; unsupported schema versions return 409; infrastructure failures return a generic 503 without SDK/credential details. Updates read and verify the target in a Firestore transaction before applying the allowed fields and server update timestamp. Concurrent edits use last-committed editable values; no optimistic conflict editor is implemented.
 
-## Pagination, search, and indexes
+## Library-wide filtering, sorting, and search
 
-Status is filtered by Firestore. Each request queries the current user's subcollection with `where(status == active|archived)`, ascending document-ID ordering, and a limit of 26. At most 25 records are returned; the extra document detects another page. `nextCursor` is the last returned ID, or null. A validated string cursor is passed to `startAfter`, confined to that user's collection. No offset or unbounded collection retrieval is used. Previous navigation keeps cursor history in the browser. A refresh starts at page 1.
+Status and optional category are Firestore equality filters applied to the owner's subcollection **before pagination**. Sort order is global: `accomplishmentDate DESC`, `accomplishmentDate ASC`, or `title ASC`, each followed by `__name__ ASC` as an immutable tie-breaker. Title ordering uses Firestore's case-sensitive UTF-8/Unicode ordering, not locale-aware, case-insensitive, or natural-number collation. It deliberately uses the existing title field so existing version-1 records need no migration or derived sort field. Dates remain calendar strings and sort chronologically.
 
-The query uses Firestore's default single-field index on `status`, including its implicit ascending document-name suffix. No additional composite indexes or changes to `firestore.indexes.json` are required. If single-field indexing has been manually disabled for `status`, an administrator must restore it through their normal reviewed configuration process. This task does not deploy indexes or change Firebase settings.
+Firestore has no native arbitrary substring/full-text matching across title, description, organization, collaborators, and tags. Prefix range queries or `array-contains` token indexes cannot preserve general substring behavior across existing records without changes/backfills and significant indexing overhead. No third-party provider, paid search product, separate service, new environment variable, or record-schema change is introduced.
 
-Keyword search (title, description, organization, contributors, tags), category filters, and date/title sorting apply only to the current loaded page. The UI explicitly labels this scope and never claims library-wide search or global sort order. Keyword matching is case-insensitive; title sorting uses an English collator with stable ID tie-breaking. Accomplishment dates sort lexically. Pages themselves stay in stable document-ID order, not chronological order. Active and archived views query separate owner-scoped pages. A new record opens its details after save; it may be on another page in the list. Pagination is not a point-in-time snapshot: concurrent additions/status changes can alter which documents appear between requests. No global counts or full-text service are implemented.
+Keyword search therefore uses an exact, case-insensitive **literal substring** predicate on the server across those five fields. A multiword term is a literal phrase within a field; there is no stemming, accent folding, relevance ranking, regular expression evaluation, or fuzzy matching. Category/status filters reduce Firestore candidates first. Candidates are walked in the selected global sort order; only matching records are returned, so returned matches stay globally sorted across continuations.
+
+The user explicitly chooses **Search / Apply filters**; typing does not read Firestore. Each request returns up to 25 matching records. Queries fetch at most 26 candidates at a time (25 plus lookahead). A keyword request inspects at most 200 candidates through up to eight queries before yielding a continuation; a dense result page stops at its 25th match. Up to 208 candidate documents may be read, including repeated lookaheads, in a keyword request; the existing profile lookup and any Firestore index-entry billing are additional. Browsing without a keyword needs only one bounded 26-document query. Prefetched but unconsumed documents are not skipped: the next cursor resumes after the **last inspected** candidate, not the last fetched one.
+
+The 200-candidate budget is a per-request cost/latency bound, **not a fixed subset of the library**. Sparse searches can return fewer than 25 matches, including zero, with a non-null continuation. The UI calls these search segments, shows inspected/matching counts, explicitly says more records remain, and offers **Continue search**. Repeating continuation eventually searches every record in the selected status/category, including matches beyond the first 25 or 200 candidates. Empty segments never imply complete no-results. A null continuation means the end of this traversal has been reached; earlier segments can contain other matches. This is a maintainable exhaustive traversal, not a full-text index: reaching all sparse matches is O(N) reads and can require many user-requested continuations. Very large libraries will need a separately approved indexed-search design; this release does not silently switch to partial-library search or load the whole collection on every keystroke.
+
+Opaque versioned base64url cursors carry the last sort value and ID plus a hash binding the user, status, category, sort, and normalized keyword. Strict parsing, size limits, valid sort values, and a one-hour expiry reject malformed, incompatible, or old cursors with HTTP 400 and instructions to restart. Cursors are positions, not authentication tokens: authorization always comes from the independently verified session, and a cursor can never select another collection. Deleting the boundary record does not break value-based continuation. Previous navigation stores cursor history. Applying a search/category/sort change, changing status, clearing filters, or saving a record resets pagination. Refresh starts at the initial active/date-newest view.
+
+Stable ID tie-breaking prevents duplicates or omissions from equal dates/titles. Pagination is not a point-in-time snapshot: edits, additions, or status changes between requests can move records across boundaries and cause repeats/omissions under concurrent mutation. Restart the search after edits for a fresh traversal. No total counts or relevance scores are claimed.
+
+### Required composite indexes and manual deployment
+
+`firebase/firestore.indexes.json` declares the following six collection-scoped indexes on `academicRecords`. The first group supports status-only views; the second supports status plus category. Explicit document-name ascending order is important when the primary date direction is descending.
+
+| Equality fields (ascending) | Primary order             | Tie-breaker    |
+| --------------------------- | ------------------------- | -------------- |
+| `status`                    | `accomplishmentDate DESC` | `__name__ ASC` |
+| `status`                    | `accomplishmentDate ASC`  | `__name__ ASC` |
+| `status`                    | `title ASC`               | `__name__ ASC` |
+| `status`, `category`        | `accomplishmentDate DESC` | `__name__ ASC` |
+| `status`, `category`        | `accomplishmentDate ASC`  | `__name__ ASC` |
+| `status`, `category`        | `title ASC`               | `__name__ ASC` |
+
+An authorized administrator must review these definitions and manually deploy them from the repository root before releasing the new queries:
+
+```bash
+firebase deploy --only firestore:indexes --project dossierhub-6a2e3
+```
+
+Wait for all six indexes to finish building and become ready in Cloud Firestore. This index-only command does not deploy application code or security rules. Review any proposed index deletions rather than blindly accepting changes to existing production indexes. Queries can fail until the indexes are ready; the API fails closed with a generic 503. This task does **not** run the deployment, change production settings, or merge/deploy PR #3. Existing single-field indexing should remain enabled. No new credential or Firebase project is required beyond the existing Admin/session configuration.
 
 ## Versioning and future dossiers
 
@@ -61,4 +90,4 @@ Future dossiers can reference the canonical owner's record ID (or the full owner
 
 Mocked Firestore tests exercise real session/data/HTTP code, user-specific paths, validation, immutable fields, transactional updates, archive/restore, and bounded cursor behavior. UI tests cover empty states, form errors, details, filters, and navigation. Existing authentication tests remain intact. No client rules were opened.
 
-No new environment variables, Firebase projects, or permissions are introduced beyond the Admin/session configuration in `authentication.md`. The existing service identity must have document read/query/create/update transaction permissions for these user subcollections. Live Google/Firebase CRUD must be verified after the existing credentials and default Firestore database are available; mocked tests do not establish live integration readiness. No production configuration changes, index deployments, or Vercel deployments are performed here.
+No new environment variables, Firebase projects, or runtime service permissions are introduced beyond the Admin/session configuration in `authentication.md`. The six new composite indexes require the manual index deployment described above. The existing service identity must have document read/query/create/update transaction permissions for these user subcollections. Live Google/Firebase CRUD must be verified after the existing credentials and default Firestore database are available; mocked tests do not establish live integration readiness. No production configuration changes, index deployments, or Vercel deployments are performed here.

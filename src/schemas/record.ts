@@ -100,11 +100,18 @@ export const recordStatusInputSchema = z
 export const recordListSchema = z
   .object({
     status: recordStatusSchema.default("active"),
-    cursor: recordIdSchema.optional(),
+    cursor: z.string().min(1).max(2048).optional(),
+    category: recordCategorySchema.optional(),
+    sort: z.enum(["date-desc", "date-asc", "title"]).default("date-desc"),
+    keyword: z.string().trim().max(300).default(""),
   })
   .strict();
+export type RecordListQuery = z.infer<typeof recordListSchema>;
+export type LibrarySort = RecordListQuery["sort"];
 export const RECORD_PAGE_SIZE = 25;
+export const RECORD_SEARCH_SCAN_SIZE = 200;
 export type RecordPage = {
   records: AcademicRecord[];
   nextCursor: string | null;
+  scanned?: number;
 };

@@ -39,28 +39,37 @@ describe("academic library UI", () => {
     render(<Library initialPage={{ records: [], nextCursor: null }} />);
     expect(screen.getByText("No active records yet")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add Record" })).toBeEnabled();
-    expect(screen.getByLabelText("Search this page")).toBeInTheDocument();
-    expect(screen.getByText(/not your entire library/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Search your library")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Applied to your entire active library/),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
   });
-  it("filters a bounded page and distinguishes no matches from no records", () => {
+  it("submits a library-wide search explicitly, with no reads on keystrokes", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue(
+        response({ records: [], nextCursor: null, scanned: 1 }),
+      );
+    vi.stubGlobal("fetch", fetcher);
     render(<Library initialPage={{ records: [record], nextCursor: null }} />);
-    fireEvent.change(screen.getByLabelText("Search this page"), {
+    fireEvent.change(screen.getByLabelText("Search your library"), {
       target: { value: "missing" },
     });
+    expect(fetcher).not.toHaveBeenCalled();
     expect(
-      screen.getByText("No matching records on this page"),
+      screen.getByRole("heading", { name: "Ocean paper" }),
     ).toBeInTheDocument();
-    expect(screen.queryByText("No active records yet")).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Search this page"), {
-      target: { value: "" },
-    });
-    fireEvent.change(screen.getByLabelText("Category on this page"), {
+    fireEvent.change(screen.getByLabelText("Category"), {
       target: { value: "teaching" },
     });
-    expect(
-      screen.queryByRole("heading", { name: "Ocean paper" }),
-    ).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Search / Apply filters" }),
+    );
+    expect(await screen.findByText("No matching records")).toBeInTheDocument();
+    expect(screen.queryByText("No active records yet")).not.toBeInTheDocument();
+    expect(fetcher.mock.calls[0][0]).toContain("keyword=missing");
+    expect(fetcher.mock.calls[0][0]).toContain("category=teaching");
   });
   it("opens the creation form and reports client validation errors accessibly", async () => {
     render(<Library initialPage={{ records: [], nextCursor: null }} />);
@@ -84,17 +93,15 @@ describe("academic library UI", () => {
     ).not.toBeInTheDocument();
   });
   it("submits only editable values and retains the form on server validation failure", async () => {
-    const fetcher = vi
-      .fn()
-      .mockResolvedValue(
-        response(
-          {
-            error: "Check your record.",
-            fields: { title: ["Title is invalid."] },
-          },
-          false,
-        ),
-      );
+    const fetcher = vi.fn().mockResolvedValue(
+      response(
+        {
+          error: "Check your record.",
+          fields: { title: ["Title is invalid."] },
+        },
+        false,
+      ),
+    );
     vi.stubGlobal("fetch", fetcher);
     const onSaved = vi.fn();
     render(
@@ -253,5 +260,138 @@ describe("academic library UI", () => {
     expect(
       screen.getByRole("heading", { name: "Ocean paper" }),
     ).toBeInTheDocument();
+  });
+  it("does not claim an empty search segment is a complete no-results response", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(
+        response({ records: [], nextCursor: "continuation", scanned: 200 }),
+      )
+      .mockResolvedValueOnce(
+        response({ records: [record], nextCursor: null, scanned: 10 }),
+      );
+    vi.stubGlobal("fetch", fetcher);
+    render(<Library initialPage={{ records: [], nextCursor: null }} />);
+    fireEvent.change(screen.getByLabelText("Search your library"), {
+      target: { value: "ocean" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Search / Apply filters" }),
+    );
+    expect(
+      await screen.findByText("No matches in this search segment"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/these are not complete results/),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Continue search" }));
+    expect(
+      await screen.findByRole("heading", { name: "Ocean paper" }),
+    ).toBeInTheDocument();
+    expect(fetcher.mock.calls[1][0]).toContain("cursor=continuation");
+    expect(fetcher.mock.calls[1][0]).toContain("keyword=ocean");
+  });
+  it("resets pagination when applying category, keyword, or sort changes", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue(
+        response({ records: [record], nextCursor: "cursor-two" }),
+      );
+    vi.stubGlobal("fetch", fetcher);
+    render(
+      <Library initialPage={{ records: [record], nextCursor: "cursor-one" }} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Previous page" }),
+      ).toBeEnabled(),
+    );
+    fireEvent.change(screen.getByLabelText("Sort records"), {
+      target: { value: "title" },
+    });
+    fireEvent.change(screen.getByLabelText("Category"), {
+      target: { value: "publication" },
+    });
+    fireEvent.change(screen.getByLabelText("Search your library"), {
+      target: { value: "ocean" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Search / Apply filters" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Previous search segment" }),
+      ).toBeDisabled(),
+    );
+    expect(fetcher.mock.calls[1][0]).not.toContain("cursor=");
+    expect(fetcher.mock.calls[1][0]).toContain("sort=title");
+  });
+  it("resets pagination on status changes and clears applied search without losing ownership scope", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue(response({ records: [record], nextCursor: "next" }));
+    vi.stubGlobal("fetch", fetcher);
+    render(
+      <Library initialPage={{ records: [record], nextCursor: "first" }} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Previous page" }),
+      ).toBeEnabled(),
+    );
+    fireEvent.change(screen.getByLabelText("View"), {
+      target: { value: "archived" },
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Previous page" }),
+      ).toBeDisabled(),
+    );
+    expect(fetcher.mock.calls[1][0]).toContain("status=archived");
+    expect(fetcher.mock.calls[1][0]).not.toContain("cursor=");
+    fireEvent.change(screen.getByLabelText("Search your library"), {
+      target: { value: "ocean" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Search / Apply filters" }),
+    );
+    await screen.findByRole("button", { name: "Continue search" });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Clear search and filters" }),
+    );
+    await screen.findByRole("button", { name: "Next page" });
+    expect(fetcher.mock.calls[3][0]).not.toContain("keyword=");
+    expect(fetcher.mock.calls[3][0]).not.toContain("cursor=");
+  });
+  it("does not describe an empty final segment as an empty library-wide result set", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(
+        response({ records: [record], nextCursor: "next", scanned: 200 }),
+      )
+      .mockResolvedValueOnce(
+        response({ records: [], nextCursor: null, scanned: 10 }),
+      );
+    vi.stubGlobal("fetch", fetcher);
+    render(<Library initialPage={{ records: [], nextCursor: null }} />);
+    fireEvent.change(screen.getByLabelText("Search your library"), {
+      target: { value: "ocean" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Search / Apply filters" }),
+    );
+    await screen.findByRole("heading", { name: "Ocean paper" });
+    fireEvent.click(screen.getByRole("button", { name: "Continue search" }));
+    expect(
+      await screen.findByText("No matches in this search segment"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Previous segments may contain other matches/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Previous search segment" }),
+    ).toBeEnabled();
   });
 });

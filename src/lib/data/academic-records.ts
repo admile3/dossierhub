@@ -3,7 +3,10 @@ import {
   FieldPath,
   FieldValue,
   type DocumentSnapshot,
+  type Query,
 } from "firebase-admin/firestore";
+import { matchesKeyword } from "@/features/library/query";
+import { encodeRecordCursor, decodeRecordCursor } from "./record-cursor";
 import { currentSession } from "@/lib/auth/session";
 import { ownProfile } from "@/lib/data/user-profile";
 import { adminServices } from "@/lib/firebase/admin";
@@ -14,12 +17,13 @@ import {
   recordStatusInputSchema,
   recordStatusSchema,
   RECORD_PAGE_SIZE,
+  RECORD_SEARCH_SCAN_SIZE,
   type AcademicRecord,
 } from "@/schemas/record";
 
 export class RecordAccessError extends Error {
   constructor(
-    public status: 401 | 404 | 409,
+    public status: 400 | 401 | 404 | 409,
     message: string,
   ) {
     super(message);
@@ -65,24 +69,65 @@ function serialize(snapshot: DocumentSnapshot, uid: string): AcademicRecord {
     updatedAt: data.updatedAt.toDate().toISOString(),
   };
 }
-export async function listAcademicRecords(query: unknown) {
+export async function listAcademicRecords(input: unknown) {
   const { uid, collection } = await ownedCollection();
-  const { status, cursor } = recordListSchema.parse(query);
-  let selection = collection
-    .where("status", "==", status)
-    .orderBy(FieldPath.documentId())
-    .limit(RECORD_PAGE_SIZE + 1);
-  if (cursor) selection = selection.startAfter(cursor);
-  const snapshot = await selection.get();
-  const records = snapshot.docs
-    .slice(0, RECORD_PAGE_SIZE)
-    .map((doc) => serialize(doc, uid));
+  const query = recordListSchema.parse(input);
+  const field = query.sort === "title" ? "title" : "accomplishmentDate";
+  const direction = query.sort === "date-desc" ? "desc" : "asc";
+  let selection: Query = collection.where("status", "==", query.status);
+  if (query.category)
+    selection = selection.where("category", "==", query.category);
+  selection = selection
+    .orderBy(field, direction)
+    .orderBy(FieldPath.documentId(), "asc");
+  let cursor;
+  try {
+    cursor = decodeRecordCursor(uid, query);
+  } catch {
+    throw new RecordAccessError(
+      400,
+      "Invalid library cursor. Restart the search.",
+    );
+  }
+  if (cursor) selection = selection.startAfter(cursor.value, cursor.id);
+  // Firestore cannot search arbitrary substrings. Search walks every matching
+  // candidate, in global sort order, over explicitly bounded continuation requests.
+  const budget = query.keyword ? RECORD_SEARCH_SCAN_SIZE : RECORD_PAGE_SIZE;
+  const records: AcademicRecord[] = [];
+  let inspected = 0;
+  let last: AcademicRecord | undefined;
+  let more = true;
+  while (inspected < budget && records.length < RECORD_PAGE_SIZE && more) {
+    const batchSize = Math.min(RECORD_PAGE_SIZE, budget - inspected);
+    const snapshot = await selection.limit(batchSize + 1).get();
+    let consumed = 0;
+    for (const doc of snapshot.docs.slice(0, batchSize)) {
+      const record = serialize(doc, uid);
+      inspected++;
+      consumed++;
+      last = record;
+      if (matchesKeyword(record, query.keyword)) records.push(record);
+      if (records.length === RECORD_PAGE_SIZE) break;
+    }
+    more = snapshot.docs.length > consumed;
+    if (more && last)
+      selection = selection.startAfter(
+        field === "title" ? last.title : last.accomplishmentDate,
+        last.id,
+      );
+  }
   return {
     records,
     nextCursor:
-      snapshot.docs.length > RECORD_PAGE_SIZE
-        ? records[records.length - 1].id
+      last && more
+        ? encodeRecordCursor(
+            uid,
+            query,
+            field === "title" ? last.title : last.accomplishmentDate,
+            last.id,
+          )
         : null,
+    ...(query.keyword ? { scanned: inspected } : {}),
   };
 }
 export async function readAcademicRecord(id: unknown) {

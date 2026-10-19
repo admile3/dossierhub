@@ -45,9 +45,26 @@ vi.mock("@/lib/firebase/admin", () => {
       db: {
         collection: (path: string) => {
           state.paths.push(path);
-          let status: string;
+          const filters: [string, string][] = [];
+          const ordering: [string, string][] = [];
           let limit = 0;
-          let cursor = "";
+          let cursor: string[] | null = null;
+          const compare = (left: string[], right: string[]) => {
+            for (let i = 0; i < ordering.length; i++) {
+              const result = Buffer.compare(
+                Buffer.from(left[i]),
+                Buffer.from(right[i]),
+              );
+              if (result) return ordering[i][1] === "desc" ? -result : result;
+            }
+            return 0;
+          };
+          const values = ([key, record]: [string, Record<string, unknown>]) =>
+            ordering.map(([field]) =>
+              field === "__name__"
+                ? key.split("/").at(-1)!
+                : String(record[field]),
+            );
           const query = {
             doc: (id?: string) =>
               ref(
@@ -55,11 +72,12 @@ vi.mock("@/lib/firebase/admin", () => {
               ),
             where: (...args: string[]) => {
               state.queries.push(args);
-              status = args[2];
+              filters.push([args[0], args[2]]);
               return query;
             },
-            orderBy: (field: string) => {
-              state.queries.push(["orderBy", field]);
+            orderBy: (field: string, direction = "asc") => {
+              state.queries.push(["orderBy", field, direction]);
+              ordering.push([field, direction]);
               return query;
             },
             limit: (count: number) => {
@@ -67,21 +85,23 @@ vi.mock("@/lib/firebase/admin", () => {
               state.queries.push(["limit", count]);
               return query;
             },
-            startAfter: (id: string) => {
-              cursor = id;
-              state.queries.push(["startAfter", id]);
+            startAfter: (...args: string[]) => {
+              cursor = args;
+              state.queries.push(["startAfter", ...args]);
               return query;
             },
             get: async () => ({
               docs: [...state.store.entries()]
                 .filter(
-                  ([key, value]) =>
-                    key.startsWith(path + "/") &&
-                    key.slice(path.length + 1).indexOf("/") === -1 &&
-                    value.status === status &&
-                    key.split("/").at(-1)! > cursor,
+                  (entry) =>
+                    entry[0].startsWith(path + "/") &&
+                    !entry[0].slice(path.length + 1).includes("/") &&
+                    filters.every(
+                      ([field, value]) => entry[1][field] === value,
+                    ) &&
+                    (!cursor || compare(values(entry), cursor) > 0),
                 )
-                .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+                .sort((left, right) => compare(values(left), values(right)))
                 .slice(0, limit)
                 .map(([key]) => snapshot(key)),
             }),
@@ -110,6 +130,9 @@ import {
 } from "@/lib/data/academic-records";
 import { GET as LIST, POST } from "@/app/api/academic-records/route";
 import { GET, PUT, PATCH } from "@/app/api/academic-records/[recordId]/route";
+import { encodeRecordCursor } from "@/lib/data/record-cursor";
+import { recordListSchema } from "@/schemas/record";
+import indexes from "../firebase/firestore.indexes.json";
 import { AccountUnavailableError } from "@/lib/data/user-profile";
 const input = {
   title: "Article",
@@ -310,7 +333,7 @@ describe("owned academic records", () => {
     for (let i = 0; i < 28; i++) seed("P" + String(i).padStart(19, "0"));
     const first = await listAcademicRecords({});
     expect(first.records).toHaveLength(25);
-    expect(first.nextCursor).toBe(first.records[24].id);
+    expect(first.nextCursor).not.toBeNull();
     const second = await listAcademicRecords({ cursor: first.nextCursor });
     expect(second.records).toHaveLength(3);
     expect(second.nextCursor).toBeNull();
@@ -319,7 +342,7 @@ describe("owned academic records", () => {
         .size,
     ).toBe(28);
     expect(state.queries).toContainEqual(["status", "==", "active"]);
-    expect(state.queries).toContainEqual(["orderBy", "__name__"]);
+    expect(state.queries).toContainEqual(["orderBy", "__name__", "asc"]);
     expect(state.queries).toContainEqual(["limit", 26]);
   });
   it("handles empty, exact-page-size, and exhausted cursor boundaries", async () => {
@@ -330,7 +353,16 @@ describe("owned academic records", () => {
     for (let i = 0; i < 25; i++) seed("P" + String(i).padStart(19, "0"));
     expect((await listAcademicRecords({})).nextCursor).toBeNull();
     expect(
-      (await listAcademicRecords({ cursor: "z".repeat(20) })).records,
+      (
+        await listAcademicRecords({
+          cursor: encodeRecordCursor(
+            uid,
+            recordListSchema.parse({}),
+            "2026-10-19",
+            "z".repeat(20),
+          ),
+        })
+      ).records,
     ).toEqual([]);
   });
   it("rejects owner selectors, invalid status, and malformed cursors", async () => {
@@ -437,5 +469,227 @@ describe("record HTTP boundaries", () => {
     const response = await LIST(new Request(base));
     expect(response.status).toBe(503);
     expect(await response.text()).not.toContain("PRIVATE");
+  });
+});
+
+describe("library-wide querying and continuation", () => {
+  const id = (n: number) => "P" + String(n).padStart(19, "0");
+  async function all(query: Record<string, string>) {
+    const records = [];
+    let cursor: string | null = null;
+    do {
+      const result = await listAcademicRecords({
+        ...query,
+        ...(cursor ? { cursor } : {}),
+      });
+      records.push(...result.records);
+      cursor = result.nextCursor;
+    } while (cursor);
+    return records;
+  }
+  it("filters category in Firestore before pagination, including records beyond the old first page", async () => {
+    for (let i = 0; i < 90; i++)
+      seed(id(i), uid, { category: i < 55 ? "teaching" : "publication" });
+    const records = await all({ category: "publication" });
+    expect(records).toHaveLength(35);
+    expect(records.every((record) => record.category === "publication")).toBe(
+      true,
+    );
+    expect(state.queries).toContainEqual(["category", "==", "publication"]);
+  });
+  it.each(["date-desc", "date-asc", "title"] as const)(
+    "globally orders %s with stable ID ties across multiple pages",
+    async (sort) => {
+      for (let i = 0; i < 70; i++)
+        seed(id(i), uid, {
+          title: i % 2 ? "Zebra" : "Apple",
+          accomplishmentDate: i % 2 ? "2026-10-19" : "2024-01-01",
+        });
+      const records = await all({ sort });
+      const expected = [...records].sort((a, b) => {
+        const left = sort === "title" ? a.title : a.accomplishmentDate;
+        const right = sort === "title" ? b.title : b.accomplishmentDate;
+        const primary =
+          Buffer.compare(Buffer.from(left), Buffer.from(right)) *
+          (sort === "date-desc" ? -1 : 1);
+        return primary || a.id.localeCompare(b.id);
+      });
+      expect(records).toEqual(expected);
+      expect(new Set(records.map((record) => record.id)).size).toBe(70);
+    },
+  );
+  it("finds sparse matches beyond multiple bounded scan segments without a fixed collection cap", async () => {
+    for (let i = 0; i < 450; i++)
+      seed(id(i), uid, {
+        description: i === 445 ? "Needle in description" : "unrelated",
+      });
+    const first = await listAcademicRecords({ keyword: "needle" });
+    expect(first.records).toEqual([]);
+    expect(first.scanned).toBe(200);
+    expect(first.nextCursor).not.toBeNull();
+    const second = await listAcademicRecords({
+      keyword: "needle",
+      cursor: first.nextCursor,
+    });
+    expect(second.records).toEqual([]);
+    expect(second.nextCursor).not.toBeNull();
+    const third = await listAcademicRecords({
+      keyword: "needle",
+      cursor: second.nextCursor,
+    });
+    expect(third.records.map((record) => record.id)).toEqual([id(445)]);
+    expect(third.nextCursor).toBeNull();
+    expect(
+      state.queries
+        .filter((query) => query[0] === "limit")
+        .every((query) => query[1] === 26),
+    ).toBe(true);
+  });
+  it("paginates dense search results in globally sorted order without losing prefetched records", async () => {
+    for (let i = 0; i < 90; i++)
+      seed(id(i), uid, { title: `Needle ${String(89 - i).padStart(3, "0")}` });
+    const first = await listAcademicRecords({
+      keyword: "needle",
+      sort: "title",
+    });
+    expect(first.records).toHaveLength(25);
+    const records = await all({ keyword: "needle", sort: "title" });
+    expect(records).toHaveLength(90);
+    expect(new Set(records.map((record) => record.id)).size).toBe(90);
+    expect(records[0].title).toBe("Needle 000");
+    expect(records[89].title).toBe("Needle 089");
+  });
+  it("combines keyword, category, status and sort while excluding other users", async () => {
+    seed(id(0), uid, {
+      category: "research",
+      tags: ["needle"],
+      status: "archived",
+    });
+    seed(id(1), uid, {
+      category: "publication",
+      tags: ["needle"],
+      status: "archived",
+    });
+    seed(id(2), uid, {
+      category: "research",
+      tags: ["needle"],
+      status: "active",
+    });
+    seed(id(3), "victim", {
+      category: "research",
+      tags: ["needle"],
+      status: "archived",
+    });
+    const records = await all({
+      keyword: "needle",
+      category: "research",
+      status: "archived",
+      sort: "date-asc",
+    });
+    expect(records.map((record) => record.id)).toEqual([id(0)]);
+    expect(
+      state.paths.every((path) =>
+        path.startsWith("users/owner/academicRecords"),
+      ),
+    ).toBe(true);
+  });
+  it.each(["title", "description", "organization", "collaborators", "tags"])(
+    "searches %s server-side",
+    async (field) => {
+      seed(recordId, uid, {
+        [field]: ["collaborators", "tags"].includes(field)
+          ? ["Needle"]
+          : "Needle",
+      });
+      expect(
+        (await listAcademicRecords({ keyword: "needle" })).records,
+      ).toHaveLength(1);
+    },
+  );
+  it("rejects changed-filter, changed-user, malformed, and expired cursors", async () => {
+    for (let i = 0; i < 30; i++) seed(id(i));
+    const first = await listAcademicRecords({});
+    for (const change of [
+      { sort: "title" },
+      { status: "archived" },
+      { category: "publication" },
+      { keyword: "needle" },
+    ])
+      await expect(
+        listAcademicRecords({ ...change, cursor: first.nextCursor }),
+      ).rejects.toMatchObject({ status: 400 });
+    for (const cursor of [
+      "not-base64",
+      Buffer.from("{}").toString("base64url"),
+      "A".repeat(2049),
+    ])
+      await expect(listAcademicRecords({ cursor })).rejects.toThrow();
+    state.verify.mockResolvedValue({
+      uid: "victim",
+      email_verified: true,
+      firebase: { sign_in_provider: "google.com" },
+    });
+    await expect(
+      listAcademicRecords({ cursor: first.nextCursor }),
+    ).rejects.toMatchObject({ status: 400 });
+    state.verify.mockResolvedValue({
+      uid,
+      email_verified: true,
+      firebase: { sign_in_provider: "google.com" },
+    });
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 3600001);
+    try {
+      await expect(
+        listAcademicRecords({ cursor: first.nextCursor }),
+      ).rejects.toMatchObject({ status: 400 });
+    } finally {
+      clock.mockRestore();
+    }
+  });
+  it("allows continuation when the boundary document was deleted", async () => {
+    for (let i = 0; i < 30; i++) seed(id(i));
+    const first = await listAcademicRecords({});
+    state.store.delete(`users/owner/academicRecords/${first.records[24].id}`);
+    const next = await listAcademicRecords({ cursor: first.nextCursor });
+    expect(next.records).toHaveLength(5);
+  });
+  it("rejects oversized search terms and invalid category/sort at the HTTP boundary", async () => {
+    for (const query of [
+      "keyword=" + "x".repeat(301),
+      "category=invalid",
+      "sort=arbitrary",
+      "cursor=broken",
+    ]) {
+      expect((await LIST(new Request(base + "?" + query))).status).toBe(400);
+    }
+  });
+  it("returns exhausted empty results honestly", async () => {
+    seed();
+    const result = await listAcademicRecords({ keyword: "not present" });
+    expect(result).toEqual({ records: [], nextCursor: null, scanned: 1 });
+  });
+  it("declares composite indexes for every actual filter/sort query shape", async () => {
+    seed();
+    for (const category of [undefined, "publication"]) {
+      for (const sort of ["date-desc", "date-asc", "title"]) {
+        state.queries = [];
+        await listAcademicRecords({ sort, ...(category ? { category } : {}) });
+        const fields = state.queries
+          .filter((query) => query[0] === "status" || query[0] === "category")
+          .map((query) => ({ fieldPath: query[0], order: "ASCENDING" }));
+        for (const query of state.queries.filter(
+          (query) => query[0] === "orderBy",
+        ))
+          fields.push({
+            fieldPath: query[1],
+            order: query[2] === "desc" ? "DESCENDING" : "ASCENDING",
+          });
+        expect(indexes.indexes).toContainEqual({
+          collectionGroup: "academicRecords",
+          queryScope: "COLLECTION",
+          fields,
+        });
+      }
+    }
   });
 });
