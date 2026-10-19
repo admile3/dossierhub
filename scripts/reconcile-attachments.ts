@@ -1,62 +1,55 @@
-import { Timestamp } from "firebase-admin/firestore";
-import { adminServices } from "../src/lib/firebase/admin";
-import { reconcileAttachment } from "../src/lib/files/lifecycle";
-import { attachmentIdSchema } from "../src/schemas/attachment";
-import { recordIdSchema } from "../src/schemas/record";
+import {
+  adminServices,
+  withMaintenanceCredentials,
+} from "../src/lib/firebase/admin";
+import { runAttachmentReconciliation } from "../src/lib/files/reconciliation";
+import { attachmentBucket } from "../src/lib/files/storage";
 
-// Privileged operator command. Dry-run by default; never called by application users.
 async function main() {
-  const apply = process.argv.includes("--apply");
-  const db = adminServices().db;
-  const snapshot = await db
-    .collectionGroup("attachments")
-    .where("cleanupAfter", "<=", Timestamp.now())
-    .orderBy("cleanupAfter")
-    .limit(100)
-    .get();
-  let failures = 0;
-  for (const doc of snapshot.docs) {
-    const parts = doc.ref.path.split("/");
-    if (
-      parts.length !== 6 ||
-      parts[0] !== "users" ||
-      parts[2] !== "academicRecords" ||
-      parts[4] !== "attachments" ||
-      !recordIdSchema.safeParse(parts[3]).success ||
-      !attachmentIdSchema.safeParse(parts[5]).success
-    ) {
-      failures++;
-      continue;
-    }
-    if (!apply) {
-      console.log(`Would reconcile ${doc.ref.path}`);
-      continue;
-    }
-    try {
-      await reconcileAttachment({
-        uid: parts[1],
-        recordId: parts[3],
-        id: parts[5],
-        ref: doc.ref,
-      });
-    } catch {
-      failures++;
-      console.error(`Cleanup failed for ${doc.ref.path}; retry scheduled`);
-      await doc.ref
-        .update({
-          cleanupAfter: Timestamp.fromMillis(Date.now() + 15 * 60 * 1000),
-        })
-        .catch(() => undefined);
-    }
+  const args = process.argv.slice(2);
+  if (args.some((arg) => !["--apply", "--adc"].includes(arg)))
+    throw new Error("Unsupported reconciliation argument");
+  // Hard process bound even if an SDK request hangs; leave the lease for crash recovery.
+  const watchdog = setTimeout(() => {
+    console.error(JSON.stringify({ event: "reconciliation_hard_timeout" }));
+    process.exit(1);
+  }, 15 * 60_000);
+  watchdog.unref();
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  process.once("SIGTERM", stop);
+  process.once("SIGINT", stop);
+  try {
+    const run = async () => {
+      const db = adminServices().db;
+      try {
+        // Validate the explicit bucket/emulator configuration even if no journals are due.
+        attachmentBucket();
+        return await runAttachmentReconciliation({
+          db,
+          apply: args.includes("--apply"),
+          signal: controller.signal,
+        });
+      } finally {
+        await db.terminate();
+      }
+    };
+    const result = await (args.includes("--adc")
+      ? withMaintenanceCredentials(run)
+      : run());
+    if (!["succeeded", "locked"].includes(result.status)) process.exitCode = 1;
+  } finally {
+    clearTimeout(watchdog);
+    process.removeListener("SIGTERM", stop);
+    process.removeListener("SIGINT", stop);
   }
-  console.log(
-    `${apply ? "Processed" : "Inspected"} ${snapshot.size} attachment journals; ${failures} failures. Batch limit: 100. Repeat for remaining due entries.`,
-  );
-  if (failures) process.exitCode = 1;
 }
 main().catch(() => {
   console.error(
-    "Attachment reconciliation could not start. Check private server configuration and indexes.",
+    JSON.stringify({
+      event: "reconciliation_command_failed",
+      reason: "Check arguments, private server configuration, IAM and indexes",
+    }),
   );
   process.exitCode = 1;
 });

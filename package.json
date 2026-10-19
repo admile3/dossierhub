@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "format:check": "prettier --check .",
     "rules:test": "firebase emulators:exec --only firestore,storage \"vitest run tests/rules\"",
-    "attachments:reconcile": "node --conditions=react-server --import tsx scripts/reconcile-attachments.ts"
+    "attachments:reconcile": "node --conditions=react-server --import tsx scripts/reconcile-attachments.ts",
+    "attachments:worker:build": "esbuild scripts/reconcile-attachments.ts --bundle --platform=node --format=esm --packages=external --outfile=.worker/reconcile-attachments.mjs"
   },
   "dependencies": {
     "file-type": "^21.3.4",
@@ -34,6 +35,7 @@
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "esbuild": "0.28.2",
     "eslint": "^9.0.0",
     "eslint-config-next": "^15.5.0",
     "firebase-tools": "^14.0.0",

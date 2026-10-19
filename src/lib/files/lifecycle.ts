@@ -34,9 +34,15 @@ export function verifyMetadata(
     throw new AttachmentError(404, "Attachment not found.");
   return data;
 }
+type CleanupPrecondition = {
+  state: string;
+  operation: unknown;
+  cleanupAfter: number;
+};
 export async function claimAttachment(
   context: AttachmentContext,
   target: "finalizing" | "deleting",
+  cleanup?: CleanupPrecondition,
 ) {
   const operation = randomBytes(16).toString("hex");
   const data = await adminServices().db.runTransaction(async (transaction) => {
@@ -44,6 +50,19 @@ export async function claimAttachment(
       (await transaction.get(context.ref)).data(),
       context,
     );
+    // Maintenance must not delete evidence finalized after its initial due-row read.
+    // Check this in the SAME transaction that claims deletion, before any Storage calls.
+    if (
+      cleanup &&
+      (data.state !== cleanup.state ||
+        data.operation !== cleanup.operation ||
+        data.cleanupAfter?.toMillis?.() !== cleanup.cleanupAfter ||
+        cleanup.cleanupAfter > Date.now())
+    )
+      throw new AttachmentError(
+        409,
+        "The attachment changed; cleanup was deferred.",
+      );
     if (data.state === "deleted")
       throw new AttachmentError(404, "Attachment not found.");
     if (
@@ -182,8 +201,11 @@ export async function completeAttachment(context: AttachmentContext) {
     );
   }
 }
-export async function deleteAttachment(context: AttachmentContext) {
-  const { operation } = await claimAttachment(context, "deleting");
+export async function deleteAttachment(
+  context: AttachmentContext,
+  cleanup?: CleanupPrecondition,
+) {
+  const { operation } = await claimAttachment(context, "deleting", cleanup);
   try {
     const paths = attachmentPaths(context.uid, context.recordId, context.id);
     await removeAttachmentObjects(paths.base + "/");
@@ -217,12 +239,13 @@ export async function deleteAttachment(context: AttachmentContext) {
 /** Privileged maintenance only: callers supply an already verified journal row. */
 export async function reconcileAttachment(context: AttachmentContext) {
   const data = verifyMetadata((await context.ref.get()).data(), context);
-  if (!data.cleanupAfter || data.cleanupAfter.toMillis() > Date.now()) return;
+  if (!data.cleanupAfter || data.cleanupAfter.toMillis() > Date.now())
+    return "not_due" as const;
   if (
     ["finalizing", "deleting"].includes(data.state) &&
     data.leaseUntil.toMillis() > Date.now()
   )
-    return;
+    return "leased" as const;
   const paths = attachmentPaths(context.uid, context.recordId, context.id);
   if (data.state === "ready") {
     await removeAttachmentObjects(paths.staging);
@@ -235,13 +258,28 @@ export async function reconcileAttachment(context: AttachmentContext) {
         transaction.update(context.ref, { cleanupAfter: FieldValue.delete() });
     });
   } else {
-    if (data.state !== "deleted") await deleteAttachment(context);
+    if (data.state !== "deleted")
+      await deleteAttachment(context, {
+        state: data.state,
+        operation: data.operation,
+        cleanupAfter: data.cleanupAfter.toMillis(),
+      });
     else {
       await removeAttachmentObjects(paths.base + "/");
       await removeAttachmentObjects(paths.staging);
-      await context.ref.update({
-        cleanupAfter: Timestamp.fromMillis(Date.now() + 24 * 60 * 60 * 1000),
+      await adminServices().db.runTransaction(async (transaction) => {
+        const current = verifyMetadata(
+          (await transaction.get(context.ref)).data(),
+          context,
+        );
+        if (current.state === "deleted" && current.operation === data.operation)
+          transaction.update(context.ref, {
+            cleanupAfter: Timestamp.fromMillis(
+              Date.now() + 24 * 60 * 60 * 1000,
+            ),
+          });
       });
     }
   }
+  return "processed" as const;
 }

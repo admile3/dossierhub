@@ -516,4 +516,44 @@ describe("attachment HTTP authorization and errors", () => {
       expect((await POST(request("POST", input), context())).status).toBe(400);
     expect(state.policy).not.toHaveBeenCalled();
   });
+  it("does not delete evidence finalized between the cleanup read and deletion claim", async () => {
+    const id = await staged();
+    const key = path(id);
+    state.store.get(key)!.cleanupAfter = { toMillis: () => 0 };
+    const final = attachmentPaths("owner", recordId, id).final;
+    state.objects.set(final, { bytes: pdf, generation: "2" });
+    const read = state.store.get.bind(state.store);
+    let reads = 0;
+    const spy = vi.spyOn(state.store, "get").mockImplementation((key) => {
+      const data = read(key);
+      if (key === path(id) && ++reads === 2) {
+        const ready = {
+          ...data,
+          state: "ready",
+          operation: "completed-after-scan",
+        };
+        state.store.set(key, ready);
+        return ready;
+      }
+      return data;
+    });
+    try {
+      await expect(
+        reconcileAttachment({
+          uid: "owner",
+          recordId,
+          id,
+          ref: adminServices()
+            .db.collection(
+              `users/owner/academicRecords/${recordId}/attachments`,
+            )
+            .doc(id),
+        }),
+      ).rejects.toMatchObject({ status: 409 });
+      expect(state.objects.has(final)).toBe(true);
+      expect(read(key)?.state).toBe("ready");
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });
