@@ -19,10 +19,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-      # Temporary bootstrap until package-lock.json is committed.
-      # Replace with `npm ci` and npm cache after lockfile creation.
+          cache: npm
+          cache-dependency-path: package-lock.json
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci
       - name: Lint
         run: npm run lint
       - name: Type check
