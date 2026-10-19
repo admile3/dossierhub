@@ -1,11 +1,60 @@
 @import "tailwindcss";
 :root {
-  --background: #f8fafc; --foreground: #172331; --surface: #ffffff;
-  --muted: #607083; --border: #dbe2e9; --primary: #244d69;
-  --primary-foreground: #ffffff; --success: #236b53; --warning: #926117; --danger: #a83232;
-  --radius: 0.75rem; --page-max: 76rem;
+  --background: #f8fafc;
+  --foreground: #172331;
+  --surface: #ffffff;
+  --muted: #607083;
+  --border: #dbe2e9;
+  --primary: #244d69;
+  --primary-foreground: #ffffff;
+  --success: #236b53;
+  --warning: #926117;
+  --danger: #a83232;
+  --radius: 0.75rem;
+  --page-max: 76rem;
 }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--background); color: var(--foreground); font-family: Arial, Helvetica, sans-serif; }
-a { color: inherit; }
-:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+a {
+  color: inherit;
+}
+:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+}
+
+/* Shared controls and surfaces; see docs/components.md. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  padding: 0.75rem 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.surface-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 1.5rem;
+}
+.muted-text {
+  color: var(--muted);
+}
+.auth-error {
+  color: var(--danger);
+}
