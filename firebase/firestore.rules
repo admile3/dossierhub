@@ -1,0 +1,7 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Secure-by-default scaffold: no data access until owner-scoped rules and emulator tests are implemented.
+    match /{document=**} { allow read, write: if false; }
+  }
+}
