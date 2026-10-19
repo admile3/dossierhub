@@ -13,7 +13,8 @@
     "format:check": "prettier --check .",
     "rules:test": "firebase emulators:exec --only firestore,storage \"vitest run tests/rules\"",
     "attachments:reconcile": "node --conditions=react-server --import tsx scripts/reconcile-attachments.ts",
-    "attachments:worker:build": "esbuild scripts/reconcile-attachments.ts --bundle --platform=node --format=esm --packages=external --outfile=.worker/reconcile-attachments.mjs"
+    "attachments:worker:build": "esbuild scripts/reconcile-attachments.ts --bundle --platform=node --format=esm --packages=external --outfile=.worker/reconcile-attachments.mjs",
+    "test:emulators": "node --import tsx scripts/test-reconciliation-emulators.ts"
   },
   "dependencies": {
     "file-type": "^21.3.4",

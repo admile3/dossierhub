@@ -15,7 +15,9 @@ Test in stages: existing mocked tests now; isolated integration tests only after
 - A current lock, active attachment operation, or concurrent uploader can change outcomes. Do not clear leases to speed testing or disable user authorization/client rules. Failure injection (Storage denial, transaction failure, crash, network interruption) belongs in mocks or a separately approved isolated test environment, never in shared production IAM.
 - Verify the exact deployed digest and its reviewed source/build provenance, explicit `--adc` arguments, runtime identity, project, exact bucket, parallelism, and absence of scheduling before any future manual run. The Dockerfile defaults to **apply** if job arguments are removed. Do not rebuild or silently replace the image during a test series.
 
-## Stage 1 — existing offline automated coverage
+## Stage 1 — offline unit and emulator coverage
+
+The test-only [emulator integration harness](reconciliation-emulators.md) now supplies real SDK coverage against fixed loopback Firestore/Storage endpoints and a demo project. Its separate GitHub Actions workflow needs Node 22 and Java 21, no cloud credentials or provisioned project. Emulator execution must pass before this stage is signed off; its limitations do not replace the later isolated real-service gate. Production guards and worker behavior remain unchanged.
 
 Run `npm test` using the supported Node 22 runtime. These tests use in-memory/mocked Firebase services and harmless local byte fixtures, not live Firebase data. They can run now without a cloud operation. Relevant existing suites:
 
@@ -27,7 +29,7 @@ Run `npm test` using the supported Node 22 runtime. These tests use in-memory/mo
 | `tests/firebase-admin.test.ts`, `tests/firebase-sdk-compatibility.test.ts` | Maintenance-only ADC, web certificate isolation, production guards, and SDK construction without Firebase requests |
 | `tests/attachment-validation.test.ts`, `tests/attachment-ui.test.tsx` | Supported/invalid/oversized file checks and attachment interaction safeguards |
 
-Validation during this documentation review: `npm test` under **Node 22.23.3** passed **265 tests across 18 test files**. No live worker execution or Firebase requests were performed by this validation.
+Previously recorded baseline validation: `npm test` under **Node 22.23.3** passed **265 tests across 18 test files**. Current harness validation and any emulator execution blocker are recorded in [reconciliation-emulators.md](reconciliation-emulators.md). No live worker execution or Firebase requests were performed by this validation.
 
 Mocks verify implementation behavior, not deployed IAM, index readiness, Storage generations/retention semantics, or alert delivery. The existing offline container smoke checks likewise establish packaging/fail-closed startup only. No new worker behavior or fault-injection mechanism is needed for this documentation task.
 
