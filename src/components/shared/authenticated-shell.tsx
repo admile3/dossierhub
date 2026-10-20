@@ -4,11 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import {
-  BookOpen,
   ChevronLeft,
   ChevronRight,
   GraduationCap,
-  LayoutDashboard,
   Menu,
   X,
 } from "lucide-react";
@@ -16,21 +14,7 @@ import { AppearanceControl } from "@/features/appearance/appearance-control";
 import { keepDialogFocus } from "./dialog-focus";
 import { SignOut } from "@/features/auth/sign-out";
 
-// Stable IDs and a separate navigation model leave room for future groups/reordering.
-const destinations = [
-  {
-    id: "dashboard",
-    href: "/dashboard",
-    label: "Dashboard",
-    icon: LayoutDashboard,
-  },
-  {
-    id: "library",
-    href: "/library",
-    label: "Record Library",
-    icon: BookOpen,
-  },
-] as const;
+import { destinations } from "./navigation";
 
 const preferenceKey = "dossierhub.sidebar.collapsed";
 const preferenceEvent = "dossierhub:sidebar-preference";

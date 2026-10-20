@@ -852,11 +852,6 @@ body:has(.appearance-dialog[open]) {
 .dashboard-quick-actions svg {
   flex-shrink: 0;
 }
-.dashboard-category-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  gap: var(--space-stack);
-}
 .dashboard-category-card {
   min-width: 0;
   height: 100%;
@@ -935,23 +930,23 @@ body:has(.appearance-dialog[open]) {
 .category-progress progress::-moz-progress-bar {
   background: var(--category-accent);
 }
-.dashboard-guidance {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+/* Dashboard modules and summaries share existing theme/density tokens. */
+.dashboard-statistic-grid,
+.dashboard-activity-grid,
+.dashboard-workspace-grid {
+  display: grid;
   gap: var(--space-grid);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
 }
-.dashboard-guidance > div {
-  min-width: 0;
+.dashboard-statistic-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
 }
-.dashboard-guidance > button {
-  flex-shrink: 0;
+.dashboard-workspace-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
 }
-.dashboard-guidance-steps {
-  margin-top: var(--space-inline);
-  padding-left: 1.25rem;
-  list-style: decimal;
-}
-.dashboard-guidance-steps li + li {
-  margin-top: var(--space-tight);
+.dashboard-statistic {
+  display: grid;
+  align-content: start;
+  gap: var(--space-grid);
+  --category-accent: var(--primary);
 }
