@@ -1,0 +1,37 @@
+import { describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { AuthenticatedShell } from "@/components/shared/authenticated-shell";
+import { AppShell } from "@/components/shared/app-shell";
+
+vi.mock("@/features/auth/sign-out", () => ({
+  SignOut: () => <button>Sign out</button>,
+}));
+
+describe("authenticated workspace navigation", () => {
+  it.each(["dashboard", "library"] as const)(
+    "marks only %s active and keeps both destinations and sign-out available",
+    (activePage) => {
+      const html = renderToStaticMarkup(
+        <AuthenticatedShell activePage={activePage}>
+          <h1>Workspace content</h1>
+        </AuthenticatedShell>,
+      );
+      expect(html).toContain('aria-label="Main navigation"');
+      expect(html).toContain('href="/dashboard"');
+      expect(html).toContain('href="/library"');
+      expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+      expect(html).toMatch(
+        new RegExp(`<a(?=[^>]*href="/${activePage}")(?=[^>]*aria-current="page")[^>]*>`),
+      );
+      expect(html.match(/Sign out/g)).toHaveLength(1);
+      expect(html).toContain('href="#workspace"');
+      expect(html).toContain('id="workspace" tabindex="-1"');
+      expect(html).not.toContain("Foundation preview");
+    },
+  );
+  it("keeps private workspace navigation out of the public shell", () => {
+    const html = renderToStaticMarkup(<AppShell>Public content</AppShell>);
+    expect(html).not.toContain('href="/library"');
+    expect(html).not.toContain("Sign out");
+  });
+});

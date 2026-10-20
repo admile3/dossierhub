@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AuthenticatedShell } from "@/components/shared/authenticated-shell";
 import { AppShell } from "@/components/shared/app-shell";
 import { PageHeader } from "@/components/shared/page-header";
 import { requireSession } from "@/lib/auth/session";
@@ -25,7 +26,7 @@ export default async function DashboardPage() {
     );
   }
   return (
-    <AppShell>
+    <AuthenticatedShell activePage="dashboard">
       <PageHeader
         title={
           profile.displayName
@@ -33,9 +34,7 @@ export default async function DashboardPage() {
             : "Welcome to DossierHub"
         }
         description="Your private academic workspace."
-      >
-        <SignOut />
-      </PageHeader>
+      />
       <section className="surface-card mt-8">
         <h2 className="text-lg font-semibold">Academic Record Library</h2>
         <p className="muted-text mt-3">
@@ -46,6 +45,6 @@ export default async function DashboardPage() {
           Open Academic Record Library
         </Link>
       </section>
-    </AppShell>
+    </AuthenticatedShell>
   );
 }
