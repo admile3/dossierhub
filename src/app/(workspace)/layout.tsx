@@ -1,3 +1,4 @@
+import { AcademicWorkspaceProvider } from "@/features/workspaces/workspace-context";
 import { appearanceBootstrapScript } from "@/features/appearance/preferences";
 import { AuthenticatedShell } from "@/components/shared/authenticated-shell";
 import { AppShell } from "@/components/shared/app-shell";
@@ -33,7 +34,9 @@ export default async function WorkspaceLayout({
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: appearanceBootstrapScript }} />
-      <AuthenticatedShell>{children}</AuthenticatedShell>
+      <AcademicWorkspaceProvider>
+        <AuthenticatedShell>{children}</AuthenticatedShell>
+      </AcademicWorkspaceProvider>
     </>
   );
 }

@@ -42,7 +42,7 @@ export default async function LibraryPage({
     <>
       <PageHeader
         title="Record Library"
-        description="Keep one canonical record of your academic accomplishments, independent of future dossiers."
+        description="Account-wide records and supporting documents. Workspace selection does not filter this Library."
       />
       <Suspense fallback={<LibraryLoading />}>
         <LibraryRecords navigation={navigation} />

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { WorkspaceSwitcher } from "@/features/workspaces/workspace-switcher";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import {
@@ -101,6 +102,7 @@ export function AuthenticatedShell({
         <div className="workspace-sidebar-brand">
           <Brand />
         </div>
+        <WorkspaceSwitcher sidebar={sidebar} />
         <nav aria-label="Main navigation" className="workspace-navigation">
           <div className="workspace-navigation-items">
             {destinations.map(({ id, href, label, icon: Icon }) => (

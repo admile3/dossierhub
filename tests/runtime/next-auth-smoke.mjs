@@ -110,7 +110,7 @@ test(
       },
     );
     await t.test("protected pages still redirect anonymous users", async () => {
-      for (const path of ["/dashboard", "/library"]) {
+      for (const path of ["/dashboard", "/library", "/academic-workspaces"]) {
         const response = await request(path);
         assert.equal(response.status, 307, output);
         assert.ok(response.headers.get("location")?.endsWith("/login"));
@@ -118,9 +118,14 @@ test(
       }
     });
     await t.test("record APIs still reject anonymous requests", async () => {
-      const response = await request("/api/academic-records");
-      assert.equal(response.status, 401, output);
-      await response.body?.cancel();
+      for (const path of [
+        "/api/academic-records",
+        "/api/academic-workspaces",
+      ]) {
+        const response = await request(path);
+        assert.equal(response.status, 401, output);
+        await response.body?.cancel();
+      }
     });
     assert.doesNotMatch(
       output,

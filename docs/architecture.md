@@ -46,6 +46,12 @@
 
 **Open technical choice:** Firestore remains the preferred default. Before implementation, validate complex dossier queries, transactional updates, search needs, export job workloads, and projected cost with representative test data.
 
+## Stage 3D implementation and development-data decision
+
+[Academic Workspace Management](academic-workspaces.md) now implements owner-scoped PhD Defense/Tenure workspaces with create/list/select/rename/archive/restore and persistent selection. Canonical records remain account-owned; requirements, workspace-to-record associations, and workspace progress are not implemented. See the [shared data contract](architecture/shared-data-contract.md) and [module dependencies](architecture/module-dependencies.md) for current versus proposed behavior.
+
+The user has confirmed that all current user-created content is disposable development/test data. Future approved schema transitions may use clean models without compatibility migrations solely to retain that content, including a separately approved tag-ID replacement. This does not authorize a reset/deletion in Stage 3D, unrelated schema changes, removal of working functionality or weakened security/lifecycle safeguards.
+
 ## 4. Data model: proposed Firestore collections
 
 The following are conceptual collections except for user profiles and the implemented Academic Record Library. See [academic-record-library.md](academic-record-library.md) for the version-1 schema, user-scoped collection paths, bounded queries, authorization, and future dossier-reference strategy. Academic records use the owner-scoped path below rather than the original proposed root records collection.
