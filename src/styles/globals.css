@@ -105,18 +105,32 @@ a {
 
 /* Shared academic workspace: prototype blue/slate palette and serif headings. */
 .academic-shell {
-  --background: #f8fafc;
+  --background: #edf2f8;
   --surface: #ffffff;
   --primary: #2563eb;
   --primary-foreground: #ffffff;
   --foreground: #0f172a;
   --muted: #475569;
-  --border: #e2e8f0;
+  --border: #b8c6d8;
   --navigation-active: #e8f0ff;
-  --sidebar-surface: #f1f5f9;
-  --sidebar-border: #cbd5e1;
-  --navigation-border: #d5dfea;
-  --input-border: #7b8798;
+  --sidebar-surface: #e5edf6;
+  --sidebar-border: #a7b8cd;
+  --navigation-border: #b4c3d6;
+  --input-border: #718198;
+  --secondary-surface: #f6f9fd;
+  --secondary-border: #7b8ea8;
+  --control-hover-surface: #eaf1fc;
+  --hover-border: #5276ab;
+  --primary-hover: #1d4ed8;
+  --disabled-surface: #dce4ef;
+  --disabled-foreground: #526174;
+  --disabled-border: #a3b1c4;
+  --card-shadow: 0 1px 2px rgb(30 58 91 / 8%), 0 3px 8px rgb(30 58 91 / 4%);
+  --card-hover-shadow:
+    0 6px 16px rgb(30 58 91 / 12%), 0 2px 4px rgb(30 58 91 / 8%);
+  --control-hover-shadow: 0 2px 5px rgb(30 58 91 / 12%);
+  --interaction-duration: 180ms;
+  --card-hover-lift: -2px;
   --dark-background: #0f172a;
   --dark-surface: #182438;
   --dark-foreground: #e2e8f0;
@@ -476,6 +490,19 @@ html[data-theme="dark"] .academic-shell {
   --sidebar-border: var(--dark-sidebar-border);
   --navigation-border: var(--dark-navigation-border);
   --input-border: var(--dark-border);
+  --secondary-surface: var(--dark-surface);
+  --secondary-border: var(--dark-border);
+  --control-hover-surface: #223650;
+  --hover-border: #7d95b5;
+  --primary-hover: #b6d7ff;
+  --disabled-surface: #253248;
+  --disabled-foreground: #9aabc2;
+  --disabled-border: #52627a;
+  --card-shadow: 0 1px 3px rgb(2 6 23 / 18%);
+  --card-hover-shadow:
+    0 6px 16px rgb(2 6 23 / 35%), 0 2px 4px rgb(2 6 23 / 22%);
+  --control-hover-shadow: 0 2px 5px rgb(2 6 23 / 28%);
+
   --success: var(--dark-success);
   --warning: var(--dark-warning);
   --danger: var(--dark-danger);
@@ -499,6 +526,19 @@ html[data-theme="dark"] .academic-shell {
     --sidebar-border: var(--dark-sidebar-border);
     --navigation-border: var(--dark-navigation-border);
     --input-border: var(--dark-border);
+    --secondary-surface: var(--dark-surface);
+    --secondary-border: var(--dark-border);
+    --control-hover-surface: #223650;
+    --hover-border: #7d95b5;
+    --primary-hover: #b6d7ff;
+    --disabled-surface: #253248;
+    --disabled-foreground: #9aabc2;
+    --disabled-border: #52627a;
+    --card-shadow: 0 1px 3px rgb(2 6 23 / 18%);
+    --card-hover-shadow:
+      0 6px 16px rgb(2 6 23 / 35%), 0 2px 4px rgb(2 6 23 / 22%);
+    --control-hover-shadow: 0 2px 5px rgb(2 6 23 / 28%);
+
     --success: var(--dark-success);
     --warning: var(--dark-warning);
     --danger: var(--dark-danger);
@@ -637,4 +677,124 @@ html[data-density="compact"] .academic-shell {
 
 body:has(.appearance-dialog[open]) {
   overflow: hidden;
+}
+
+/* Resting hierarchy is shared by all surfaces. Static panels never lift. */
+.academic-shell .surface-card {
+  box-shadow: var(--card-shadow);
+}
+.academic-shell .appearance-dialog {
+  box-shadow: var(--card-hover-shadow);
+}
+.academic-shell .button-secondary,
+.academic-shell .workspace-account .button,
+.academic-shell .workspace-icon-button {
+  background: var(--secondary-surface);
+  border-color: var(--secondary-border);
+}
+.academic-shell
+  :is(
+    .button,
+    .appearance-done,
+    .workspace-icon-button,
+    .workspace-navigation a,
+    .appearance-option,
+    .workspace-collapse-face
+  ) {
+  transition:
+    background-color var(--interaction-duration) ease,
+    border-color var(--interaction-duration) ease,
+    box-shadow var(--interaction-duration) ease,
+    color var(--interaction-duration) ease;
+}
+/* Only semantic clickable cards opt into elevation; no container click handlers. */
+.academic-shell .surface-card:is(a[href], button) {
+  display: block;
+  cursor: pointer;
+  transition:
+    transform var(--interaction-duration) ease,
+    border-color var(--interaction-duration) ease,
+    box-shadow var(--interaction-duration) ease;
+}
+.academic-shell
+  .surface-card:is(a[href], button):not(:disabled):not(
+    [aria-disabled="true"]
+  ):focus-visible {
+  border-color: var(--hover-border);
+  box-shadow: var(--card-hover-shadow);
+}
+.academic-shell
+  :is(
+    .button,
+    .appearance-done,
+    .workspace-icon-button,
+    .workspace-navigation a
+  ):not(:disabled):not([aria-disabled="true"]):focus-visible {
+  box-shadow: var(--control-hover-shadow);
+}
+.academic-shell .button:disabled,
+.academic-shell .form-field :is(input, select, textarea):disabled {
+  opacity: 1;
+  background: var(--disabled-surface);
+  border-color: var(--disabled-border);
+  color: var(--disabled-foreground);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.academic-shell .button:disabled[aria-busy="true"] {
+  cursor: wait;
+}
+.academic-shell .form-field :is(input, select, textarea) {
+  transition: border-color var(--interaction-duration) ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .academic-shell
+    .form-field
+    :is(input, select, textarea):not(:disabled):not(
+      [aria-invalid="true"]
+    ):hover {
+    border-color: var(--hover-border);
+  }
+  .academic-shell
+    .surface-card:is(a[href], button):not(:disabled):not(
+      [aria-disabled="true"]
+    ):hover {
+    transform: translateY(var(--card-hover-lift));
+    border-color: var(--hover-border);
+    box-shadow: var(--card-hover-shadow);
+  }
+  .academic-shell
+    :is(.button, .appearance-done):not(.button-secondary):not(
+      .workspace-account .button
+    ):not(:disabled):not([aria-disabled="true"]):hover {
+    background: var(--primary-hover);
+    box-shadow: var(--control-hover-shadow);
+  }
+  .academic-shell
+    .button.button-secondary:not(:disabled):not([aria-disabled="true"]):hover,
+  .academic-shell
+    .workspace-account
+    .button:not(:disabled):not([aria-disabled="true"]):hover,
+  .academic-shell
+    .workspace-icon-button:not(:disabled):not([aria-disabled="true"]):hover,
+  .academic-shell .appearance-option:not(:has(:disabled)):hover {
+    background: var(--control-hover-surface);
+    border-color: var(--hover-border);
+    box-shadow: var(--control-hover-shadow);
+  }
+  .academic-shell .workspace-navigation a:not([aria-disabled="true"]):hover {
+    border-color: var(--hover-border);
+    box-shadow: var(--control-hover-shadow);
+  }
+  .academic-shell .appearance-option:has(:checked):hover,
+  .academic-shell .workspace-navigation a[aria-current="page"]:hover {
+    background: var(--navigation-active);
+    border-color: var(--primary);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .academic-shell {
+    --interaction-duration: 0s;
+    --card-hover-lift: 0px;
+  }
 }
