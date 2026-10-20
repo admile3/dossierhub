@@ -99,11 +99,14 @@ export function RecordForm({ record, onSaved, onCancel }: Props) {
   }
   return (
     <section className="surface-card" aria-labelledby="record-form-heading">
-      <h2 id="record-form-heading" className="mb-4 text-xl font-semibold">
+      <h2
+        id="record-form-heading"
+        className="ui-heading-gap text-xl font-semibold"
+      >
         {record ? "Edit record" : "Add academic record"}
       </h2>
       <form onSubmit={submit} aria-busy={busy}>
-        <fieldset disabled={busy} className="grid min-w-0 grid-cols-1 gap-4">
+        <fieldset disabled={busy} className="grid min-w-0 grid-cols-1 ui-grid">
           <div className="form-field">
             <label htmlFor="record-category">Category (required)</label>
             <select
@@ -146,7 +149,7 @@ export function RecordForm({ record, onSaved, onCancel }: Props) {
               </p>
             )}
           </div>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid ui-grid sm:grid-cols-3">
             {field("accomplishmentDate", "Accomplishment date", "date", true)}
             {field("startDate", "Start date", "date")}
             {field("endDate", "End date", "date")}
@@ -168,7 +171,7 @@ export function RecordForm({ record, onSaved, onCancel }: Props) {
             Up to 50 contributors (200 characters each) and 30 tags (64
             characters each). Dates are calendar dates with no time zone.
           </p>
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap ui-inline">
             <button className="button" type="submit">
               {busy ? "Saving…" : "Save record"}
             </button>
@@ -182,7 +185,7 @@ export function RecordForm({ record, onSaved, onCancel }: Props) {
           </div>
         </fieldset>
         {error && (
-          <p role="alert" className="auth-error mt-3">
+          <p role="alert" className="auth-error ui-space-top-sm">
             {error}
           </p>
         )}

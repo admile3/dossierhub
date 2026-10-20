@@ -34,13 +34,13 @@ export default async function DashboardPage() {
         }
         description="Your private academic workspace."
       />
-      <section className="surface-card mt-8">
+      <section className="surface-card ui-section">
         <h2 className="text-lg font-semibold">Record Library</h2>
-        <p className="muted-text mt-3">
+        <p className="muted-text ui-space-top-sm">
           Create and organize your academic accomplishments in one private
           library.
         </p>
-        <Link href="/library" className="button mt-4">
+        <Link href="/library" className="button ui-space-top">
           Open Record Library
         </Link>
       </section>

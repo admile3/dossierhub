@@ -12,6 +12,8 @@ import {
   Menu,
   X,
 } from "lucide-react";
+import { AppearanceControl } from "@/features/appearance/appearance-control";
+import { keepDialogFocus } from "./dialog-focus";
 import { SignOut } from "@/features/auth/sign-out";
 
 // Stable IDs and a separate navigation model leave room for future groups/reordering.
@@ -136,6 +138,7 @@ export function AuthenticatedShell({
           </div>
         </nav>
         <div className="workspace-account">
+          <AppearanceControl sidebar={sidebar} />
           <SignOut sidebar={sidebar} />
         </div>
       </>
@@ -194,23 +197,7 @@ export function AuthenticatedShell({
           if (menuButton.current?.offsetParent !== null)
             menuButton.current?.focus();
         }}
-        onKeyDown={(event) => {
-          if (event.key !== "Tab") return;
-          const controls = Array.from(
-            event.currentTarget.querySelectorAll<HTMLElement>(
-              'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
-            ),
-          ).filter((element) => element.getClientRects().length > 0);
-          const first = controls[0];
-          const last = controls[controls.length - 1];
-          if (event.shiftKey && document.activeElement === first) {
-            event.preventDefault();
-            last?.focus();
-          } else if (!event.shiftKey && document.activeElement === last) {
-            event.preventDefault();
-            first?.focus();
-          }
-        }}
+        onKeyDown={keepDialogFocus}
         onClick={(event) => {
           if (event.target === event.currentTarget) {
             const bounds = event.currentTarget.getBoundingClientRect();

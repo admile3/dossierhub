@@ -38,7 +38,8 @@ a {
   border-radius: var(--radius);
   background: var(--primary);
   color: var(--primary-foreground);
-  padding: 0.75rem 1rem;
+  padding: var(--control-padding-y, 0.75rem) 1rem;
+  min-height: 44px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -50,7 +51,7 @@ a {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
-  padding: 1.5rem;
+  padding: var(--surface-padding, 1.5rem);
 }
 .muted-text {
   color: var(--muted);
@@ -66,7 +67,7 @@ a {
 }
 .form-field {
   display: grid;
-  gap: 0.375rem;
+  gap: var(--field-gap, 0.375rem);
   min-width: 0;
 }
 .form-field label {
@@ -78,9 +79,10 @@ a {
 .form-field textarea {
   width: 100%;
   min-width: 0;
-  border: 1px solid var(--border);
+  border: 1px solid var(--input-border, var(--border));
   border-radius: var(--radius);
-  padding: 0.625rem 0.75rem;
+  padding: var(--field-padding-y, 0.625rem) 0.75rem;
+  min-height: 44px;
   background: var(--surface);
   color: var(--foreground);
 }
@@ -103,14 +105,46 @@ a {
 
 /* Shared academic workspace: prototype blue/slate palette and serif headings. */
 .academic-shell {
+  --background: #f8fafc;
+  --surface: #ffffff;
   --primary: #2563eb;
+  --primary-foreground: #ffffff;
   --foreground: #0f172a;
-  --muted: #64748b;
+  --muted: #475569;
   --border: #e2e8f0;
   --navigation-active: #e8f0ff;
   --sidebar-surface: #f1f5f9;
   --sidebar-border: #cbd5e1;
   --navigation-border: #d5dfea;
+  --input-border: #7b8798;
+  --dark-background: #0f172a;
+  --dark-surface: #182438;
+  --dark-foreground: #e2e8f0;
+  --dark-muted: #b6c3d6;
+  --dark-border: #65758e;
+  --dark-primary: #93c5fd;
+  --dark-primary-foreground: #0f172a;
+  --dark-navigation-active: #203b62;
+  --dark-sidebar-surface: #111c2f;
+  --dark-sidebar-border: #65758e;
+  --dark-navigation-border: #65758e;
+  --dark-success: #86efac;
+  --dark-warning: #fcd34d;
+  --dark-danger: #fca5a5;
+  --dialog-backdrop: rgb(15 23 42 / 45%);
+  --surface-padding: 1.5rem;
+  --space-section: 2rem;
+  --space-stack: 1.5rem;
+  --space-grid: 1rem;
+  --space-inline: 0.75rem;
+  --space-tight: 0.5rem;
+  --field-gap: 0.375rem;
+  --control-padding-y: 0.75rem;
+  --field-padding-y: 0.625rem;
+  --page-padding-block: 2rem;
+  --page-padding-inline: 2rem;
+  background: var(--background);
+  color-scheme: light;
   --font-workspace: "Inter", Arial, Helvetica, sans-serif;
   --font-display: "Playfair Display", Georgia, "Times New Roman", serif;
   --sidebar-width: 250px;
@@ -191,6 +225,8 @@ a {
 /* One stable layout for labels/icons: only opacity changes during toggles.
    The reveal delay shares the width duration; reversing a toggle cancels it. */
 .workspace-sidebar .workspace-label {
+  min-width: 0;
+  overflow: hidden;
   white-space: nowrap;
   opacity: 1;
   transition: opacity var(--sidebar-label-duration) ease-out
@@ -213,6 +249,7 @@ a {
 }
 .workspace-sidebar .workspace-brand {
   margin-left: 14px;
+  width: calc(100% - 14px);
 }
 .workspace-sidebar .workspace-navigation a,
 .workspace-sidebar .workspace-account .button {
@@ -221,7 +258,7 @@ a {
   column-gap: 0.75rem;
   align-items: center;
   justify-content: start;
-  padding: 0 15px;
+  padding: 0 0 0 15px;
 }
 .workspace-sidebar .workspace-account .button {
   padding-left: 17px;
@@ -285,6 +322,8 @@ a {
   margin-top: auto;
   border-top: 1px solid var(--border);
   padding-top: 1rem;
+  display: grid;
+  gap: 0.5rem;
   overflow-wrap: anywhere;
 }
 .workspace-account .button {
@@ -308,7 +347,7 @@ a {
   width: 100%;
   max-width: var(--page-max);
   margin: 0 auto;
-  padding: 2rem;
+  padding: var(--page-padding-block) var(--page-padding-inline);
   flex: 1;
   min-width: 0;
   scroll-margin-top: 6rem;
@@ -389,8 +428,9 @@ a {
     background: var(--surface);
     border-bottom: 1px solid var(--border);
   }
-  .workspace-content {
-    padding: 1.5rem 1rem;
+  .academic-shell {
+    --page-padding-block: 1.5rem;
+    --page-padding-inline: 1rem;
   }
   .workspace-drawer[open] {
     display: flex;
@@ -404,7 +444,7 @@ a {
     overflow-y: auto;
   }
   .workspace-drawer::backdrop {
-    background: rgb(15 23 42 / 45%);
+    background: var(--dialog-backdrop);
   }
   .workspace-drawer-close {
     align-self: flex-end;
@@ -413,4 +453,188 @@ a {
   body:has(.workspace-drawer[open]) {
     overflow: hidden;
   }
+}
+
+/* Appearance applies only to the authenticated shell, including its native dialogs. */
+html:has(.academic-shell) {
+  color-scheme: light;
+}
+html[data-theme="dark"]:has(.academic-shell) {
+  color-scheme: dark;
+}
+html[data-theme="dark"] .academic-shell {
+  color-scheme: dark;
+  --background: var(--dark-background);
+  --surface: var(--dark-surface);
+  --foreground: var(--dark-foreground);
+  --muted: var(--dark-muted);
+  --border: var(--dark-border);
+  --primary: var(--dark-primary);
+  --primary-foreground: var(--dark-primary-foreground);
+  --navigation-active: var(--dark-navigation-active);
+  --sidebar-surface: var(--dark-sidebar-surface);
+  --sidebar-border: var(--dark-sidebar-border);
+  --navigation-border: var(--dark-navigation-border);
+  --input-border: var(--dark-border);
+  --success: var(--dark-success);
+  --warning: var(--dark-warning);
+  --danger: var(--dark-danger);
+  --dialog-backdrop: rgb(2 6 23 / 75%);
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]):has(.academic-shell) {
+    color-scheme: dark;
+  }
+  html:not([data-theme="light"]) .academic-shell {
+    color-scheme: dark;
+    --background: var(--dark-background);
+    --surface: var(--dark-surface);
+    --foreground: var(--dark-foreground);
+    --muted: var(--dark-muted);
+    --border: var(--dark-border);
+    --primary: var(--dark-primary);
+    --primary-foreground: var(--dark-primary-foreground);
+    --navigation-active: var(--dark-navigation-active);
+    --sidebar-surface: var(--dark-sidebar-surface);
+    --sidebar-border: var(--dark-sidebar-border);
+    --navigation-border: var(--dark-navigation-border);
+    --input-border: var(--dark-border);
+    --success: var(--dark-success);
+    --warning: var(--dark-warning);
+    --danger: var(--dark-danger);
+    --dialog-backdrop: rgb(2 6 23 / 75%);
+  }
+}
+html[data-density="compact"] .academic-shell {
+  --surface-padding: 1rem;
+  --space-section: 1.25rem;
+  --space-stack: 1rem;
+  --space-grid: 0.75rem;
+  --space-inline: 0.5rem;
+  --space-tight: 0.375rem;
+  --field-gap: 0.25rem;
+  --control-padding-y: 0.5rem;
+  --field-padding-y: 0.5rem;
+  --page-padding-block: 1.5rem;
+  --page-padding-inline: 1.5rem;
+}
+/* Reusable density-aware rhythms: navigation rows and font sizes stay unchanged. */
+.ui-section {
+  margin-top: var(--space-section, 2rem);
+}
+.ui-stack {
+  gap: var(--space-stack, 1.5rem);
+}
+.ui-grid {
+  gap: var(--space-grid, 1rem);
+}
+.ui-inline {
+  gap: var(--space-inline, 0.75rem);
+}
+.ui-tight {
+  gap: var(--space-tight, 0.5rem);
+}
+.ui-space-top {
+  margin-top: var(--space-grid, 1rem);
+}
+.ui-space-top-sm {
+  margin-top: var(--space-inline, 0.75rem);
+}
+.ui-heading-gap {
+  margin-bottom: var(--space-grid, 1rem);
+}
+.ui-message {
+  margin-block: var(--space-inline, 0.75rem);
+}
+.ui-section-divider {
+  margin-top: var(--space-stack, 1.5rem);
+  padding-top: var(--space-stack, 1.5rem);
+}
+.academic-shell .page-header {
+  gap: var(--space-grid);
+  padding-bottom: var(--space-stack);
+}
+.appearance-trigger {
+  gap: 0.75rem;
+}
+.appearance-dialog {
+  width: min(420px, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: var(--surface-padding);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--foreground);
+  overflow-y: auto;
+  overflow-wrap: normal;
+}
+.appearance-dialog::backdrop {
+  background: var(--dialog-backdrop);
+}
+.appearance-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: var(--space-grid);
+}
+.appearance-options {
+  display: grid;
+  gap: var(--space-tight);
+  margin-block: var(--space-grid);
+  min-width: 0;
+}
+.appearance-options legend {
+  font-weight: 600;
+  margin-bottom: var(--space-inline);
+}
+.appearance-option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.appearance-option:has(:checked) {
+  border-color: var(--primary);
+  background: var(--navigation-active);
+}
+.appearance-option:focus-within {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+.appearance-option input {
+  accent-color: var(--primary);
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+.appearance-panel-footer {
+  margin-top: var(--space-grid);
+  display: flex;
+  justify-content: flex-end;
+}
+.appearance-done {
+  min-height: 44px;
+  border-radius: var(--radius);
+  padding: 0.5rem 1rem;
+  color: var(--primary-foreground);
+  background: var(--primary);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (max-width: 767px) {
+  html[data-density="compact"] .academic-shell {
+    --page-padding-block: 1rem;
+    --page-padding-inline: 1rem;
+  }
+}
+
+body:has(.appearance-dialog[open]) {
+  overflow: hidden;
 }

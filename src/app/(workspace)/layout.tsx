@@ -1,3 +1,4 @@
+import { appearanceBootstrapScript } from "@/features/appearance/preferences";
 import { AuthenticatedShell } from "@/components/shared/authenticated-shell";
 import { AppShell } from "@/components/shared/app-shell";
 import { PageHeader } from "@/components/shared/page-header";
@@ -29,5 +30,10 @@ export default async function WorkspaceLayout({
       </AppShell>
     );
   }
-  return <AuthenticatedShell>{children}</AuthenticatedShell>;
+  return (
+    <>
+      <script dangerouslySetInnerHTML={{ __html: appearanceBootstrapScript }} />
+      <AuthenticatedShell>{children}</AuthenticatedShell>
+    </>
+  );
 }

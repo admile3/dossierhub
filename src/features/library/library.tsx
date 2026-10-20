@@ -163,7 +163,7 @@ export function Library({ initialPage }: { initialPage: RecordPage }) {
   }
   const records = page.records;
   return (
-    <div className="mt-8 grid min-w-0 grid-cols-1 gap-6">
+    <div className="ui-section grid min-w-0 grid-cols-1 ui-stack">
       {editor && (
         <div>
           <h2 tabIndex={-1} ref={heading} className="sr-only">
@@ -190,7 +190,7 @@ export function Library({ initialPage }: { initialPage: RecordPage }) {
           >
             {detail.title}
           </h2>
-          <dl className="record-detail mt-4 grid min-w-0 grid-cols-1 gap-3">
+          <dl className="record-detail ui-space-top grid min-w-0 grid-cols-1 ui-inline">
             <div>
               <dt>Category</dt>
               <dd>{recordCategories[detail.category]}</dd>
@@ -267,14 +267,14 @@ export function Library({ initialPage }: { initialPage: RecordPage }) {
           </dl>
           <Attachments key={detail.id} recordId={detail.id} />
           <button
-            className="button button-secondary mt-4"
+            className="button button-secondary ui-space-top"
             onClick={() => setDetail(null)}
           >
             Close record
           </button>
         </section>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between ui-grid">
         <h2 className="text-xl font-semibold">Your records</h2>
         <button
           className="button"
@@ -301,7 +301,7 @@ export function Library({ initialPage }: { initialPage: RecordPage }) {
       >
         <fieldset
           disabled={busy || !!editor}
-          className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+          className="grid min-w-0 grid-cols-1 ui-grid sm:grid-cols-2 lg:grid-cols-4"
         >
           <legend className="sr-only">Library search and filters</legend>
           <div className="form-field">
@@ -354,7 +354,7 @@ export function Library({ initialPage }: { initialPage: RecordPage }) {
               <option value="title">Title: A–Z</option>
             </select>
           </div>
-          <div className="flex flex-wrap gap-3 sm:col-span-2 lg:col-span-4">
+          <div className="flex flex-wrap ui-inline sm:col-span-2 lg:col-span-4">
             <button className="button" type="submit">
               Search / Apply filters
             </button>
@@ -439,10 +439,10 @@ export function Library({ initialPage }: { initialPage: RecordPage }) {
             </p>
           </div>
         ) : (
-          <ul className="grid min-w-0 grid-cols-1 gap-4">
+          <ul className="grid min-w-0 grid-cols-1 ui-grid">
             {records.map((record) => (
               <li key={record.id} className="surface-card">
-                <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="flex flex-wrap items-start justify-between ui-grid">
                   <div className="min-w-0">
                     <h3 className="text-lg font-semibold break-words">
                       {record.title}
@@ -458,7 +458,7 @@ export function Library({ initialPage }: { initialPage: RecordPage }) {
                     )}
                   </div>
                   <div
-                    className="flex flex-wrap gap-2"
+                    className="flex flex-wrap ui-tight"
                     aria-label={`Actions for ${record.title}`}
                   >
                     <button
@@ -490,7 +490,7 @@ export function Library({ initialPage }: { initialPage: RecordPage }) {
           </ul>
         )}
       </section>
-      <nav className="flex flex-wrap gap-3" aria-label="Record pages">
+      <nav className="flex flex-wrap ui-inline" aria-label="Record pages">
         <button
           className="button button-secondary"
           disabled={busy || !!editor || !history.length}

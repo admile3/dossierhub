@@ -142,21 +142,21 @@ export function Attachments({ recordId }: { recordId: string }) {
   }
   return (
     <section
-      className="mt-6 border-t pt-6"
+      className="ui-section-divider border-t"
       style={{ borderColor: "var(--border)" }}
       aria-labelledby="attachments-heading"
     >
       <h3 id="attachments-heading" className="text-lg font-semibold">
         Supporting documents and evidence
       </h3>
-      <p className="muted-text my-3 text-sm">
+      <p className="muted-text ui-message text-sm">
         Private files for this record. PDF, DOCX, PPTX, PNG, and JPEG; maximum
         25 MB per file. Archiving a record preserves its attachments.
       </p>
       <form onSubmit={upload}>
         <fieldset
           disabled={busy || loading}
-          className="grid min-w-0 grid-cols-1 gap-3"
+          className="grid min-w-0 grid-cols-1 ui-inline"
         >
           <div className="form-field">
             <label htmlFor="attachment-files">
@@ -179,11 +179,11 @@ export function Attachments({ recordId }: { recordId: string }) {
           </div>
         </fieldset>
       </form>
-      <p role="status" aria-live="polite" className="my-3 text-sm">
+      <p role="status" aria-live="polite" className="ui-message text-sm">
         {loading ? "Loading attachments…" : notice}
       </p>
       {error && (
-        <div role="alert" className="auth-error my-3">
+        <div role="alert" className="auth-error ui-message">
           <p>{error}</p>
           <button
             type="button"
@@ -206,7 +206,7 @@ export function Attachments({ recordId }: { recordId: string }) {
             : "No attachments in this loaded set. Upload supporting evidence to get started."}
         </p>
       )}
-      <ul className="grid min-w-0 grid-cols-1 gap-3" aria-busy={busy}>
+      <ul className="grid min-w-0 grid-cols-1 ui-inline" aria-busy={busy}>
         {items.map((item) => (
           <li className="surface-card min-w-0" key={item.id}>
             <h4 className="font-semibold break-words">{item.displayName}</h4>
@@ -219,7 +219,7 @@ export function Attachments({ recordId }: { recordId: string }) {
             )}
             {rename?.id === item.id ? (
               <form
-                className="mt-3 grid gap-3"
+                className="ui-space-top-sm grid ui-inline"
                 onSubmit={(event) => {
                   event.preventDefault();
                   void run(async () => {
@@ -248,7 +248,7 @@ export function Attachments({ recordId }: { recordId: string }) {
                     }
                   />
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap ui-tight">
                   <button className="button" disabled={busy}>
                     Save name
                   </button>
@@ -263,7 +263,7 @@ export function Attachments({ recordId }: { recordId: string }) {
                 </div>
               </form>
             ) : (
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="ui-space-top-sm flex flex-wrap ui-tight">
                 {item.state === "ready" && (
                   <>
                     {["application/pdf", "image/png", "image/jpeg"].includes(
@@ -330,7 +330,7 @@ export function Attachments({ recordId }: { recordId: string }) {
       </ul>
       {cursor && (
         <button
-          className="button button-secondary mt-3"
+          className="button button-secondary ui-space-top-sm"
           disabled={busy}
           onClick={() => {
             setBusy(true);
