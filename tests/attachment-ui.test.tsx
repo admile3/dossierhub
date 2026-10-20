@@ -105,6 +105,7 @@ describe("supporting documents UI", () => {
     vi.stubGlobal("fetch", fetcher);
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     render(<Attachments recordId={recordId} />);
+    fireEvent.click(await screen.findByLabelText("More actions for Evidence"));
     fireEvent.click(
       await screen.findByRole("button", { name: "Delete Evidence" }),
     );
@@ -132,6 +133,7 @@ describe("supporting documents UI", () => {
       }),
     );
     render(<Attachments recordId={recordId} />);
+    fireEvent.click(await screen.findByLabelText("More actions for Evidence"));
     fireEvent.click(
       await screen.findByRole("button", { name: "Delete Evidence" }),
     );
@@ -156,6 +158,7 @@ describe("supporting documents UI", () => {
     });
     vi.stubGlobal("fetch", fetcher);
     render(<Attachments recordId={recordId} />);
+    fireEvent.click(await screen.findByLabelText("More actions for Evidence"));
     fireEvent.click(
       await screen.findByRole("button", { name: "Rename Evidence" }),
     );
@@ -280,6 +283,7 @@ describe("supporting documents UI", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "incomplete upload is tracked",
     );
+    fireEvent.click(await screen.findByLabelText("More actions for Evidence"));
     expect(
       await screen.findByRole("button", {
         name: "Retry verification Evidence",
@@ -289,4 +293,33 @@ describe("supporting documents UI", () => {
       screen.queryByRole("link", { name: "Download Evidence" }),
     ).not.toBeInTheDocument();
   });
+});
+it("keeps primary actions visible and supports closing the secondary disclosure with Escape and outside clicks", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue(response({ attachments: [row], nextCursor: null })),
+  );
+  render(<Attachments recordId={recordId} />);
+  expect(
+    await screen.findByRole("link", { name: "Download Evidence" }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Rename Evidence" }),
+  ).not.toBeVisible();
+  const trigger = screen.getByLabelText("More actions for Evidence");
+  fireEvent.click(trigger);
+  const rename = screen.getByRole("button", { name: "Rename Evidence" });
+  rename.focus();
+  fireEvent.keyDown(rename, { key: "Escape" });
+  expect(trigger).toHaveFocus();
+  expect(
+    screen.getByRole("button", { name: "Rename Evidence" }),
+  ).not.toBeVisible();
+  fireEvent.click(trigger);
+  fireEvent.pointerDown(document.body);
+  expect(
+    screen.getByRole("button", { name: "Rename Evidence" }),
+  ).not.toBeVisible();
 });

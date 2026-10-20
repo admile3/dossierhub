@@ -1,4 +1,5 @@
 "use client";
+import { UploadCloud } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { attachmentTypes } from "@/schemas/attachment";
 import { fileSelectionError } from "./upload-files";
@@ -19,9 +20,69 @@ export function FileSelection({
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const dragDepth = useRef(0);
+  function addFiles(added: File[]) {
+    if (disabled) return;
+    const error = fileSelectionError(added);
+    setError(error);
+    if (!error) {
+      const next = [...files];
+      for (const file of added) {
+        if (
+          !next.some(
+            (existing) =>
+              existing.name === file.name &&
+              existing.size === file.size &&
+              existing.lastModified === file.lastModified,
+          )
+        )
+          next.push(file);
+      }
+      onChange(next);
+    }
+  }
   return (
     <div className="file-selection">
-      <div className="flex flex-wrap items-center ui-inline">
+      <div
+        className={`file-dropzone${dragging && !disabled ? " is-dragging" : ""}`}
+        role="group"
+        aria-label="Supporting document file selection"
+        aria-disabled={disabled}
+        aria-describedby={`${id}-guidance`}
+        onDragEnter={(event) => {
+          event.preventDefault();
+          if (
+            !disabled &&
+            Array.from(event.dataTransfer.types).includes("Files")
+          ) {
+            dragDepth.current++;
+            setDragging(true);
+          }
+        }}
+        onDragOver={(event) => {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = disabled ? "none" : "copy";
+        }}
+        onDragLeave={(event) => {
+          event.preventDefault();
+          dragDepth.current = Math.max(0, dragDepth.current - 1);
+          if (!dragDepth.current) setDragging(false);
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          dragDepth.current = 0;
+          setDragging(false);
+          addFiles(Array.from(event.dataTransfer.files));
+        }}
+      >
+        <UploadCloud
+          className="file-dropzone-icon"
+          size={28}
+          aria-hidden="true"
+        />
+        <p className="font-semibold">Drag &amp; drop files here.</p>
+        <p className="muted-text text-sm">or choose files from your device</p>
         <button
           className="button button-secondary"
           type="button"
@@ -45,26 +106,11 @@ export function FileSelection({
             .map((ext) => `.${ext}`)
             .join(",")}
           onChange={(event) => {
-            const added = Array.from(event.target.files ?? []);
-            const error = fileSelectionError(added);
-            setError(error);
-            if (!error)
-              onChange([
-                ...files,
-                ...added.filter(
-                  (file) =>
-                    !files.some(
-                      (existing) =>
-                        existing.name === file.name &&
-                        existing.size === file.size &&
-                        existing.lastModified === file.lastModified,
-                    ),
-                ),
-              ]);
+            addFiles(Array.from(event.target.files ?? []));
             event.target.value = "";
           }}
         />
-        <span className="muted-text text-sm">
+        <span id={`${id}-guidance`} className="muted-text text-sm">
           PDF, DOCX, PPTX, PNG or JPEG · Up to 25 MB each
         </span>
       </div>

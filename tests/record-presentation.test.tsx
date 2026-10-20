@@ -11,6 +11,7 @@ import {
 import "@testing-library/jest-dom/vitest";
 import {
   RecordContent,
+  LocalTimestamp,
   RecordBadges,
   readableDate,
 } from "@/features/library/record-detail";
@@ -63,7 +64,11 @@ it("presents dates without time-zone shifts, accessible status, and individual u
   expect(screen.getByText("Details").closest("details")).not.toHaveAttribute(
     "open",
   );
-  expect(screen.getByText(record.createdAt)).not.toBeVisible();
+  const timestamp = document.querySelector(
+    `time[datetime="${record.createdAt}"]`,
+  )!;
+  expect(timestamp).not.toBeVisible();
+  expect(timestamp.textContent).not.toBe(record.createdAt);
   fireEvent.click(screen.getByText("Details"));
   expect(screen.getByText("January 1, 2026")).toBeVisible();
 });
@@ -240,3 +245,50 @@ it.each([false, true])(
     else expect(events).toHaveLength(2);
   },
 );
+it("localizes technical timestamps using browser defaults while preserving UTC attributes and safely handling unavailable values", () => {
+  render(
+    <>
+      <LocalTimestamp value={record.createdAt} />
+      <LocalTimestamp value="invalid" />
+      <LocalTimestamp />
+    </>,
+  );
+  const expected = new Intl.DateTimeFormat(undefined, {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }).format(new Date(record.createdAt));
+  expect(screen.getByText(expected)).toHaveAttribute(
+    "datetime",
+    record.createdAt,
+  );
+  expect(screen.getAllByText("Not available")).toHaveLength(2);
+});
+it("accepts dropped files, deduplicates them, gives drag feedback, and blocks drops while disabled", () => {
+  const files = [
+    new File(["pdf"], "evidence.pdf"),
+    new File(["png"], "image.png"),
+  ];
+  const onChange = vi.fn();
+  const view = render(<FileSelection files={[]} onChange={onChange} />);
+  const zone = screen.getByRole("group", {
+    name: "Supporting document file selection",
+  });
+  fireEvent.dragEnter(zone, { dataTransfer: { types: ["Files"], files } });
+  expect(zone).toHaveClass("is-dragging");
+  fireEvent.drop(zone, { dataTransfer: { files: [...files, files[0]] } });
+  expect(onChange).toHaveBeenCalledWith(files);
+  expect(zone).not.toHaveClass("is-dragging");
+  view.rerender(<FileSelection files={[]} onChange={onChange} disabled />);
+  fireEvent.drop(zone, { dataTransfer: { files } });
+  expect(onChange).toHaveBeenCalledTimes(1);
+  view.rerender(<FileSelection files={[]} onChange={onChange} />);
+  fireEvent.drop(zone, {
+    dataTransfer: { files: [new File(["bad"], "bad.exe")] },
+  });
+  expect(onChange).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("alert")).toHaveTextContent("25 MB");
+});

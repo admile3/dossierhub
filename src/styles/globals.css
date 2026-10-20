@@ -1340,3 +1340,143 @@ body:has(.appearance-dialog[open]) {
 .document-row {
   border-left: 3px solid var(--border);
 }
+
+/* Final Library hierarchy and compact evidence controls. */
+.selected-record {
+  border-top: 3px solid var(--primary);
+}
+.file-selection {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.file-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-tight);
+  padding: var(--surface-padding);
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+.file-dropzone-icon {
+  color: var(--primary);
+}
+.file-dropzone:focus-within,
+.file-dropzone.is-dragging {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 7%, var(--surface));
+}
+.file-dropzone[aria-disabled="true"] {
+  opacity: 0.65;
+}
+.academic-shell .document-row,
+.document-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-inline);
+  padding: var(--space-inline);
+}
+.document-row-content {
+  min-width: 0;
+}
+.document-row-heading {
+  flex-wrap: nowrap;
+  gap: var(--space-tight);
+}
+.document-row-heading h4 {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.document-icon {
+  flex-shrink: 0;
+  padding: 0.35rem;
+}
+.document-state {
+  flex-shrink: 0;
+}
+.document-actions {
+  align-items: center;
+  justify-content: flex-end;
+}
+.document-actions .button {
+  padding: 0.45rem 0.65rem;
+  min-height: 44px;
+  font-size: 0.8125rem;
+}
+.document-actions .reference-copy {
+  min-width: 0;
+}
+.document-actions .reference-copy:has(input),
+.document-rename {
+  grid-column: 1 / -1;
+}
+.attachment-more {
+  position: relative;
+}
+.attachment-more summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--secondary-border);
+  border-radius: var(--radius);
+  background: var(--secondary-surface);
+  cursor: pointer;
+  list-style: none;
+  color: var(--foreground);
+}
+.attachment-more summary::-webkit-details-marker {
+  display: none;
+}
+.attachment-more-actions {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.3rem);
+  right: 0;
+  width: 13rem;
+  max-width: calc(100vw - 3rem);
+  padding: 0.5rem;
+  display: grid;
+  gap: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 12%);
+}
+.attachment-more-actions .button {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+}
+@media (max-width: 1100px) {
+  .academic-shell .document-row,
+  .document-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .document-actions {
+    justify-content: flex-start;
+  }
+  .document-row-heading {
+    flex-wrap: wrap;
+  }
+  .document-row-heading h4 {
+    flex: 1;
+    min-width: min(8rem, 100%);
+  }
+  .attachment-more-actions {
+    right: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .file-dropzone {
+    transition: none;
+  }
+}

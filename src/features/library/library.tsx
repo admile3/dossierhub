@@ -63,7 +63,10 @@ export function Library({
   const [notice, setNotice] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (editor || detail) heading.current?.focus();
+    if (editor || detail) {
+      heading.current?.focus({ preventScroll: true });
+      heading.current?.scrollIntoView?.({ block: "start" });
+    }
   }, [editor, detail]);
   async function load(
     targetStatus = status,
@@ -205,72 +208,14 @@ export function Library({
           {targetMessage}
         </p>
       )}
-      {editor && (
-        <div>
-          <h2 tabIndex={-1} ref={heading} className="sr-only">
-            Record editor
-          </h2>
-          <RecordForm
-            key={editor === "new" ? "new" : editor.id}
-            record={editor === "new" ? undefined : editor}
-            onSaved={saved}
-            onCancel={() => setEditor(null)}
-          />
-        </div>
-      )}
-      {detail && (
-        <section
-          className="surface-card"
-          aria-labelledby="record-detail-heading"
-        >
-          <header className="record-detail-header">
-            <div className="min-w-0">
-              <RecordBadges record={detail} />
-              <h2
-                ref={heading}
-                tabIndex={-1}
-                id="record-detail-heading"
-                className="record-title ui-space-top-sm"
-              >
-                {detail.title}
-              </h2>
-            </div>
-            <div className="record-detail-actions">
-              <button
-                className="button"
-                disabled={busy || !!editor}
-                onClick={() => void view(detail, true)}
-              >
-                Edit record
-              </button>
-              <CopyReferenceLink
-                reference={{ type: "academicRecord", id: detail.id }}
-                title={detail.title}
-              />
-            </div>
-          </header>
-          <RecordContent record={detail} />
-          <Attachments
-            key={detail.id}
-            recordId={detail.id}
-            targetId={
-              initialTarget?.record?.id === detail.id &&
-              initialTarget.resolution.ref.type === "supportingDocument"
-                ? initialTarget.resolution.ref.id
-                : undefined
-            }
-          />
-
-          <button
-            className="button button-secondary ui-space-top"
-            onClick={() => setDetail(null)}
-          >
-            Close record
-          </button>
-        </section>
-      )}
       <div className="flex flex-wrap items-center justify-between ui-grid">
-        <h2 className="text-xl font-semibold">Your records</h2>
+        <h2
+          id="library-records-heading"
+          tabIndex={-1}
+          className="text-xl font-semibold"
+        >
+          Your records
+        </h2>
         <button
           className="button"
           disabled={busy || !!editor}
@@ -510,6 +455,76 @@ export function Library({
           {applied.keyword ? "Continue search" : "Next page"}
         </button>
       </nav>
+      {editor && (
+        <div>
+          <h2 tabIndex={-1} ref={heading} className="sr-only">
+            Record editor
+          </h2>
+          <RecordForm
+            key={editor === "new" ? "new" : editor.id}
+            record={editor === "new" ? undefined : editor}
+            onSaved={saved}
+            onCancel={() => setEditor(null)}
+          />
+        </div>
+      )}
+      {detail && (
+        <section
+          className="surface-card selected-record"
+          aria-labelledby="record-detail-heading"
+        >
+          <header className="record-detail-header">
+            <div className="min-w-0">
+              <RecordBadges record={detail} />
+              <h2
+                ref={heading}
+                tabIndex={-1}
+                id="record-detail-heading"
+                className="record-title ui-space-top-sm"
+              >
+                {detail.title}
+              </h2>
+            </div>
+            <div className="record-detail-actions">
+              <button
+                className="button"
+                disabled={busy || !!editor}
+                onClick={() => void view(detail, true)}
+              >
+                Edit record
+              </button>
+              <CopyReferenceLink
+                reference={{ type: "academicRecord", id: detail.id }}
+                title={detail.title}
+              />
+            </div>
+          </header>
+          <RecordContent record={detail} />
+          <Attachments
+            key={detail.id}
+            recordId={detail.id}
+            targetId={
+              initialTarget?.record?.id === detail.id &&
+              initialTarget.resolution.ref.type === "supportingDocument"
+                ? initialTarget.resolution.ref.id
+                : undefined
+            }
+          />
+
+          <a
+            className="text-link ui-space-top block w-fit"
+            href="#library-records-heading"
+          >
+            Back to records
+          </a>
+          <button
+            className="button button-secondary ui-space-top"
+            onClick={() => setDetail(null)}
+          >
+            Close record
+          </button>
+        </section>
+      )}
     </div>
   );
 }

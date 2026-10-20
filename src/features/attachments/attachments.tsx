@@ -1,5 +1,6 @@
 "use client";
 import { FileText, Image as ImageIcon } from "lucide-react";
+import { AttachmentMore } from "./attachment-more";
 import { FileSelection, fileSize } from "./file-selection";
 import { uploadEvidence } from "./upload-files";
 import { CopyReferenceLink } from "@/features/references/copy-reference-link";
@@ -25,6 +26,11 @@ export function Attachments({
   const [rename, setRename] = useState<{ id: string; name: string } | null>(
     null,
   );
+  const renameInput = useRef<HTMLInputElement>(null);
+  const renameId = rename?.id;
+  useEffect(() => {
+    if (renameId) renameInput.current?.focus();
+  }, [renameId]);
   const [files, setFiles] = useState<File[]>([]);
   const base = `/api/academic-records/${recordId}/attachments`;
   async function json(url: string, options?: RequestInit) {
@@ -234,40 +240,43 @@ export function Attachments({
             className={`surface-card document-row min-w-0${item.id === target?.id ? " reference-target" : ""}`}
             key={item.id}
           >
-            <div className="document-row-heading">
-              <span className="document-icon" aria-hidden="true">
-                {item.mime.startsWith("image/") ? (
-                  <ImageIcon size={22} />
-                ) : (
-                  <FileText size={22} />
-                )}
-              </span>
-              <h4
-                ref={item.id === target?.id ? targetHeading : undefined}
-                tabIndex={item.id === target?.id ? -1 : undefined}
-                className="font-semibold break-words"
-              >
-                {item.displayName}
-              </h4>
-              <span
-                className={`record-badge document-state document-state-${item.state}`}
-              >
-                {item.state}
-              </span>
+            <div className="document-row-content">
+              <div className="document-row-heading">
+                <span className="document-icon" aria-hidden="true">
+                  {item.mime.startsWith("image/") ? (
+                    <ImageIcon size={22} />
+                  ) : (
+                    <FileText size={22} />
+                  )}
+                </span>
+                <h4
+                  ref={item.id === target?.id ? targetHeading : undefined}
+                  tabIndex={item.id === target?.id ? -1 : undefined}
+                  className="font-semibold break-words"
+                >
+                  {item.displayName}
+                </h4>
+                <span
+                  className={`record-badge document-state document-state-${item.state}`}
+                >
+                  {item.state}
+                </span>
+              </div>
+              {item.id === target?.id && (
+                <p className="muted-text text-sm">Linked supporting document</p>
+              )}
+              <p className="muted-text mt-1 text-sm break-words">
+                {item.filename} ·{" "}
+                {item.filename.split(".").at(-1)?.toUpperCase()} ·{" "}
+                {fileSize(item.size)}
+              </p>
+              {item.error && (
+                <p className="auth-error mt-2 text-sm">{item.error}</p>
+              )}
             </div>
-            {item.id === target?.id && (
-              <p className="muted-text text-sm">Linked supporting document</p>
-            )}
-            <p className="muted-text mt-1 text-sm break-words">
-              {item.filename} · {item.filename.split(".").at(-1)?.toUpperCase()}{" "}
-              · {fileSize(item.size)}
-            </p>
-            {item.error && (
-              <p className="auth-error mt-2 text-sm">{item.error}</p>
-            )}
             {rename?.id === item.id ? (
               <form
-                className="ui-space-top-sm grid ui-inline"
+                className="document-rename grid ui-inline"
                 onSubmit={(event) => {
                   event.preventDefault();
                   void run(async () => {
@@ -286,6 +295,7 @@ export function Attachments({
                     Attachment name
                   </label>
                   <input
+                    ref={renameInput}
                     id={`attachment-name-${item.id}`}
                     required
                     maxLength={150}
@@ -311,7 +321,7 @@ export function Attachments({
                 </div>
               </form>
             ) : (
-              <div className="ui-space-top-sm flex flex-wrap ui-tight">
+              <div className="document-actions flex flex-wrap ui-tight">
                 {item.state === "ready" && (
                   <>
                     {["application/pdf", "image/png", "image/jpeg"].includes(
@@ -343,6 +353,10 @@ export function Attachments({
                       }}
                       title={item.displayName}
                     />
+                  </>
+                )}
+                <AttachmentMore title={item.displayName}>
+                  {item.state === "ready" && (
                     <button
                       className="button button-secondary"
                       disabled={busy}
@@ -352,33 +366,33 @@ export function Attachments({
                     >
                       Rename<span className="sr-only"> {item.displayName}</span>
                     </button>
-                  </>
-                )}
-                {["pending", "finalizing"].includes(item.state) && (
+                  )}
+                  {["pending", "finalizing"].includes(item.state) && (
+                    <button
+                      className="button button-secondary"
+                      disabled={busy}
+                      onClick={() =>
+                        void run(async () => {
+                          await json(`${base}/${item.id}/complete`, {
+                            method: "POST",
+                          });
+                          setNotice("Attachment verified.");
+                        })
+                      }
+                    >
+                      Retry verification
+                      <span className="sr-only"> {item.displayName}</span>
+                    </button>
+                  )}
                   <button
                     className="button button-secondary"
                     disabled={busy}
-                    onClick={() =>
-                      void run(async () => {
-                        await json(`${base}/${item.id}/complete`, {
-                          method: "POST",
-                        });
-                        setNotice("Attachment verified.");
-                      })
-                    }
+                    onClick={() => void remove(item)}
                   >
-                    Retry verification
+                    {item.state === "deleting" ? "Retry deletion" : "Delete"}
                     <span className="sr-only"> {item.displayName}</span>
                   </button>
-                )}
-                <button
-                  className="button button-secondary"
-                  disabled={busy}
-                  onClick={() => void remove(item)}
-                >
-                  {item.state === "deleting" ? "Retry deletion" : "Delete"}
-                  <span className="sr-only"> {item.displayName}</span>
-                </button>
+                </AttachmentMore>
               </div>
             )}
           </li>

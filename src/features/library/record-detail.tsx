@@ -1,3 +1,5 @@
+"use client";
+import { useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
 import { recordCategories, type AcademicRecord } from "@/schemas/record";
 
@@ -30,6 +32,31 @@ export function RecordBadges({ record }: { record: AcademicRecord }) {
         {recordCategories[record.category]}
       </span>
     </div>
+  );
+}
+const subscribe = () => () => {};
+export function LocalTimestamp({ value }: { value?: string | null }) {
+  const hydrated = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
+  const date = value ? new Date(value) : null;
+  if (!date || !Number.isFinite(date.getTime()))
+    return <span>Not available</span>;
+  return (
+    <time dateTime={value!}>
+      {hydrated
+        ? new Intl.DateTimeFormat(undefined, {
+            year: "numeric",
+            month: "long",
+            day: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+            timeZoneName: "short",
+          }).format(date)
+        : "Loading local time…"}
+    </time>
   );
 }
 export function RecordContent({ record }: { record: AcademicRecord }) {
@@ -119,15 +146,15 @@ export function RecordContent({ record }: { record: AcademicRecord }) {
         <summary>Details</summary>
         <dl className="record-metadata ui-space-top-sm">
           <div>
-            <dt>Created (UTC)</dt>
+            <dt>Created (local time)</dt>
             <dd>
-              <time dateTime={record.createdAt}>{record.createdAt}</time>
+              <LocalTimestamp value={record.createdAt} />
             </dd>
           </div>
           <div>
-            <dt>Updated (UTC)</dt>
+            <dt>Updated (local time)</dt>
             <dd>
-              <time dateTime={record.updatedAt}>{record.updatedAt}</time>
+              <LocalTimestamp value={record.updatedAt} />
             </dd>
           </div>
         </dl>

@@ -445,6 +445,7 @@ describe("deep-linked Library targets", () => {
     });
     vi.stubGlobal("fetch", fetcher);
     render(<Attachments recordId={recordId} targetId={attachmentId} />);
+    fireEvent.click(await screen.findByLabelText("More actions for Evidence"));
     fireEvent.click(
       await screen.findByRole("button", { name: "Delete Evidence" }),
     );
@@ -544,5 +545,47 @@ it("keeps a useful keyboard focus point when the last document-choice page remov
         name: "Supporting documents for Research paper",
       }),
     ).toHaveFocus(),
+  );
+});
+it("keeps the list, filters and page navigation before the selected record while revealing the deep-linked detail", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(response({ attachments: [], nextCursor: null })),
+  );
+  render(
+    <Library
+      initialPage={{ records: [record], nextCursor: null }}
+      initialTarget={{
+        record,
+        attachment: null,
+        resolution: {
+          availability: "available",
+          ref: { type: "academicRecord", id: record.id },
+          type: "academicRecord",
+          title: record.title,
+          status: record.status,
+          href: `/library?record=${record.id}`,
+        },
+      }}
+    />,
+  );
+  const detail = screen.getByRole("region", { name: record.title });
+  for (const control of [
+    screen.getByLabelText("Search your library"),
+    screen.getByRole("heading", { name: "Your records" }),
+    screen.getByRole("navigation", { name: "Record pages" }),
+    screen.getByRole("region", { name: "Academic records" }),
+  ]) {
+    expect(
+      control.compareDocumentPosition(detail) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  }
+  expect(
+    screen.getByRole("heading", { name: record.title, level: 2 }),
+  ).toHaveFocus();
+  expect(screen.getByRole("link", { name: "Back to records" })).toHaveAttribute(
+    "href",
+    "#library-records-heading",
   );
 });
