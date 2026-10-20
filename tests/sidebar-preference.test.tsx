@@ -63,6 +63,9 @@ describe("desktop sidebar preference", () => {
     );
     expect(localStorage.getItem(key)).toBe("true");
     const rail = within(screen.getByRole("complementary"));
+    const logout = rail.getByRole("button", { name: "Sign out" });
+    expect(logout.querySelector("svg")).not.toBeNull();
+    expect(logout.querySelector("span")).toHaveClass("workspace-label");
     expect(rail.getByRole("link", { name: "Record Library" })).toHaveAttribute(
       "aria-current",
       "page",
@@ -123,5 +126,31 @@ describe("desktop sidebar preference", () => {
       "data-sidebar-collapsed",
       "false",
     );
+  });
+  it("keeps the same label and icon nodes through rapid toggles", () => {
+    const view = shell();
+    const rail = within(screen.getByRole("complementary"));
+    const button = rail.getByRole("button", { name: "Sign out" });
+    const icon = button.querySelector("svg");
+    const label = button.querySelector("span");
+    for (let index = 0; index < 7; index++) {
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: index % 2 ? "Expand sidebar" : "Collapse sidebar",
+        }),
+      );
+      expect(button.querySelector("svg")).toBe(icon);
+      expect(button.querySelector("span")).toBe(label);
+    }
+    expect(view.container.firstChild).toHaveAttribute(
+      "data-sidebar-collapsed",
+      "true",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Expand sidebar" }));
+    expect(view.container.firstChild).toHaveAttribute(
+      "data-sidebar-collapsed",
+      "false",
+    );
+    expect(localStorage.getItem(key)).toBe("false");
   });
 });

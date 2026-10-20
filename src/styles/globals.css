@@ -114,7 +114,9 @@ a {
   --font-workspace: "Inter", Arial, Helvetica, sans-serif;
   --font-display: "Playfair Display", Georgia, "Times New Roman", serif;
   --sidebar-width: 250px;
-  --sidebar-transition: 200ms ease-in-out;
+  --sidebar-duration: 200ms;
+  --sidebar-label-duration: 100ms;
+  --sidebar-transition: var(--sidebar-duration) ease-in-out;
   min-height: 100vh;
   font-family: var(--font-workspace);
   color: var(--foreground);
@@ -186,37 +188,48 @@ a {
 .workspace-collapse:hover .workspace-collapse-face {
   border-color: var(--primary);
 }
-.workspace-visually-hidden,
+/* One stable layout for labels/icons: only opacity changes during toggles.
+   The reveal delay shares the width duration; reversing a toggle cancels it. */
+.workspace-sidebar .workspace-label {
+  white-space: nowrap;
+  opacity: 1;
+  transition: opacity var(--sidebar-label-duration) ease-out
+    var(--sidebar-duration);
+}
 .academic-shell[data-sidebar-collapsed="true"]
   .workspace-sidebar
   .workspace-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
+  opacity: 0;
+  transition: none;
 }
 .academic-shell[data-sidebar-collapsed="true"] {
   --sidebar-width: 72px;
 }
-.academic-shell[data-sidebar-collapsed="true"] .workspace-sidebar {
+.workspace-sidebar {
   padding: 1.5rem 0.5rem;
 }
-.academic-shell[data-sidebar-collapsed="true"] .workspace-sidebar-brand {
+.workspace-sidebar .workspace-sidebar-brand {
   padding: 0;
-  justify-content: center;
 }
-.academic-shell[data-sidebar-collapsed="true"]
-  .workspace-sidebar
-  .workspace-navigation
-  a {
-  justify-content: center;
-  padding: 0;
-  gap: 0;
+.workspace-sidebar .workspace-brand {
+  margin-left: 14px;
+}
+.workspace-sidebar .workspace-navigation a,
+.workspace-sidebar .workspace-account .button {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  column-gap: 0.75rem;
+  align-items: center;
+  justify-content: start;
+  padding: 0 15px;
+}
+.workspace-sidebar .workspace-account .button {
+  padding-left: 17px;
+  text-align: left;
+}
+.workspace-sidebar .workspace-navigation a svg,
+.workspace-sidebar .workspace-account .button svg {
+  flex-shrink: 0;
 }
 
 .workspace-brand {
@@ -350,7 +363,8 @@ a {
 }
 @media (prefers-reduced-motion: reduce) {
   .academic-shell {
-    --sidebar-transition: 0s;
+    --sidebar-duration: 0s;
+    --sidebar-label-duration: 0s;
   }
 }
 @media (max-width: 767px) {

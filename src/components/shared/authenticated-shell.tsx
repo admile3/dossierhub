@@ -109,7 +109,7 @@ export function AuthenticatedShell({
     return () => desktop.removeEventListener("change", closeOnDesktop);
   }, []);
 
-  function navigation(compact = false) {
+  function navigation(sidebar = false) {
     return (
       <>
         <div className="workspace-sidebar-brand">
@@ -136,7 +136,7 @@ export function AuthenticatedShell({
           </div>
         </nav>
         <div className="workspace-account">
-          <SignOut compact={compact} />
+          <SignOut sidebar={sidebar} />
         </div>
       </>
     );
@@ -152,7 +152,7 @@ export function AuthenticatedShell({
         className="workspace-sidebar"
         aria-label="Workspace sidebar"
       >
-        {navigation(collapsed)}
+        {navigation(true)}
       </aside>
       <button
         type="button"
