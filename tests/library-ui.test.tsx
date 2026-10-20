@@ -394,4 +394,46 @@ describe("academic library UI", () => {
       screen.getByRole("button", { name: "Previous search segment" }),
     ).toBeEnabled();
   });
+  it("opens a Dashboard create intent using the existing editor without posting on navigation", () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    render(
+      <Library initialPage={{ records: [], nextCursor: null }} initialCreate />,
+    );
+    expect(
+      screen.getByRole("heading", { name: "Add academic record" }),
+    ).toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(
+      screen.queryByRole("heading", {
+        name: "Add academic record",
+      }),
+    ).not.toBeInTheDocument();
+  });
+  it("retains the server-selected category in applied pagination filters", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(response({ records: [], nextCursor: null }));
+    vi.stubGlobal("fetch", fetch);
+    render(
+      <Library
+        initialPage={{
+          records: [{ ...record, category: "research" }],
+          nextCursor: "next",
+        }}
+        initialCategory="research"
+      />,
+    );
+    expect(screen.getByLabelText("Category", { exact: true })).toHaveValue(
+      "research",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+    const query = new URL(fetch.mock.calls[0][0], "http://localhost")
+      .searchParams;
+    expect(query.get("category")).toBe("research");
+    expect(query.get("cursor")).toBe("next");
+    expect(query.get("status")).toBe("active");
+  });
 });

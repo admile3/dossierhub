@@ -7,22 +7,37 @@ import {
   type RecordPage,
 } from "@/schemas/record";
 import { RecordForm } from "./record-form";
+import type { RecordCategory } from "./navigation";
 import type { LibrarySort } from "./query";
 
-export function Library({ initialPage }: { initialPage: RecordPage }) {
+export function Library({
+  initialPage,
+  initialCategory = "",
+  initialCreate = false,
+}: {
+  initialPage: RecordPage;
+  initialCategory?: RecordCategory | "";
+  initialCreate?: boolean;
+}) {
   const [page, setPage] = useState(initialPage);
   const [status, setStatus] = useState<"active" | "archived">("active");
   const [cursor, setCursor] = useState<string | null>(null);
   const [history, setHistory] = useState<(string | null)[]>([]);
   const [keyword, setKeyword] = useState("");
-  const [category, setCategory] = useState("");
+  const [category, setCategory] = useState<string>(initialCategory);
   const [sort, setSort] = useState<LibrarySort>("date-desc");
-  const [applied, setApplied] = useState({
-    category: "",
+  const [applied, setApplied] = useState<{
+    category: string;
+    keyword: string;
+    sort: LibrarySort;
+  }>({
+    category: initialCategory,
     keyword: "",
-    sort: "date-desc" as LibrarySort,
+    sort: "date-desc",
   });
-  const [editor, setEditor] = useState<AcademicRecord | "new" | null>(null);
+  const [editor, setEditor] = useState<AcademicRecord | "new" | null>(
+    initialCreate ? "new" : null,
+  );
   const [detail, setDetail] = useState<AcademicRecord | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

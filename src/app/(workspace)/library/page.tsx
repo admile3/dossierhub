@@ -1,3 +1,7 @@
+import {
+  parseLibraryNavigation,
+  type LibraryNavigation,
+} from "@/features/library/navigation";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/shared/page-header";
 import { Library } from "@/features/library/library";
@@ -7,14 +11,33 @@ import { listAcademicRecords } from "@/lib/data/academic-records";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-async function LibraryRecords() {
+async function LibraryRecords({
+  navigation,
+}: {
+  navigation: LibraryNavigation;
+}) {
   // This data operation independently verifies the session and active account.
-  const initialPage = await listAcademicRecords({ status: "active" });
-  return <Library initialPage={initialPage} />;
+  const initialPage = await listAcademicRecords({
+    status: "active",
+    ...(navigation.category ? { category: navigation.category } : {}),
+  });
+  return (
+    <Library
+      key={`${navigation.category}:${navigation.create}`}
+      initialPage={initialPage}
+      initialCategory={navigation.category}
+      initialCreate={navigation.create}
+    />
+  );
 }
 
-export default async function LibraryPage() {
+export default async function LibraryPage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+} = {}) {
   await requireSession();
+  const navigation = parseLibraryNavigation((await searchParams) ?? {});
   return (
     <>
       <PageHeader
@@ -22,7 +45,7 @@ export default async function LibraryPage() {
         description="Keep one canonical record of your academic accomplishments, independent of future dossiers."
       />
       <Suspense fallback={<LibraryLoading />}>
-        <LibraryRecords />
+        <LibraryRecords navigation={navigation} />
       </Suspense>
     </>
   );
