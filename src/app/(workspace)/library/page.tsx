@@ -18,7 +18,7 @@ export default async function LibraryPage() {
   return (
     <>
       <PageHeader
-        title="Academic Record Library"
+        title="Record Library"
         description="Keep one canonical record of your academic accomplishments, independent of future dossiers."
       />
       <Suspense fallback={<LibraryLoading />}>

@@ -35,7 +35,7 @@ describe("authenticated workspace navigation", () => {
       expect(html).toContain('aria-label="Close navigation"');
       expect(html).not.toContain("<details");
       expect(html).toContain('aria-label="Collapse sidebar"');
-      expect(html).toContain('title="Academic Record Library"');
+      expect(html).toContain('title="Record Library"');
       expect(html).toContain('href="#workspace"');
       expect(html).toContain('id="workspace" tabindex="-1"');
       expect(html).not.toContain("Foundation preview");

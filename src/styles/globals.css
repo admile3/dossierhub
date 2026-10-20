@@ -114,6 +114,7 @@ a {
   --font-workspace: "Inter", Arial, Helvetica, sans-serif;
   --font-display: "Playfair Display", Georgia, "Times New Roman", serif;
   --sidebar-width: 250px;
+  --sidebar-transition: 200ms ease-in-out;
   min-height: 100vh;
   font-family: var(--font-workspace);
   color: var(--foreground);
@@ -140,13 +141,50 @@ a {
   width: var(--sidebar-width);
   display: flex;
   overflow-y: auto;
+  overflow-x: hidden;
+  transition: width var(--sidebar-transition);
 }
 .workspace-sidebar-brand {
-  padding: 0 0.5rem 2rem;
+  height: 64px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-start;
+  padding: 0 0.5rem;
 }
 .workspace-collapse {
-  align-self: flex-end;
-  margin-bottom: 1rem;
+  position: fixed;
+  top: 50%;
+  left: var(--sidebar-width);
+  transform: translate(-50%, -50%);
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: left var(--sidebar-transition);
+}
+.workspace-collapse-face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--sidebar-border);
+  border-radius: 50%;
+  background: var(--surface);
+}
+.workspace-collapse:hover {
+  color: var(--primary);
+}
+.workspace-collapse:hover .workspace-collapse-face {
+  border-color: var(--primary);
 }
 .workspace-visually-hidden,
 .academic-shell[data-sidebar-collapsed="true"]
@@ -169,19 +207,16 @@ a {
   padding: 1.5rem 0.5rem;
 }
 .academic-shell[data-sidebar-collapsed="true"] .workspace-sidebar-brand {
-  padding: 0 0 2rem;
-  text-align: center;
+  padding: 0;
+  justify-content: center;
 }
 .academic-shell[data-sidebar-collapsed="true"]
   .workspace-sidebar
   .workspace-navigation
   a {
   justify-content: center;
-  padding: 0.75rem 0;
+  padding: 0;
   gap: 0;
-}
-.academic-shell[data-sidebar-collapsed="true"] .workspace-collapse {
-  align-self: center;
 }
 
 .workspace-brand {
@@ -190,6 +225,8 @@ a {
   gap: 0.5rem;
   font-family: var(--font-display);
   font-size: 1.375rem;
+  height: 32px;
+  white-space: nowrap;
   font-weight: 700;
 }
 .workspace-brand svg {
@@ -207,8 +244,10 @@ a {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  height: 48px;
   min-height: 48px;
-  padding: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  white-space: nowrap;
   border-radius: var(--radius);
   color: var(--muted);
   font-size: 0.875rem;
@@ -239,11 +278,14 @@ a {
   background: var(--surface);
   color: var(--foreground);
   border: 1px solid var(--border);
-  min-height: 44px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0.5rem 0.75rem;
   width: 100%;
 }
 .workspace-body {
   margin-left: var(--sidebar-width);
+  transition: margin-left var(--sidebar-transition);
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -306,12 +348,19 @@ a {
   height: 1.25rem;
   width: 55%;
 }
+@media (prefers-reduced-motion: reduce) {
+  .academic-shell {
+    --sidebar-transition: 0s;
+  }
+}
 @media (max-width: 767px) {
+  .workspace-collapse,
   .workspace-sidebar {
     display: none;
   }
   .workspace-body {
     margin-left: 0;
+    transition: none;
     min-height: calc(100dvh - 69px);
   }
   .workspace-mobile-header {

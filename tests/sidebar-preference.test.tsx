@@ -54,16 +54,19 @@ function shell() {
 describe("desktop sidebar preference", () => {
   it("toggles horizontally, preserves accessible navigation and persists the preference", () => {
     const view = shell();
-    fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    const toggle = screen.getByRole("button", { name: "Collapse sidebar" });
+    expect(toggle.closest("aside")).toBeNull();
+    fireEvent.click(toggle);
     expect(view.container.firstChild).toHaveAttribute(
       "data-sidebar-collapsed",
       "true",
     );
     expect(localStorage.getItem(key)).toBe("true");
     const rail = within(screen.getByRole("complementary"));
-    expect(
-      rail.getByRole("link", { name: "Academic Record Library" }),
-    ).toHaveAttribute("aria-current", "page");
+    expect(rail.getByRole("link", { name: "Record Library" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
     expect(rail.getByRole("link", { name: "Dashboard" })).toHaveAttribute(
       "title",
       "Dashboard",

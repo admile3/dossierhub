@@ -6,7 +6,7 @@ export function LibraryLoading() {
       aria-label="Academic records"
     >
       <p role="status" className="muted-text text-sm">
-        Loading your academic records…
+        Loading your Record Library…
       </p>
       <div aria-hidden="true" className="mt-4 grid gap-4">
         {[0, 1, 2].map((item) => (

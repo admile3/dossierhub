@@ -5,8 +5,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import {
   BookOpen,
-  PanelLeftClose,
-  PanelLeftOpen,
+  ChevronLeft,
+  ChevronRight,
   GraduationCap,
   LayoutDashboard,
   Menu,
@@ -25,7 +25,7 @@ const destinations = [
   {
     id: "library",
     href: "/library",
-    label: "Academic Record Library",
+    label: "Record Library",
     icon: BookOpen,
   },
 ] as const;
@@ -152,23 +152,25 @@ export function AuthenticatedShell({
         className="workspace-sidebar"
         aria-label="Workspace sidebar"
       >
-        <button
-          type="button"
-          className="workspace-icon-button workspace-collapse"
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          aria-expanded={!collapsed}
-          aria-controls="workspace-sidebar"
-          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          onClick={toggleSidebar}
-        >
-          {collapsed ? (
-            <PanelLeftOpen aria-hidden="true" size={20} />
-          ) : (
-            <PanelLeftClose aria-hidden="true" size={20} />
-          )}
-        </button>
         {navigation(collapsed)}
       </aside>
+      <button
+        type="button"
+        className="workspace-collapse"
+        aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        aria-expanded={!collapsed}
+        aria-controls="workspace-sidebar"
+        title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        onClick={toggleSidebar}
+      >
+        <span className="workspace-collapse-face">
+          {collapsed ? (
+            <ChevronRight aria-hidden="true" size={20} />
+          ) : (
+            <ChevronLeft aria-hidden="true" size={20} />
+          )}
+        </span>
+      </button>
       <header className="workspace-mobile-header">
         <Brand />
         <button
