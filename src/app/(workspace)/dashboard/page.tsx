@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { AuthenticatedShell } from "@/components/shared/authenticated-shell";
 import { AppShell } from "@/components/shared/app-shell";
 import { PageHeader } from "@/components/shared/page-header";
 import { requireSession } from "@/lib/auth/session";
@@ -26,7 +25,7 @@ export default async function DashboardPage() {
     );
   }
   return (
-    <AuthenticatedShell activePage="dashboard">
+    <>
       <PageHeader
         title={
           profile.displayName
@@ -45,6 +44,6 @@ export default async function DashboardPage() {
           Open Academic Record Library
         </Link>
       </section>
-    </AuthenticatedShell>
+    </>
   );
 }

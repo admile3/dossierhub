@@ -3,6 +3,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { AuthenticatedShell } from "@/components/shared/authenticated-shell";
 import { AppShell } from "@/components/shared/app-shell";
 
+const navigation = vi.hoisted(() => ({ pathname: "/dashboard" }));
+vi.mock("next/navigation", () => ({ usePathname: () => navigation.pathname }));
+
 vi.mock("@/features/auth/sign-out", () => ({
   SignOut: () => <button>Sign out</button>,
 }));
@@ -11,19 +14,26 @@ describe("authenticated workspace navigation", () => {
   it.each(["dashboard", "library"] as const)(
     "marks only %s active and keeps both destinations and sign-out available",
     (activePage) => {
+      navigation.pathname = `/${activePage}`;
       const html = renderToStaticMarkup(
-        <AuthenticatedShell activePage={activePage}>
+        <AuthenticatedShell>
           <h1>Workspace content</h1>
         </AuthenticatedShell>,
       );
       expect(html).toContain('aria-label="Main navigation"');
       expect(html).toContain('href="/dashboard"');
       expect(html).toContain('href="/library"');
-      expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+      expect(html.match(/aria-current="page"/g)).toHaveLength(2);
       expect(html).toMatch(
-        new RegExp(`<a(?=[^>]*href="/${activePage}")(?=[^>]*aria-current="page")[^>]*>`),
+        new RegExp(
+          `<a(?=[^>]*href="/${activePage}")(?=[^>]*aria-current="page")[^>]*>`,
+        ),
       );
-      expect(html.match(/Sign out/g)).toHaveLength(1);
+      expect(html.match(/Sign out/g)).toHaveLength(2);
+      expect(html).toContain('aria-haspopup="dialog"');
+      expect(html).toContain('aria-controls="workspace-drawer"');
+      expect(html).toContain('aria-label="Close navigation"');
+      expect(html).toContain('<details open=""');
       expect(html).toContain('href="#workspace"');
       expect(html).toContain('id="workspace" tabindex="-1"');
       expect(html).not.toContain("Foundation preview");

@@ -24,7 +24,7 @@ vi.mock("@/lib/data/user-profile", () => ({
 vi.mock("@/features/auth/sign-out", () => ({
   SignOut: () => <button>Sign out</button>,
 }));
-import Dashboard from "@/app/dashboard/page";
+import Dashboard from "@/app/(workspace)/dashboard/page";
 import Login from "@/app/login/page";
 import { AccountUnavailableError } from "@/lib/data/user-profile";
 const identity = {
@@ -46,7 +46,6 @@ describe("protected route boundary", () => {
     mocks.cookie.mockReturnValue({ value: "valid-session" });
     const html = renderToStaticMarkup(await Dashboard());
     expect(html).toContain("Welcome, Scholar");
-    expect(html).toContain("Sign out");
     expect(mocks.profile).toHaveBeenCalledWith(identity);
   });
   it("redirects a valid session past the login prompt", async () => {
