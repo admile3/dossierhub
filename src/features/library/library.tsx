@@ -1,9 +1,13 @@
 "use client";
 import { CopyReferenceLink } from "@/features/references/copy-reference-link";
-import { OpenReference } from "@/features/references/open-reference";
+import { LibraryHeader } from "./library-header";
+import { LibrarySummaryCards, type LibrarySummary } from "./library-summary";
+import { RecordModal } from "./record-modal";
+import { useModalHistory } from "./modal-history";
+import type { LibraryNavigation } from "./navigation";
 import type { LibraryReferenceTarget } from "@/schemas/reference";
 import { Attachments } from "@/features/attachments/attachments";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   recordCategories,
   type AcademicRecord,
@@ -16,17 +20,66 @@ import type { LibrarySort } from "./query";
 
 export function Library({
   initialPage,
+  initialSummary = null,
   initialCategory = "",
   initialCreate = false,
   initialTarget = null,
   invalidTarget = false,
 }: {
   initialPage: RecordPage;
+  initialSummary?: LibrarySummary | null;
   initialCategory?: RecordCategory | "";
   initialCreate?: boolean;
   initialTarget?: LibraryReferenceTarget | null;
   invalidTarget?: boolean;
 }) {
+  const [summary, setSummary] = useState(initialSummary);
+  const [targetAttachment, setTargetAttachment] = useState(
+    initialTarget?.resolution.ref.type === "supportingDocument"
+      ? initialTarget.resolution.ref.id
+      : undefined,
+  );
+  const [modalMessage, setModalMessage] = useState("");
+  const formState = useRef({ dirty: false, busy: false });
+  const attachmentState = useRef({ dirty: false, busy: false });
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const request = useRef<AbortController | null>(null);
+  const onFormState = useCallback(
+    (state: { dirty: boolean; busy: boolean }) => {
+      const wasBusy = formState.current.busy;
+      formState.current = state;
+      if (wasBusy && !state.busy)
+        setModalMessage((previous) =>
+          previous.startsWith("Please wait for the current") ? "" : previous,
+        );
+    },
+    [],
+  );
+  const onAttachmentState = useCallback(
+    (state: { dirty: boolean; busy: boolean }) => {
+      const wasBusy = attachmentState.current.busy;
+      attachmentState.current = state;
+      if (wasBusy && !state.busy)
+        setModalMessage((previous) =>
+          previous.startsWith("Please wait for the current") ? "" : previous,
+        );
+    },
+    [],
+  );
+  const canLeave = useCallback(() => {
+    if (formState.current.busy || attachmentState.current.busy) {
+      setModalMessage(
+        "Please wait for the current save or document operation to finish.",
+      );
+      return false;
+    }
+    if (
+      (formState.current.dirty || attachmentState.current.dirty) &&
+      !window.confirm("Discard unsaved changes and selected files?")
+    )
+      return false;
+    return true;
+  }, []);
   const [page, setPage] = useState(initialPage);
   const [status, setStatus] = useState<"active" | "archived">(
     initialTarget?.record?.status ?? "active",
@@ -61,13 +114,92 @@ export function Library({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const heading = useRef<HTMLHeadingElement>(null);
+  const restoreFocus = useCallback(() => {
+    const target = returnFocus.current;
+    if (target?.isConnected && !target.hasAttribute("disabled")) target.focus();
+    else
+      document
+        .querySelector<HTMLElement>(".library-module-header button")
+        ?.focus();
+  }, []);
+  async function historyNavigation(navigation: LibraryNavigation) {
+    request.current?.abort();
+    setEditor(null);
+    setDetail(null);
+    setBusy(false);
+    setTargetAttachment(undefined);
+    setModalMessage("");
+    setTargetMessage(
+      navigation.invalidTarget
+        ? "This item link is invalid. Open a record from the directory instead."
+        : "",
+    );
+    if (navigation.create) setEditor("new");
+    else if (navigation.target)
+      await view(
+        {
+          id:
+            navigation.target.type === "academicRecord"
+              ? navigation.target.id
+              : navigation.target.recordId,
+        },
+        false,
+        false,
+        navigation.target.type === "supportingDocument"
+          ? navigation.target.id
+          : undefined,
+      );
+  }
+  const writeModalURL = useModalHistory(historyNavigation, canLeave);
+  function closeModal() {
+    if (!canLeave()) return;
+    request.current?.abort();
+    setBusy(false);
+    setEditor(null);
+    setDetail(null);
+    setTargetAttachment(undefined);
+    setModalMessage("");
+    writeModalURL(null, "replace");
+  }
   useEffect(() => {
-    if (editor || detail) {
-      heading.current?.focus({ preventScroll: true });
-      heading.current?.scrollIntoView?.({ block: "start" });
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      if (
+        formState.current.dirty ||
+        formState.current.busy ||
+        attachmentState.current.dirty ||
+        attachmentState.current.busy
+      ) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", beforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", beforeUnload);
+      request.current?.abort();
+    };
+  }, []);
+  async function refreshSummary() {
+    if (!initialSummary) return;
+    try {
+      const response = await fetch("/api/academic-records/summary", {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      const result = await response.json();
+      if (
+        !response.ok ||
+        ![result.total, result.active].every(
+          (value) =>
+            value === null || (Number.isSafeInteger(value) && value >= 0),
+        )
+      )
+        throw new Error();
+      setSummary(result);
+    } catch {
+      setSummary({ total: null, active: null });
     }
-  }, [editor, detail]);
+  }
   async function load(
     targetStatus = status,
     targetCursor: string | null = cursor,
@@ -115,7 +247,17 @@ export function Library({
       setBusy(false);
     }
   }
-  async function view(record: AcademicRecord, edit: boolean) {
+  async function view(
+    record: Pick<AcademicRecord, "id">,
+    edit: boolean,
+    updateURL = true,
+    attachmentId?: string,
+  ) {
+    if (updateURL) returnFocus.current = document.activeElement as HTMLElement;
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setModalMessage("");
     setBusy(true);
     setError("");
     setNotice("");
@@ -124,20 +266,25 @@ export function Library({
       const response = await fetch(`/api/academic-records/${record.id}`, {
         cache: "no-store",
         credentials: "same-origin",
+        signal: controller.signal,
       });
       const result = await response.json();
+      if (controller.signal.aborted) return;
       if (!response.ok)
         throw new Error(result.error ?? "Unable to open record.");
+      setTargetAttachment(attachmentId);
+      if (updateURL) writeModalURL({ type: "academicRecord", id: record.id });
       if (edit) {
         setEditor(result);
         setDetail(null);
       } else setDetail(result);
     } catch (error) {
-      setError(
-        error instanceof Error ? error.message : "Unable to open record.",
-      );
+      if (!controller.signal.aborted)
+        setError(
+          error instanceof Error ? error.message : "Unable to open record.",
+        );
     } finally {
-      setBusy(false);
+      if (!controller.signal.aborted) setBusy(false);
     }
   }
   async function changeStatus(record: AcademicRecord) {
@@ -157,6 +304,7 @@ export function Library({
         throw new Error(result.error ?? "Unable to change record status.");
       setDetail(null);
       await load();
+      void refreshSummary();
       setNotice(
         target === "archived"
           ? "Record archived. You can restore it in the archived view."
@@ -174,13 +322,9 @@ export function Library({
   }
   async function saved(id: string) {
     const targetStatus = editor === "new" ? "active" : status;
-    setEditor(null);
-    setDetail(null);
     setBusy(true);
     setError("");
-    setNotice(
-      "Record saved. Its details are shown above. The list follows your applied library filters.",
-    );
+    setNotice("Record saved. Refreshing your library…");
     try {
       await load(targetStatus, null);
       setStatus(targetStatus);
@@ -191,8 +335,18 @@ export function Library({
         credentials: "same-origin",
       });
       if (!response.ok) throw new Error("Unable to refresh record details.");
-      setDetail(await response.json());
+      const record = await response.json();
+      setNotice("Record saved. Your library has been refreshed.");
+      setEditor(null);
+      setDetail(record);
+      setTargetAttachment(undefined);
+      writeModalURL({ type: "academicRecord", id }, "replace");
+      void refreshSummary();
     } catch {
+      setNotice("");
+      setModalMessage(
+        "Your record was saved, but the library could not refresh. Use Open saved record below or reload the library.",
+      );
       setError(
         "Your record was saved, but the list could not refresh. Reload the page to try again.",
       );
@@ -203,34 +357,27 @@ export function Library({
   const records = page.records;
   return (
     <div className="ui-section grid min-w-0 grid-cols-1 ui-stack">
-      {targetMessage && (
+      {targetMessage && !detail && !editor && (
         <p role="status" className="surface-card muted-text">
           {targetMessage}
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-between ui-grid">
-        <h2
-          id="library-records-heading"
-          tabIndex={-1}
-          className="text-xl font-semibold"
-        >
-          Your records
-        </h2>
-        <button
-          className="button"
-          disabled={busy || !!editor}
-          onClick={() => {
-            setEditor("new");
-            setDetail(null);
-            setError("");
-            setNotice("");
-          }}
-        >
-          Add Record
-        </button>
-      </div>
-      <OpenReference />
+      <LibraryHeader
+        disabled={busy}
+        onCreate={() => {
+          returnFocus.current = document.activeElement as HTMLElement;
+          setEditor("new");
+          setDetail(null);
+          setError("");
+          setNotice("");
+          setModalMessage("");
+          writeModalURL("create");
+        }}
+      />
+      <LibrarySummaryCards summary={summary} />
       <form
+        className="surface-card library-filter-card"
+        aria-label="Library search"
         onSubmit={(event) => {
           event.preventDefault();
           void navigate(status, null, [], {
@@ -251,7 +398,11 @@ export function Library({
               id="library-status"
               value={status}
               onChange={(event) =>
-                void navigate(event.target.value as typeof status, null, [])
+                void navigate(event.target.value as typeof status, null, [], {
+                  category,
+                  keyword: keyword.trim(),
+                  sort,
+                })
               }
             >
               <option value="active">Active records</option>
@@ -273,7 +424,14 @@ export function Library({
             <select
               id="library-category"
               value={category}
-              onChange={(event) => setCategory(event.target.value)}
+              onChange={(event) => {
+                setCategory(event.target.value);
+                void navigate(status, null, [], {
+                  category: event.target.value,
+                  keyword: keyword.trim(),
+                  sort,
+                });
+              }}
             >
               <option value="">All categories</option>
               {Object.entries(recordCategories).map(([id, label]) => (
@@ -288,7 +446,15 @@ export function Library({
             <select
               id="library-sort"
               value={sort}
-              onChange={(event) => setSort(event.target.value as LibrarySort)}
+              onChange={(event) => {
+                const next = event.target.value as LibrarySort;
+                setSort(next);
+                void navigate(status, null, [], {
+                  category,
+                  keyword: keyword.trim(),
+                  sort: next,
+                });
+              }}
             >
               <option value="date-desc">Date: newest first</option>
               <option value="date-asc">Date: oldest first</option>
@@ -297,7 +463,7 @@ export function Library({
           </div>
           <div className="flex flex-wrap ui-inline sm:col-span-2 lg:col-span-4">
             <button className="button" type="submit">
-              Search / Apply filters
+              Search
             </button>
             <button
               className="button button-secondary"
@@ -313,30 +479,18 @@ export function Library({
                 });
               }}
             >
-              Clear search and filters
+              Clear filters
             </button>
           </div>
         </fieldset>
       </form>
       <p id="library-scope" className="muted-text text-sm" aria-live="polite">
         {applied.keyword
-          ? `Search segment ${history.length + 1}: ${records.length} matches from ${page.scanned ?? 0} inspected records. `
-          : `Page ${history.length + 1}: up to 25 records. `}
-        Applied to your entire {status} library
-        {applied.category
-          ? ` · ${recordCategories[applied.category as keyof typeof recordCategories]}`
-          : ""}
-        {applied.keyword ? ` · Search: “${applied.keyword}”` : ""}.
-        {applied.keyword &&
-          (page.nextCursor
-            ? " More records remain to be searched. Continue search to find later matches; these are not complete results."
-            : " End of this search traversal reached. Previous segments may contain other matches.")}
-        {applied.sort === "title" &&
-          " Title sorting uses case-sensitive Unicode order."}{" "}
-        Search and filter changes take effect when you choose Search / Apply
-        filters. Status changes apply immediately.
+          ? `Search segment ${history.length + 1} · ${records.length} matches · ${page.scanned ?? 0} candidates checked. ${page.nextCursor ? "More records remain to search." : "End of traversal; earlier segments may contain other matches."}`
+          : `Page ${history.length + 1} · ${records.length} records${page.nextCursor ? " · More records available" : " · End of results"}`}
+        {applied.sort === "title" && " · Case-sensitive title order"}
       </p>
-      <div role="status" aria-live="polite" className="text-sm">
+      <div role="status" aria-live="polite" className="text-sm library-status">
         {busy ? "Updating your library…" : notice}
       </div>
       {error && (
@@ -352,10 +506,18 @@ export function Library({
         </div>
       )}
       <section
+        className="surface-card library-directory"
         aria-label="Academic records"
         aria-busy={busy}
         aria-describedby="library-scope"
       >
+        <h2
+          id="library-records-heading"
+          className="library-directory-heading"
+          tabIndex={-1}
+        >
+          Your records
+        </h2>
         {records.length === 0 ? (
           <div className="surface-card">
             <h3 className="font-semibold">
@@ -382,11 +544,17 @@ export function Library({
         ) : (
           <ul className="grid min-w-0 grid-cols-1 ui-grid">
             {records.map((record) => (
-              <li key={record.id} className="surface-card">
+              <li key={record.id} className="library-record-row">
                 <div className="flex flex-wrap items-start justify-between ui-grid">
                   <div className="min-w-0">
                     <h3 className="text-lg font-semibold break-words">
-                      {record.title}
+                      <button
+                        className="library-record-title"
+                        disabled={busy || !!editor}
+                        onClick={() => void view(record, false)}
+                      >
+                        {record.title}
+                      </button>
                     </h3>
                     <div className="muted-text mt-1 text-sm">
                       <RecordBadges record={record} />
@@ -402,13 +570,6 @@ export function Library({
                     className="flex flex-wrap ui-tight"
                     aria-label={`Actions for ${record.title}`}
                   >
-                    <button
-                      className="button button-secondary"
-                      disabled={busy || !!editor}
-                      onClick={() => void view(record, false)}
-                    >
-                      View<span className="sr-only"> {record.title}</span>
-                    </button>
                     <button
                       className="button button-secondary"
                       disabled={busy || !!editor}
@@ -455,75 +616,79 @@ export function Library({
           {applied.keyword ? "Continue search" : "Next page"}
         </button>
       </nav>
-      {editor && (
-        <div>
-          <h2 tabIndex={-1} ref={heading} className="sr-only">
-            Record editor
-          </h2>
-          <RecordForm
-            key={editor === "new" ? "new" : editor.id}
-            record={editor === "new" ? undefined : editor}
-            onSaved={saved}
-            onCancel={() => setEditor(null)}
-          />
-        </div>
-      )}
-      {detail && (
-        <section
-          className="surface-card selected-record"
-          aria-labelledby="record-detail-heading"
+      {(editor || detail) && (
+        <RecordModal
+          titleId={editor ? "record-form-heading" : "record-detail-heading"}
+          onRequestClose={closeModal}
+          onAfterClose={restoreFocus}
+          message={modalMessage}
         >
-          <header className="record-detail-header">
-            <div className="min-w-0">
-              <RecordBadges record={detail} />
-              <h2
-                ref={heading}
-                tabIndex={-1}
-                id="record-detail-heading"
-                className="record-title ui-space-top-sm"
+          {editor ? (
+            <RecordForm
+              key={editor === "new" ? "new" : editor.id}
+              record={editor === "new" ? undefined : editor}
+              onSaved={saved}
+              onCancel={closeModal}
+              onStateChange={onFormState}
+            />
+          ) : (
+            detail && (
+              <section
+                aria-labelledby="record-detail-heading"
+                className="record-modal-detail"
               >
-                {detail.title}
-              </h2>
-            </div>
-            <div className="record-detail-actions">
-              <button
-                className="button"
-                disabled={busy || !!editor}
-                onClick={() => void view(detail, true)}
-              >
-                Edit record
-              </button>
-              <CopyReferenceLink
-                reference={{ type: "academicRecord", id: detail.id }}
-                title={detail.title}
-              />
-            </div>
-          </header>
-          <RecordContent record={detail} />
-          <Attachments
-            key={detail.id}
-            recordId={detail.id}
-            targetId={
-              initialTarget?.record?.id === detail.id &&
-              initialTarget.resolution.ref.type === "supportingDocument"
-                ? initialTarget.resolution.ref.id
-                : undefined
-            }
-          />
-
-          <a
-            className="text-link ui-space-top block w-fit"
-            href="#library-records-heading"
-          >
-            Back to records
-          </a>
-          <button
-            className="button button-secondary ui-space-top"
-            onClick={() => setDetail(null)}
-          >
-            Close record
-          </button>
-        </section>
+                <header className="record-detail-header">
+                  <div className="min-w-0">
+                    <RecordBadges record={detail} />
+                    <h2
+                      tabIndex={-1}
+                      id="record-detail-heading"
+                      className="record-title ui-space-top-sm"
+                    >
+                      {detail.title}
+                    </h2>
+                  </div>
+                  <div className="record-detail-actions">
+                    <button
+                      className="button"
+                      disabled={busy}
+                      onClick={() => {
+                        if (!canLeave()) return;
+                        setEditor(detail);
+                        setDetail(null);
+                        setModalMessage("");
+                      }}
+                    >
+                      Edit record
+                    </button>
+                    <CopyReferenceLink
+                      reference={{ type: "academicRecord", id: detail.id }}
+                      title={detail.title}
+                    />
+                  </div>
+                </header>
+                {targetMessage && (
+                  <p role="status" className="muted-text ui-message">
+                    {targetMessage}
+                  </p>
+                )}
+                <RecordContent record={detail} />
+                <Attachments
+                  key={detail.id}
+                  recordId={detail.id}
+                  targetId={targetAttachment}
+                  onStateChange={onAttachmentState}
+                />
+                <button
+                  className="button button-secondary ui-space-top"
+                  onClick={closeModal}
+                >
+                  Close record
+                </button>
+              </section>
+            )
+          )}
+        </RecordModal>
       )}
     </div>
   );

@@ -1,3 +1,4 @@
+import { LibraryHeader } from "./library-header";
 export function LibraryLoading() {
   return (
     <section
@@ -5,6 +6,7 @@ export function LibraryLoading() {
       aria-busy="true"
       aria-label="Academic records"
     >
+      <LibraryHeader disabled />
       <p role="status" className="muted-text text-sm">
         Loading your Record Library…
       </p>

@@ -1,0 +1,190 @@
+// @vitest-environment jsdom
+import "./helpers/native-dialog";
+import { afterEach, expect, it, vi } from "vitest";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import "@testing-library/jest-dom/vitest";
+import { Library } from "@/features/library/library";
+import { modalURL, navigationFromURL } from "@/features/library/modal-history";
+import type { AcademicRecord } from "@/schemas/record";
+const record: AcademicRecord = {
+  id: "A".repeat(20),
+  ownerUid: "owner",
+  schemaVersion: 1,
+  category: "research",
+  status: "active",
+  title: "Research paper",
+  accomplishmentDate: "2026-10-20",
+  description: "Study",
+  organization: "University",
+  startDate: "",
+  endDate: "",
+  collaborators: [],
+  tags: [],
+  externalUrl: "",
+  createdAt: "2026-10-20T10:00:00Z",
+  updatedAt: "2026-10-20T10:00:00Z",
+};
+const response = (data: unknown) => ({ ok: true, json: async () => data });
+function mount() {
+  const fetcher = vi.fn(async (url: string) =>
+    response(
+      url.endsWith("/attachments")
+        ? { attachments: [], nextCursor: null }
+        : url.includes("/summary")
+          ? { total: 104, active: 83 }
+          : url.includes("?")
+            ? { records: [record], nextCursor: null }
+            : record,
+    ),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  render(
+    <Library
+      initialPage={{ records: [record], nextCursor: null }}
+      initialSummary={{ total: 103, active: 82 }}
+    />,
+  );
+  return fetcher;
+}
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+it("places Add in the module header, shows authorized global counts, and keeps the demo picker out of the module", () => {
+  mount();
+  const summary = screen.getByRole("region", { name: "Library summary" });
+  expect(within(summary).getByText("103")).toBeInTheDocument();
+  expect(within(summary).getByText("82")).toBeInTheDocument();
+  expect(within(summary).getByText("Unavailable")).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Add Record" }).closest("header"),
+  ).toHaveClass("library-module-header");
+  expect(
+    screen.queryByText("Find a Record or Document"),
+  ).not.toBeInTheDocument();
+});
+it("protects dirty forms on close and Escape, preserves unrelated URL state, and restores focus after confirmed discard", () => {
+  window.history.replaceState(
+    {},
+    "",
+    "/library?category=research&source=dashboard#records",
+  );
+  mount();
+  const add = screen.getByRole("button", { name: "Add Record" });
+  add.focus();
+  fireEvent.click(add);
+  const dialog = screen.getByRole("dialog", { name: "Add academic record" });
+  expect(document.body.style.overflow).toBe("hidden");
+  fireEvent.change(screen.getByLabelText("Title (required)"), {
+    target: { value: "Unsaved" },
+  });
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  fireEvent(dialog, new Event("cancel", { cancelable: true }));
+  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(screen.getByLabelText("Title (required)")).toHaveValue("Unsaved");
+  confirm.mockReturnValue(true);
+  fireEvent.click(screen.getByRole("button", { name: "Close record dialog" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(location.search).toBe("?category=research&source=dashboard");
+  expect(location.hash).toBe("#records");
+  expect(add).toHaveFocus();
+  expect(document.body.style.overflow).toBe("");
+});
+it("blocks dismissal during a save, then switches to the saved record without recreating its parent", async () => {
+  let release!: (value: ReturnType<typeof response>) => void;
+  const fetcher = mount();
+  fetcher.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Add Record" }));
+  fireEvent.change(screen.getByLabelText("Title (required)"), {
+    target: { value: "Research paper" },
+  });
+  fireEvent.change(screen.getByLabelText("Accomplishment date (required)"), {
+    target: { value: record.accomplishmentDate },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save record" }));
+  fireEvent.click(screen.getByRole("button", { name: "Close record dialog" }));
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  expect(
+    screen.getByText(/Please wait for the current save/),
+  ).toBeInTheDocument();
+  await act(async () => release(response({ id: record.id })));
+  await screen.findByRole("dialog", { name: record.title });
+  expect(location.search).toBe(`?record=${record.id}`);
+  expect(
+    fetcher.mock.calls.filter(([url]) => url === "/api/academic-records"),
+  ).toHaveLength(1);
+});
+it("uses browser Back/Forward to close and reopen the authorized record modal", async () => {
+  mount();
+  fireEvent.click(screen.getByRole("button", { name: record.title }));
+  await screen.findByRole("dialog", { name: record.title });
+  await act(async () => window.history.back());
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
+  await act(async () => window.history.forward());
+  await screen.findByRole("dialog", { name: record.title });
+});
+it("keeps selected document files on a rejected modal dismissal", async () => {
+  mount();
+  fireEvent.click(screen.getByRole("button", { name: record.title }));
+  await screen.findByRole("dialog", { name: record.title });
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Browse Files" })).toBeEnabled(),
+  );
+  fireEvent.change(screen.getByLabelText("Choose supporting documents"), {
+    target: { files: [new File(["pdf"], "evidence.pdf")] },
+  });
+  vi.spyOn(window, "confirm").mockReturnValue(false);
+  fireEvent.click(screen.getByRole("button", { name: "Close record dialog" }));
+  expect(
+    screen.getByRole("button", { name: "Remove evidence.pdf" }),
+  ).toBeInTheDocument();
+});
+it("cleans only modal URL fields, preserving category, unrelated state and fragments; rejects malformed history targets", () => {
+  expect(
+    modalURL(
+      `/library?category=teaching&record=${record.id}&attachment=${"b".repeat(32)}&source=dashboard#records`,
+      null,
+    ),
+  ).toBe("/library?category=teaching&source=dashboard#records");
+  expect(navigationFromURL("/library?record=invalid").invalidTarget).toBe(true);
+  expect(
+    navigationFromURL(`/library?record=${record.id}&record=${record.id}`)
+      .invalidTarget,
+  ).toBe(true);
+});
+it("cancels Back navigation without losing the draft, then allows a confirmed Back", async () => {
+  mount();
+  fireEvent.click(screen.getByRole("button", { name: "Add Record" }));
+  fireEvent.change(screen.getByLabelText("Title (required)"), {
+    target: { value: "Keep this draft" },
+  });
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  await act(async () => window.history.back());
+  await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(location.search).toBe("?action=create"));
+  expect(screen.getByLabelText("Title (required)")).toHaveValue(
+    "Keep this draft",
+  );
+  confirm.mockReturnValue(true);
+  await act(async () => window.history.back());
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
+  expect(location.search).toBe("");
+});

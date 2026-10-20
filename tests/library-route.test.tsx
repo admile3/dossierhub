@@ -4,10 +4,12 @@ const mocks = vi.hoisted(() => ({
   guard: vi.fn(),
   list: vi.fn(),
   resolve: vi.fn(),
+  summary: vi.fn(),
 }));
 vi.mock("@/lib/auth/session", () => ({ requireSession: mocks.guard }));
 vi.mock("@/lib/data/academic-records", () => ({
   listAcademicRecords: mocks.list,
+  readLibrarySummary: mocks.summary,
 }));
 vi.mock("@/lib/data/references", () => ({
   resolveLibraryReference: mocks.resolve,
@@ -26,7 +28,7 @@ describe("library page guard", () => {
     mocks.list.mockResolvedValue({ records: [], nextCursor: null });
     const page = await LibraryPage();
     expect(mocks.list).not.toHaveBeenCalled();
-    const boundary = page.props.children[1];
+    const boundary = page;
     expect(boundary.props.fallback.type.name).toBe("LibraryLoading");
     const records = await boundary.props.children.type(
       boundary.props.children.props,
@@ -41,7 +43,7 @@ describe("library page guard", () => {
     mocks.guard.mockResolvedValue({ uid: "owner" });
     mocks.list.mockRejectedValue(new Error("Firestore unavailable"));
     const page = await LibraryPage();
-    const boundary = page.props.children[1];
+    const boundary = page;
     await expect(
       boundary.props.children.type(boundary.props.children.props),
     ).rejects.toThrow("Firestore unavailable");
@@ -54,7 +56,7 @@ describe("library page guard", () => {
       const page = await LibraryPage({
         searchParams: Promise.resolve({ category }),
       });
-      const child = page.props.children[1].props.children;
+      const child = page.props.children;
       const records = await child.type(child.props);
       expect(mocks.list).toHaveBeenCalledExactlyOnceWith({
         status: "active",
@@ -70,7 +72,7 @@ describe("library page guard", () => {
     const page = await LibraryPage({
       searchParams: Promise.resolve({ action: "create" }),
     });
-    const child = page.props.children[1].props.children;
+    const child = page.props.children;
     const records = await child.type(child.props);
     expect(records.props.initialCreate).toBe(true);
     expect(mocks.list).toHaveBeenCalledExactlyOnceWith({ status: "active" });
@@ -85,7 +87,7 @@ describe("library page guard", () => {
         uid: "another-user",
       }),
     });
-    const child = page.props.children[1].props.children;
+    const child = page.props.children;
     const records = await child.type(child.props);
     expect(records.props.initialCreate).toBe(false);
     expect(records.props.initialCategory).toBe("");
@@ -127,7 +129,7 @@ describe("Library deep-link initialization", () => {
             uid: "victim",
           }),
         });
-        const child = page.props.children[1].props.children;
+        const child = page.props.children;
         const result = await child.type(child.props);
         expect(result.props.initialTarget).toEqual(target);
         expect(result.props.initialCreate).toBe(false);
@@ -148,7 +150,7 @@ describe("Library deep-link initialization", () => {
       mocks.guard.mockResolvedValue({ uid: "owner" });
       mocks.list.mockResolvedValue({ records: [], nextCursor: null });
       const page = await LibraryPage({ searchParams: Promise.resolve(params) });
-      const child = page.props.children[1].props.children;
+      const child = page.props.children;
       const result = await child.type(child.props);
       expect(result.props.invalidTarget).toBe(true);
       expect(result.props.initialTarget).toBeNull();

@@ -126,6 +126,7 @@ test(
     await t.test("record APIs still reject anonymous requests", async () => {
       for (const path of [
         "/api/academic-records",
+        "/api/academic-records/summary",
         "/api/academic-workspaces",
         "/api/academic-records/AAAAAAAAAAAAAAAAAAAA/attachments/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
       ]) {

@@ -10,9 +10,11 @@ import { type Attachment } from "@/schemas/attachment";
 export function Attachments({
   recordId,
   targetId,
+  onStateChange,
 }: {
   recordId: string;
   targetId?: string;
+  onStateChange?: (state: { dirty: boolean; busy: boolean }) => void;
 }) {
   const [items, setItems] = useState<Attachment[]>([]);
   const [target, setTarget] = useState<Attachment | null>(null);
@@ -32,6 +34,10 @@ export function Attachments({
     if (renameId) renameInput.current?.focus();
   }, [renameId]);
   const [files, setFiles] = useState<File[]>([]);
+  useEffect(() => {
+    onStateChange?.({ dirty: files.length > 0 || rename !== null, busy });
+    return () => onStateChange?.({ dirty: false, busy: false });
+  }, [files.length, rename, busy, onStateChange]);
   const base = `/api/academic-records/${recordId}/attachments`;
   async function json(url: string, options?: RequestInit) {
     const response = await fetch(url, {

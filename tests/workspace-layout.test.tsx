@@ -59,8 +59,8 @@ describe("shared authenticated layout", () => {
     const html = renderToStaticMarkup(<LibraryLoading />);
     expect(html).toContain('aria-busy="true"');
     expect(html).toContain('role="status"');
-    expect(html.match(/surface-card/g)).toHaveLength(3);
+    expect(html.match(/surface-card/g)).toHaveLength(4);
     expect(html).not.toContain("<main");
-    expect(html).not.toContain("<button");
+    expect(html).toContain('disabled=""');
   });
 });

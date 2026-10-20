@@ -1,7 +1,7 @@
 "use client";
 import { FileSelection } from "@/features/attachments/file-selection";
 import { uploadEvidence } from "@/features/attachments/upload-files";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   academicRecordInputSchema,
   recordCategories,
@@ -13,8 +13,15 @@ type Props = {
   record?: AcademicRecord;
   onSaved: (id: string) => Promise<void>;
   onCancel: () => void;
+  onStateChange?: (state: { dirty: boolean; busy: boolean }) => void;
 };
-export function RecordForm({ record, onSaved, onCancel }: Props) {
+export function RecordForm({
+  record,
+  onSaved,
+  onCancel,
+  onStateChange,
+}: Props) {
+  const [dirty, setDirty] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [savedId, setSavedId] = useState<string | null>(null);
   const [progress, setProgress] = useState("");
@@ -23,6 +30,10 @@ export function RecordForm({ record, onSaved, onCancel }: Props) {
   const [fields, setFields] = useState<Record<string, string[] | undefined>>(
     {},
   );
+  useEffect(() => {
+    onStateChange?.({ dirty: !savedId && (dirty || files.length > 0), busy });
+    return () => onStateChange?.({ dirty: false, busy: false });
+  }, [dirty, busy, files.length, savedId, onStateChange]);
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || savedId) return;
@@ -124,11 +135,16 @@ export function RecordForm({ record, onSaved, onCancel }: Props) {
     <section className="surface-card" aria-labelledby="record-form-heading">
       <h2
         id="record-form-heading"
+        tabIndex={-1}
         className="ui-heading-gap text-xl font-semibold"
       >
         {record ? "Edit record" : "Add academic record"}
       </h2>
-      <form onSubmit={submit} aria-busy={busy}>
+      <form
+        onSubmit={submit}
+        onChangeCapture={() => setDirty(true)}
+        aria-busy={busy}
+      >
         <fieldset
           disabled={busy || !!savedId}
           className="grid min-w-0 grid-cols-1 ui-grid"

@@ -1480,3 +1480,175 @@ body:has(.appearance-dialog[open]) {
     transition: none;
   }
 }
+
+/* Record Library module */
+.library-module-header {
+  border-top: 3px solid var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-stack);
+}
+.library-module-header > div {
+  max-width: 47rem;
+}
+.library-module-header h1 {
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+  font-weight: 600;
+  line-height: 1.2;
+  margin-block: 0.4rem 0.75rem;
+}
+.library-eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-weight: 700;
+  font-size: 0.7rem;
+  color: var(--primary);
+}
+.library-module-header .button {
+  flex-shrink: 0;
+}
+.library-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-grid);
+}
+.library-summary-card {
+  display: flex;
+  gap: var(--space-inline);
+  align-items: flex-start;
+  min-width: 0;
+}
+.library-summary-card > svg {
+  flex-shrink: 0;
+  color: var(--primary);
+  margin-top: 0.25rem;
+}
+.library-summary-card h2 {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.library-summary-number {
+  font-size: clamp(1.2rem, 2vw, 1.65rem);
+  font-weight: 600;
+  margin-block: 0.2rem;
+  overflow-wrap: anywhere;
+}
+.library-directory-heading {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin-bottom: var(--space-grid);
+}
+.library-record-row {
+  padding: var(--space-grid);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.library-record-row:focus-within {
+  border-color: var(--primary);
+}
+.library-record-title {
+  text-align: left;
+  cursor: pointer;
+  color: var(--primary);
+}
+.library-record-title:hover {
+  text-decoration: underline;
+}
+.library-record-row .record-badges {
+  margin-bottom: var(--space-tight);
+}
+.record-modal {
+  padding: var(--surface-padding);
+  margin: auto;
+  width: min(64rem, calc(100% - 2rem));
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--primary);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: 0 20px 70px rgb(0 0 0 / 25%);
+}
+.record-modal::backdrop {
+  background: var(--dialog-backdrop, rgb(15 23 42 / 50%));
+  backdrop-filter: blur(3px);
+}
+.record-modal-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-grid);
+}
+.record-modal .record-modal-detail {
+  min-width: 0;
+}
+.record-modal .surface-card:has(#record-form-heading) {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+.record-modal .document-row {
+  background: var(--surface);
+}
+.record-modal #record-detail-heading {
+  scroll-margin-top: 1rem;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .library-record-row:hover {
+    border-color: var(--hover-border);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 7%);
+  }
+}
+@media (max-width: 767px) {
+  .library-module-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .library-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .library-summary-card {
+    padding: var(--space-inline);
+  }
+  .record-modal {
+    width: calc(100% - 1rem);
+    max-height: calc(100dvh - 1rem);
+    padding: var(--space-grid);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .library-record-row {
+    transition: none;
+  }
+}
+.library-record-row {
+  position: relative;
+}
+.library-record-title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius);
+}
+.library-record-title:focus-visible::after {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.library-record-row [aria-label^="Actions for"] {
+  position: relative;
+  z-index: 1;
+}
+.library-status:empty {
+  display: none;
+}

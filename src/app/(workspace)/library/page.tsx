@@ -5,11 +5,13 @@ import {
   type LibraryNavigation,
 } from "@/features/library/navigation";
 import { Suspense } from "react";
-import { PageHeader } from "@/components/shared/page-header";
 import { Library } from "@/features/library/library";
 import { LibraryLoading } from "@/features/library/library-loading";
 import { requireSession } from "@/lib/auth/session";
-import { listAcademicRecords } from "@/lib/data/academic-records";
+import {
+  listAcademicRecords,
+  readLibrarySummary,
+} from "@/lib/data/academic-records";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -22,14 +24,18 @@ async function LibraryRecords({
   const target = navigation.target
     ? await resolveLibraryReference(navigation.target)
     : null;
-  const initialPage = await listAcademicRecords({
-    status: target?.record?.status ?? "active",
-    ...(navigation.category ? { category: navigation.category } : {}),
-  });
+  const [initialPage, initialSummary] = await Promise.all([
+    listAcademicRecords({
+      status: target?.record?.status ?? "active",
+      ...(navigation.category ? { category: navigation.category } : {}),
+    }),
+    readLibrarySummary(),
+  ]);
   return (
     <Library
       key={`${navigation.category}:${navigation.create}:${navigation.target ? referenceHref(navigation.target) : navigation.invalidTarget}`}
       initialPage={initialPage}
+      initialSummary={initialSummary}
       initialTarget={target}
       invalidTarget={navigation.invalidTarget}
       initialCategory={navigation.category}
@@ -46,14 +52,8 @@ export default async function LibraryPage({
   await requireSession();
   const navigation = parseLibraryNavigation((await searchParams) ?? {});
   return (
-    <>
-      <PageHeader
-        title="Record Library"
-        description="Account-wide records and supporting documents. Workspace selection does not filter this Library."
-      />
-      <Suspense fallback={<LibraryLoading />}>
-        <LibraryRecords navigation={navigation} />
-      </Suspense>
-    </>
+    <Suspense fallback={<LibraryLoading />}>
+      <LibraryRecords navigation={navigation} />
+    </Suspense>
   );
 }

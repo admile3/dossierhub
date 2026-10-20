@@ -171,3 +171,19 @@ export async function updateAcademicRecord(id: unknown, input: unknown) {
 export async function setAcademicRecordStatus(id: unknown, input: unknown) {
   return changeRecord(id, input, true);
 }
+
+/** Account-wide counts, independent of list pagination and current workspace. */
+export async function readLibrarySummary() {
+  const { uid, collection } = await ownedCollection();
+  const owned = collection.where("ownerUid", "==", uid);
+  try {
+    const [total, active] = await Promise.all([
+      owned.count().get(),
+      owned.where("status", "==", "active").count().get(),
+    ]);
+    return { total: total.data().count, active: active.data().count };
+  } catch {
+    // Index/aggregate outages must not turn an unknown count into a fabricated zero.
+    return { total: null, active: null };
+  }
+}

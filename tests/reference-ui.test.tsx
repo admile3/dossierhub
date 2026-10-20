@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import "./helpers/native-dialog";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   act,
@@ -547,7 +548,7 @@ it("keeps a useful keyboard focus point when the last document-choice page remov
     ).toHaveFocus(),
   );
 });
-it("keeps the list, filters and page navigation before the selected record while revealing the deep-linked detail", async () => {
+it("keeps the directory mounted behind the authorized deep-linked record modal", async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn().mockResolvedValue(response({ attachments: [], nextCursor: null })),
@@ -584,8 +585,10 @@ it("keeps the list, filters and page navigation before the selected record while
   expect(
     screen.getByRole("heading", { name: record.title, level: 2 }),
   ).toHaveFocus();
-  expect(screen.getByRole("link", { name: "Back to records" })).toHaveAttribute(
-    "href",
-    "#library-records-heading",
-  );
+  expect(
+    screen.getByRole("dialog", { name: record.title }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Find a Record or Document" }),
+  ).not.toBeInTheDocument();
 });
