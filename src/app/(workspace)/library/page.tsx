@@ -1,3 +1,5 @@
+import { resolveLibraryReference } from "@/lib/data/references";
+import { referenceHref } from "@/schemas/reference";
 import {
   parseLibraryNavigation,
   type LibraryNavigation,
@@ -17,14 +19,19 @@ async function LibraryRecords({
   navigation: LibraryNavigation;
 }) {
   // This data operation independently verifies the session and active account.
+  const target = navigation.target
+    ? await resolveLibraryReference(navigation.target)
+    : null;
   const initialPage = await listAcademicRecords({
-    status: "active",
+    status: target?.record?.status ?? "active",
     ...(navigation.category ? { category: navigation.category } : {}),
   });
   return (
     <Library
-      key={`${navigation.category}:${navigation.create}`}
+      key={`${navigation.category}:${navigation.create}:${navigation.target ? referenceHref(navigation.target) : navigation.invalidTarget}`}
       initialPage={initialPage}
+      initialTarget={target}
+      invalidTarget={navigation.invalidTarget}
       initialCategory={navigation.category}
       initialCreate={navigation.create}
     />

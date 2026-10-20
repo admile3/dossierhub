@@ -1,6 +1,6 @@
 # Shared data contract — Stage 3C
 
-**Status:** Shared conventions remain proposals except where explicitly marked implemented. Stage 3D has implemented Academic Workspace Management; see [its contract](../academic-workspaces.md). Existing behavior below is verified from repository code, not live cloud configuration. Future implementation requires scoped approval. See [module dependencies](module-dependencies.md) for sequencing.
+**Status:** Shared conventions remain proposals except where explicitly marked implemented. Stage 3D has implemented Academic Workspace Management; see [its contract](../academic-workspaces.md). Stage 3E implements the read-only record/document [reference and deep-link core](../references.md); relationships remain future. Existing behavior below is verified from repository code, not live cloud configuration. Future implementation requires scoped approval. See [module dependencies](module-dependencies.md) for sequencing.
 
 ## Development-data decision
 
@@ -22,27 +22,24 @@ All existing user-created records, documents, tags and other content are disposa
 
 All data operations use the server-only Admin SDK with explicit authorization; Firestore and Storage client rules deny access. Mutation routes enforce existing request protections and strict input validation. Reuse these boundaries and existing error/loading conventions. Do not introduce client-direct data access as a shortcut for future shared features.
 
-## Proposed common identity and reference convention
+## Implemented reference core and proposed extensions
 
-These are conceptual TypeScript shapes, **not exports or accepted API inputs today**:
+Stage 3E exports strict `itemReferenceSchema`, `ItemReference` and `referenceHref` from `src/schemas/reference.ts`. The two implemented variants are:
 
 ```ts
-type ItemRef =
+type ItemReference =
   | { type: "academicRecord"; id: string }
-  | { type: "supportingDocument"; recordId: string; id: string }
-  | {
-      type:
-        | "requirement"
-        | "calendarEvent"
-        | "task"
-        | "dissertationEntry"
-        | "tenureEntry";
-      id: string;
-    };
+  | { type: "supportingDocument"; recordId: string; id: string };
+```
 
+IDs use the existing record/attachment validators. Server-only `resolveItemReference` reuses owner-scoped repositories and returns a minimal available/unavailable summary. `ReferenceLink`, `ReferencePicker` and copy-link controls are implemented. See [the reference contract](../references.md) for API errors, safe metadata, bounded picker queries and Preview checks.
+
+**Proposed only:** Future types such as requirements, calendar events, tasks, dissertation entries and tenure entries must extend this union with their own validation and server resolvers. The following relationship shape is conceptual; there is no relationship collection, linking endpoint, source association or mention persistence today:
+
+```ts
 type Relationship = {
-  source: ItemRef;
-  target: ItemRef;
+  source: ItemReference;
+  target: ItemReference;
   relation?: "evidenceFor" | "supports" | "dependsOn" | "relatedTo";
   workspaceId?: string;
 };
@@ -101,9 +98,9 @@ Calendar-created personal events own their dates and have a calendar-event refer
 
 ## Evidence, relationships and mentions
 
-A supporting-document reference resolves `{ recordId, attachmentId }` to the current authorized metadata and lifecycle, independently of a record reference. Rename changes the resolved display label, not reference identity or storage path. Resolve content only through the existing ready-state, generation-checked, short-lived signed-transfer operations; never store a signed URL as a permanent reference. Do not expose storage paths or maintenance fields in shared DTOs.
+A supporting-document reference resolves `{ type: "supportingDocument", recordId, id }` to the current authorized metadata and lifecycle, independently of a record reference. Rename changes the resolved display label, not reference identity or storage path. Resolve content only through the existing ready-state, generation-checked, short-lived signed-transfer operations; never store a signed URL as a permanent reference. Do not expose storage paths or maintenance fields in shared DTOs.
 
-**Current limitation:** Deleting an attachment can remove bytes regardless of any future workspace use, because those links do not exist today. Before evidence reuse ships, implement reference-aware deletion/retention and user-visible impact handling. A future canonical file registry can reference existing immutable objects without relocating them, but is not needed merely to link a record to a workspace. Version pinning and immutable submitted dossier snapshots require explicit implementation; current version 1 is not a general revision API.
+**Current limitation:** Deleting an attachment can remove bytes regardless of any future workspace use, because those links do not exist today. Before persistent cross-module evidence dependencies ship, implement reference-aware deletion/retention and user-visible impact handling. Read-only navigation references do not prevent deletion or promise retained evidence. A future canonical file registry can reference existing immutable objects without relocating them, but is not needed merely to link a record to a workspace. Version pinning and immutable submitted dossier snapshots require explicit implementation; current version 1 is not a general revision API.
 
 Inline @mentions should eventually store structured ItemRefs with optional fallback display text, rather than parse titles or raw document paths as identity. Autocomplete must use bounded, ownership-aware discovery and indicate unavailable/archived targets. Rendering resolves current labels, so renames propagate; a safe fallback label is display only, never authorization evidence. Check permissions again on selection/save/open. Do not interpret existing description text containing `@` as links or introduce rich text in this stage.
 
@@ -121,7 +118,7 @@ Future backlinks are derived queries over authorized relationships/mention refer
 
 Current records can archive/restore but not delete. Attachment tombstones are internal cleanup metadata, not a promise of permanent user-facing reference history. Future retention must explicitly preserve a suitable marker without depending on indefinite journal retention. Submitted snapshots require separately approved retention and immutable evidence semantics.
 
-Use a server-controlled deep-link resolver per type. Today `/library`, validated `?category=...` and `?action=create` exist; the Library opens details through client state, with no supported item-specific deep link. New record/attachment deep links must be implemented and tested before result cards or mentions promise direct opening. URLs must not accept UID/path selectors or carry private transfer grants as persistent identifiers. Deep links repeat session/ownership checks and handle unavailable targets gracefully.
+Stage 3E implements server-controlled `/library?record=<id>` and `/library?record=<id>&attachment=<id>` deep links, alongside existing validated category/create navigation. Fresh requests authorize and initialize the existing detail UI independently of list pagination; targeted documents are loaded directly and highlighted without automatically opening content. Renames preserve these ID-based destinations. Missing/foreign/deleted targets are unavailable; archived parents remain explicitly viewable. Future item types still need their own protected routes before modules or mentions promise direct opening. URLs must not accept UID/path selectors or carry private transfer grants as persistent identifiers. Deep links repeat session/ownership checks and handle unavailable targets gracefully.
 
 **Future tasks/requirements:** Distinguish task execution states (for example pending/done/cancelled) from requirement evaluation (for example unassessed/satisfied/not satisfied). Exact enums, evidence criteria, weights and requirement-template versions need approval. Dates belong to their owning task/requirement and use Calendar adapters. Progress is scoped to a workspace and a defined requirement set/version, with a documented denominator and treatment of optional/not-applicable items. Never derive completion from raw record/document counts or transfer it automatically across workspaces. Missing data is unavailable, not zero or complete.
 

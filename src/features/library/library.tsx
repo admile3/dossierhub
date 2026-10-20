@@ -1,4 +1,7 @@
 "use client";
+import { CopyReferenceLink } from "@/features/references/copy-reference-link";
+import { OpenReference } from "@/features/references/open-reference";
+import type { LibraryReferenceTarget } from "@/schemas/reference";
 import { Attachments } from "@/features/attachments/attachments";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -14,13 +17,19 @@ export function Library({
   initialPage,
   initialCategory = "",
   initialCreate = false,
+  initialTarget = null,
+  invalidTarget = false,
 }: {
   initialPage: RecordPage;
   initialCategory?: RecordCategory | "";
   initialCreate?: boolean;
+  initialTarget?: LibraryReferenceTarget | null;
+  invalidTarget?: boolean;
 }) {
   const [page, setPage] = useState(initialPage);
-  const [status, setStatus] = useState<"active" | "archived">("active");
+  const [status, setStatus] = useState<"active" | "archived">(
+    initialTarget?.record?.status ?? "active",
+  );
   const [cursor, setCursor] = useState<string | null>(null);
   const [history, setHistory] = useState<(string | null)[]>([]);
   const [keyword, setKeyword] = useState("");
@@ -38,7 +47,16 @@ export function Library({
   const [editor, setEditor] = useState<AcademicRecord | "new" | null>(
     initialCreate ? "new" : null,
   );
-  const [detail, setDetail] = useState<AcademicRecord | null>(null);
+  const [detail, setDetail] = useState<AcademicRecord | null>(
+    initialTarget?.record ?? null,
+  );
+  const [targetMessage, setTargetMessage] = useState(
+    invalidTarget
+      ? "This item link is invalid. Open an item from your library instead."
+      : initialTarget?.resolution.availability === "unavailable"
+        ? "The linked item is unavailable. It may have been deleted, may not be ready, or may not be accessible to this account."
+        : "",
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -77,6 +95,7 @@ export function Library({
     setBusy(true);
     setError("");
     setNotice("");
+    setTargetMessage("");
     try {
       await load(targetStatus, targetCursor, filters);
       setApplied(filters);
@@ -96,6 +115,7 @@ export function Library({
     setBusy(true);
     setError("");
     setNotice("");
+    setTargetMessage("");
     try {
       const response = await fetch(`/api/academic-records/${record.id}`, {
         cache: "no-store",
@@ -179,6 +199,11 @@ export function Library({
   const records = page.records;
   return (
     <div className="ui-section grid min-w-0 grid-cols-1 ui-stack">
+      {targetMessage && (
+        <p role="status" className="surface-card muted-text">
+          {targetMessage}
+        </p>
+      )}
       {editor && (
         <div>
           <h2 tabIndex={-1} ref={heading} className="sr-only">
@@ -280,7 +305,28 @@ export function Library({
               <dd>{detail.updatedAt}</dd>
             </div>
           </dl>
-          <Attachments key={detail.id} recordId={detail.id} />
+          {detail.status === "archived" && (
+            <p className="muted-text ui-space-top text-sm">
+              This record is archived. Its supporting documents are preserved.
+            </p>
+          )}
+          <div className="ui-space-top">
+            <CopyReferenceLink
+              reference={{ type: "academicRecord", id: detail.id }}
+              title={detail.title}
+            />
+          </div>
+          <Attachments
+            key={detail.id}
+            recordId={detail.id}
+            targetId={
+              initialTarget?.record?.id === detail.id &&
+              initialTarget.resolution.ref.type === "supportingDocument"
+                ? initialTarget.resolution.ref.id
+                : undefined
+            }
+          />
+
           <button
             className="button button-secondary ui-space-top"
             onClick={() => setDetail(null)}
@@ -304,6 +350,7 @@ export function Library({
           Add Record
         </button>
       </div>
+      <OpenReference />
       <form
         onSubmit={(event) => {
           event.preventDefault();

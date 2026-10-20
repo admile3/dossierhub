@@ -1,4 +1,5 @@
 "use client";
+import { CopyReferenceLink } from "@/features/references/copy-reference-link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   MAX_ATTACHMENT_BYTES,
@@ -7,8 +8,17 @@ import {
   type Attachment,
 } from "@/schemas/attachment";
 
-export function Attachments({ recordId }: { recordId: string }) {
+export function Attachments({
+  recordId,
+  targetId,
+}: {
+  recordId: string;
+  targetId?: string;
+}) {
   const [items, setItems] = useState<Attachment[]>([]);
+  const [target, setTarget] = useState<Attachment | null>(null);
+  const [targetMissing, setTargetMissing] = useState(false);
+  const targetHeading = useRef<HTMLHeadingElement>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -44,8 +54,40 @@ export function Attachments({ recordId }: { recordId: string }) {
           continuation ? [...previous, ...body.attachments] : body.attachments,
         );
         setCursor(body.nextCursor);
+        if (targetId && !continuation) {
+          const focused = await fetch(
+            `/api/academic-records/${recordId}/attachments/${targetId}`,
+            { credentials: "same-origin", cache: "no-store", signal },
+          );
+          if (signal?.aborted) return;
+          if (focused.status === 404) {
+            setTarget(null);
+            setTargetMissing(true);
+          } else {
+            const item = await focused.json();
+            if (signal?.aborted) return;
+            if (!focused.ok) {
+              setTarget(null);
+              throw new Error(
+                item.error ?? "Unable to load the linked supporting document.",
+              );
+            }
+            if (
+              item.id !== targetId ||
+              item.recordId !== recordId ||
+              item.state !== "ready"
+            ) {
+              setTarget(null);
+              throw new Error(
+                "The linked supporting document could not be verified. Retry loading.",
+              );
+            }
+            setTarget(item);
+            setTargetMissing(false);
+          }
+        }
       }),
-    [recordId],
+    [recordId, targetId],
   );
   useEffect(() => {
     const controller = new AbortController();
@@ -63,6 +105,16 @@ export function Attachments({ recordId }: { recordId: string }) {
       });
     return () => controller.abort();
   }, [load]);
+  useEffect(() => {
+    if (!loading && target) {
+      targetHeading.current?.focus();
+      targetHeading.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [loading, target]);
+  // Pin the authorized target independently of list pagination, without duplicates.
+  const displayed = target
+    ? [target, ...items.filter((item) => item.id !== target.id)]
+    : items.filter((item) => item.id !== targetId);
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -199,7 +251,13 @@ export function Attachments({ recordId }: { recordId: string }) {
           </button>
         </div>
       )}
-      {!loading && !busy && !error && items.length === 0 && (
+      {targetMissing && (
+        <p role="status" className="muted-text ui-message">
+          The linked supporting document is unavailable. No file has been
+          opened.
+        </p>
+      )}
+      {!loading && !busy && !error && displayed.length === 0 && (
         <p className="muted-text">
           {cursor
             ? "No visible attachments in this batch. Load more to continue."
@@ -207,9 +265,21 @@ export function Attachments({ recordId }: { recordId: string }) {
         </p>
       )}
       <ul className="grid min-w-0 grid-cols-1 ui-inline" aria-busy={busy}>
-        {items.map((item) => (
-          <li className="surface-card min-w-0" key={item.id}>
-            <h4 className="font-semibold break-words">{item.displayName}</h4>
+        {displayed.map((item) => (
+          <li
+            className={`surface-card min-w-0${item.id === target?.id ? " reference-target" : ""}`}
+            key={item.id}
+          >
+            <h4
+              ref={item.id === target?.id ? targetHeading : undefined}
+              tabIndex={item.id === target?.id ? -1 : undefined}
+              className="font-semibold break-words"
+            >
+              {item.displayName}
+            </h4>
+            {item.id === target?.id && (
+              <p className="muted-text text-sm">Linked supporting document</p>
+            )}
             <p className="muted-text mt-1 text-sm break-words">
               {item.filename} · {(item.size / 1024 / 1024).toFixed(2)} MB ·{" "}
               {item.state}
@@ -287,6 +357,14 @@ export function Attachments({ recordId }: { recordId: string }) {
                       Download
                       <span className="sr-only"> {item.displayName}</span>
                     </a>
+                    <CopyReferenceLink
+                      reference={{
+                        type: "supportingDocument",
+                        recordId,
+                        id: item.id,
+                      }}
+                      title={item.displayName}
+                    />
                     <button
                       className="button button-secondary"
                       disabled={busy}

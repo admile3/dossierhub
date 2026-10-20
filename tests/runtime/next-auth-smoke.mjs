@@ -110,7 +110,13 @@ test(
       },
     );
     await t.test("protected pages still redirect anonymous users", async () => {
-      for (const path of ["/dashboard", "/library", "/academic-workspaces"]) {
+      for (const path of [
+        "/dashboard",
+        "/library",
+        "/academic-workspaces",
+        "/library?record=AAAAAAAAAAAAAAAAAAAA",
+        "/library?record=AAAAAAAAAAAAAAAAAAAA&attachment=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      ]) {
         const response = await request(path);
         assert.equal(response.status, 307, output);
         assert.ok(response.headers.get("location")?.endsWith("/login"));
@@ -121,11 +127,25 @@ test(
       for (const path of [
         "/api/academic-records",
         "/api/academic-workspaces",
+        "/api/academic-records/AAAAAAAAAAAAAAAAAAAA/attachments/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
       ]) {
         const response = await request(path);
         assert.equal(response.status, 401, output);
         await response.body?.cancel();
       }
+      const reference = await request("/api/references/resolve", {
+        method: "POST",
+        headers: {
+          Origin: "https://dossierhub.example",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          type: "academicRecord",
+          id: "AAAAAAAAAAAAAAAAAAAA",
+        }),
+      });
+      assert.equal(reference.status, 401, output);
+      await reference.body?.cancel();
     });
     assert.doesNotMatch(
       output,

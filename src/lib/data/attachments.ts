@@ -1,4 +1,5 @@
 import "server-only";
+import { z } from "zod";
 import { randomBytes } from "node:crypto";
 import { FieldPath, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { readAcademicRecord } from "./academic-records";
@@ -12,6 +13,7 @@ import {
 } from "@/lib/files/lifecycle";
 import {
   attachmentIdSchema,
+  attachmentNameSchema,
   uploadAttachmentSchema,
   renameAttachmentSchema,
   attachmentTypes,
@@ -72,6 +74,62 @@ export async function listAttachments(recordId: unknown, cursor?: unknown) {
     attachments,
     nextCursor: snapshot.docs.length > 25 ? rows.at(-1)!.id : null,
   };
+}
+// Metadata-only lookup for references. Parent authorization and the existing
+// identity/version check are shared with attachment operations. No Storage call.
+export async function readAttachmentReference(
+  recordId: unknown,
+  attachmentId: unknown,
+) {
+  const { record, collection } = await collectionFor(recordId);
+  const id = attachmentIdSchema.parse(attachmentId);
+  const ref = collection.doc(id);
+  const context = { uid: record.ownerUid, recordId: record.id, id, ref };
+  let data;
+  try {
+    data = verifyMetadata((await ref.get()).data(), context);
+  } catch (error) {
+    if (error instanceof AttachmentError && error.status === 404)
+      return { record, attachment: null };
+    throw error;
+  }
+  if (
+    ["pending", "finalizing", "failed", "deleting", "deleted"].includes(
+      data.state,
+    )
+  )
+    return { record, attachment: null };
+  const fields = z
+    .object({
+      displayName: attachmentNameSchema,
+      filename: attachmentNameSchema,
+      size: z.number().int().min(1).max(MAX_ATTACHMENT_BYTES),
+      mime: z.enum(Object.values(attachmentTypes)),
+      state: z.literal("ready"),
+      version: z.literal(1),
+    })
+    .safeParse({
+      displayName: data.displayName,
+      filename: data.filename,
+      size: data.size,
+      mime: data.mime,
+      state: data.state,
+      version: data.version,
+    });
+  if (!fields.success)
+    throw new Error("Stored attachment metadata is invalid.");
+  const attachment: Attachment = {
+    id,
+    recordId: record.id,
+    displayName: fields.data.displayName,
+    filename: fields.data.filename,
+    size: fields.data.size,
+    mime: fields.data.mime,
+    state: "ready",
+    createdAt: data.createdAt.toDate().toISOString(),
+    error: null,
+  };
+  return { record, attachment };
 }
 export async function reserveAttachment(recordId: unknown, input: unknown) {
   const { record, collection } = await collectionFor(recordId);
