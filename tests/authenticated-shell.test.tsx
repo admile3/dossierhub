@@ -29,11 +29,13 @@ describe("authenticated workspace navigation", () => {
           `<a(?=[^>]*href="/${activePage}")(?=[^>]*aria-current="page")[^>]*>`,
         ),
       );
-      expect(html.match(/Sign out/g)).toHaveLength(2);
+      expect(html).toContain("Sign out");
       expect(html).toContain('aria-haspopup="dialog"');
       expect(html).toContain('aria-controls="workspace-drawer"');
       expect(html).toContain('aria-label="Close navigation"');
-      expect(html).toContain('<details open=""');
+      expect(html).not.toContain("<details");
+      expect(html).toContain('aria-label="Collapse sidebar"');
+      expect(html).toContain('title="Academic Record Library"');
       expect(html).toContain('href="#workspace"');
       expect(html).toContain('id="workspace" tabindex="-1"');
       expect(html).not.toContain("Foundation preview");

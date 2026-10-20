@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import {
   BookOpen,
-  ChevronDown,
+  PanelLeftClose,
+  PanelLeftOpen,
   GraduationCap,
   LayoutDashboard,
   Menu,
@@ -29,11 +30,52 @@ const destinations = [
   },
 ] as const;
 
+const preferenceKey = "dossierhub.sidebar.collapsed";
+const preferenceEvent = "dossierhub:sidebar-preference";
+let sessionPreference: boolean | undefined;
+function sidebarSnapshot() {
+  if (sessionPreference !== undefined) return sessionPreference;
+  try {
+    return window.localStorage.getItem(preferenceKey) === "true";
+  } catch {
+    return false;
+  }
+}
+function subscribeSidebar(onChange: () => void) {
+  function storageChanged(event: StorageEvent) {
+    if (event.key === preferenceKey || event.key === null) {
+      sessionPreference = undefined;
+      onChange();
+    }
+  }
+  window.addEventListener("storage", storageChanged);
+  window.addEventListener(preferenceEvent, onChange);
+  return () => {
+    window.removeEventListener("storage", storageChanged);
+    window.removeEventListener(preferenceEvent, onChange);
+  };
+}
+function toggleSidebar() {
+  sessionPreference = !sidebarSnapshot();
+  try {
+    window.localStorage.setItem(preferenceKey, String(sessionPreference));
+    sessionPreference = undefined;
+  } catch {
+    /* Keep the control usable when browser storage is unavailable. */
+  }
+  window.dispatchEvent(new Event(preferenceEvent));
+}
+const expandedOnServer = () => false;
+
 function Brand() {
   return (
-    <Link href="/dashboard" className="workspace-brand">
+    <Link
+      href="/dashboard"
+      className="workspace-brand"
+      title="DossierHub — Dashboard"
+    >
       <GraduationCap aria-hidden="true" size={28} />
-      <span>DossierHub</span>
+      <span className="workspace-label">DossierHub</span>
     </Link>
   );
 }
@@ -45,6 +87,11 @@ export function AuthenticatedShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const collapsed = useSyncExternalStore(
+    subscribeSidebar,
+    sidebarSnapshot,
+    expandedOnServer,
+  );
   const drawer = useRef<HTMLDialogElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   function closeDrawer() {
@@ -62,50 +109,65 @@ export function AuthenticatedShell({
     return () => desktop.removeEventListener("change", closeOnDesktop);
   }, []);
 
-  function navigation() {
+  function navigation(compact = false) {
     return (
       <>
         <div className="workspace-sidebar-brand">
           <Brand />
         </div>
         <nav aria-label="Main navigation" className="workspace-navigation">
-          <details open className="workspace-navigation-group">
-            <summary>
-              Workspace <ChevronDown aria-hidden="true" size={16} />
-            </summary>
-            <div className="workspace-navigation-items">
-              {destinations.map(({ id, href, label, icon: Icon }) => (
-                <Link
-                  key={id}
-                  href={href}
-                  aria-current={
-                    pathname === href || pathname.startsWith(`${href}/`)
-                      ? "page"
-                      : undefined
-                  }
-                  onClick={closeDrawer}
-                >
-                  <Icon aria-hidden="true" size={20} />
-                  <span>{label}</span>
-                </Link>
-              ))}
-            </div>
-          </details>
+          <div className="workspace-navigation-items">
+            {destinations.map(({ id, href, label, icon: Icon }) => (
+              <Link
+                key={id}
+                href={href}
+                title={label}
+                aria-current={
+                  pathname === href || pathname.startsWith(`${href}/`)
+                    ? "page"
+                    : undefined
+                }
+                onClick={closeDrawer}
+              >
+                <Icon aria-hidden="true" size={20} />
+                <span className="workspace-label">{label}</span>
+              </Link>
+            ))}
+          </div>
         </nav>
         <div className="workspace-account">
-          <SignOut />
+          <SignOut compact={compact} />
         </div>
       </>
     );
   }
 
   return (
-    <div className="academic-shell">
+    <div className="academic-shell" data-sidebar-collapsed={collapsed}>
       <a href="#workspace" className="workspace-skip-link">
         Skip to content
       </a>
-      <aside className="workspace-sidebar" aria-label="Workspace sidebar">
-        {navigation()}
+      <aside
+        id="workspace-sidebar"
+        className="workspace-sidebar"
+        aria-label="Workspace sidebar"
+      >
+        <button
+          type="button"
+          className="workspace-icon-button workspace-collapse"
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-expanded={!collapsed}
+          aria-controls="workspace-sidebar"
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          onClick={toggleSidebar}
+        >
+          {collapsed ? (
+            <PanelLeftOpen aria-hidden="true" size={20} />
+          ) : (
+            <PanelLeftClose aria-hidden="true" size={20} />
+          )}
+        </button>
+        {navigation(collapsed)}
       </aside>
       <header className="workspace-mobile-header">
         <Brand />
@@ -134,7 +196,7 @@ export function AuthenticatedShell({
           if (event.key !== "Tab") return;
           const controls = Array.from(
             event.currentTarget.querySelectorAll<HTMLElement>(
-              'a[href], button:not([disabled]), summary, [tabindex]:not([tabindex="-1"])',
+              'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
             ),
           ).filter((element) => element.getClientRects().length > 0);
           const first = controls[0];

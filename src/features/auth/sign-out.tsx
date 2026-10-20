@@ -1,7 +1,8 @@
 "use client";
+import { LogOut } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-export function SignOut() {
+export function SignOut({ compact = false }: { compact?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -30,8 +31,12 @@ export function SignOut() {
         onClick={logout}
         disabled={busy}
         aria-busy={busy}
+        title={compact ? (busy ? "Signing out…" : "Sign out") : undefined}
       >
-        {busy ? "Signing out…" : "Sign out"}
+        {compact && <LogOut aria-hidden="true" size={20} />}
+        <span className={compact ? "workspace-visually-hidden" : undefined}>
+          {busy ? "Signing out…" : "Sign out"}
+        </span>
       </button>
       {error && (
         <p role="alert" className="auth-error mt-2 text-sm">
