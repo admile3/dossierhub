@@ -22,9 +22,13 @@ export function OpenReference() {
             setOpen(!open);
           }}
         >
-          Open an item…
+          Find a Record or Document
         </button>
       </div>
+      <p className="muted-text text-sm">
+        Find and open an existing academic record or supporting document in your
+        library.
+      </p>
       {open && (
         <ReferencePicker
           onCancel={() => {

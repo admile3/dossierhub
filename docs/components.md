@@ -27,3 +27,11 @@ The Stage 3B Dashboard separates welcome/actions, statistic summaries, navigatio
 ## Shared references
 
 Stage 3E adds `ReferenceLink` for authorized available/unavailable summaries, `ReferencePicker` for bounded account-owned record/document selection, and `CopyReferenceLink` for stable item URLs. The Library integrates the picker behind Open an item… and reuses its existing detail/attachment UI for targeted links. Selection is transient; no evidence relationship or workspace membership is persisted. See [References](references.md) for component inputs, lifecycle limits and manual Preview checks.
+
+### Record Library presentation and evidence selection
+
+Record details use responsive metadata cards, semantic status/category badges, contributor/tag chips and collapsible technical timestamps. Calendar dates are formatted in UTC to preserve the stored calendar day. All presentation respects the existing theme and density tokens.
+
+`FileSelection` provides a shared Browse Files control, removable selected-file list and client feedback for the existing file limits. `uploadEvidence` reuses the existing reserve → private signed transfer → server verification endpoints for both saved-record uploads and optional evidence during creation. Files are processed sequentially with per-file stage announcements. Failed files do not roll back successful files or the saved record. Incomplete or uncertain attempts must be reviewed on the saved record before reselecting files; they are not automatically retried. A creation form with a confirmed saved record cannot create it a second time and offers **Open saved record** after an attachment failure.
+
+**Find a Record or Document** opens the existing navigation-only reference picker. Selecting an item does not save a relationship. No schema, authorization, storage lifecycle, or retention behavior changes accompany these presentation improvements.

@@ -1,4 +1,6 @@
 "use client";
+import { FileSelection } from "@/features/attachments/file-selection";
+import { uploadEvidence } from "@/features/attachments/upload-files";
 import { useState } from "react";
 import {
   academicRecordInputSchema,
@@ -13,6 +15,9 @@ type Props = {
   onCancel: () => void;
 };
 export function RecordForm({ record, onSaved, onCancel }: Props) {
+  const [files, setFiles] = useState<File[]>([]);
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [progress, setProgress] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [fields, setFields] = useState<Record<string, string[] | undefined>>(
@@ -20,6 +25,7 @@ export function RecordForm({ record, onSaved, onCancel }: Props) {
   );
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy || savedId) return;
     setError("");
     setFields({});
     const values = new FormData(event.currentTarget);
@@ -40,6 +46,7 @@ export function RecordForm({ record, onSaved, onCancel }: Props) {
       return;
     }
     setBusy(true);
+    let persistedId: string | null = null;
     try {
       const response = await fetch(
         record ? `/api/academic-records/${record.id}` : "/api/academic-records",
@@ -56,10 +63,26 @@ export function RecordForm({ record, onSaved, onCancel }: Props) {
         setFields(result.fields ?? {});
         return;
       }
+      // The record is durable before files are reserved; never resubmit its POST.
+      persistedId = result.id;
+      setSavedId(result.id);
+      if (!record && files.length) {
+        const outcome = await uploadEvidence(result.id, files, setProgress);
+        setFiles([]);
+        if (outcome.failures.length) {
+          setProgress("");
+          setError(
+            `Record saved. ${outcome.uploaded.length} files uploaded and verified; ${outcome.failures.length} failed. ${outcome.failures.map((failure) => failure.message).join(" ")}`,
+          );
+          return;
+        }
+      }
       await onSaved(result.id);
     } catch {
       setError(
-        "Unable to save the record. Check your connection and try again.",
+        persistedId
+          ? "Your record was saved, but the operation could not finish. Open the saved record below to review its attachments."
+          : "Unable to save the record. Check your connection and your library before trying again.",
       );
     } finally {
       setBusy(false);
@@ -106,7 +129,10 @@ export function RecordForm({ record, onSaved, onCancel }: Props) {
         {record ? "Edit record" : "Add academic record"}
       </h2>
       <form onSubmit={submit} aria-busy={busy}>
-        <fieldset disabled={busy} className="grid min-w-0 grid-cols-1 ui-grid">
+        <fieldset
+          disabled={busy || !!savedId}
+          className="grid min-w-0 grid-cols-1 ui-grid"
+        >
           <div className="form-field">
             <label htmlFor="record-category">Category (required)</label>
             <select
@@ -171,6 +197,26 @@ export function RecordForm({ record, onSaved, onCancel }: Props) {
             Up to 50 contributors (200 characters each) and 30 tags (64
             characters each). Dates are calendar dates with no time zone.
           </p>
+          {!record && (
+            <section
+              className="record-section"
+              aria-labelledby="creation-evidence-heading"
+            >
+              <h3 id="creation-evidence-heading">
+                Supporting documents (optional)
+              </h3>
+              <p className="muted-text ui-message text-sm">
+                Choose evidence now or add it later. Files upload after the
+                record is saved. A file failure does not undo the saved record
+                or successful uploads.
+              </p>
+              <FileSelection
+                files={files}
+                onChange={setFiles}
+                disabled={busy || !!savedId}
+              />
+            </section>
+          )}
           <div className="flex flex-wrap ui-inline">
             <button className="button" type="submit">
               {busy ? "Saving…" : "Save record"}
@@ -184,13 +230,31 @@ export function RecordForm({ record, onSaved, onCancel }: Props) {
             </button>
           </div>
         </fieldset>
+        {savedId && !busy && (
+          <button
+            className="button ui-space-top-sm"
+            type="button"
+            onClick={() => {
+              setBusy(true);
+              void onSaved(savedId)
+                .catch(() =>
+                  setError(
+                    "Unable to open the saved record. Reload your library to review it.",
+                  ),
+                )
+                .finally(() => setBusy(false));
+            }}
+          >
+            Open saved record
+          </button>
+        )}
         {error && (
           <p role="alert" className="auth-error ui-space-top-sm">
             {error}
           </p>
         )}
         <p className="text-sm" role="status" aria-live="polite">
-          {busy ? "Saving your record…" : ""}
+          {busy ? progress || "Saving your record…" : ""}
         </p>
       </form>
     </section>

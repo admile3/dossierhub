@@ -336,7 +336,9 @@ describe("reference picker", () => {
     expect(
       screen.queryByLabelText("Search records for a reference"),
     ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Open an item…" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Find a Record or Document" }),
+    );
     fireEvent.click(
       await screen.findByRole("button", {
         name: "Select record Research paper",

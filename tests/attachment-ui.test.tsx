@@ -239,7 +239,6 @@ describe("supporting documents UI", () => {
     fireEvent.change(screen.getByLabelText("Choose supporting documents"), {
       target: { files: [new File(["bad"], "payload.exe")] },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Upload files" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Choose PDF");
     expect(
       fetcher.mock.calls.filter((call) => call[1]?.method === "POST"),

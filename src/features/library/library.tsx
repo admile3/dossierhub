@@ -9,6 +9,7 @@ import {
   type AcademicRecord,
   type RecordPage,
 } from "@/schemas/record";
+import { RecordBadges, RecordContent, readableDate } from "./record-detail";
 import { RecordForm } from "./record-form";
 import type { RecordCategory } from "./navigation";
 import type { LibrarySort } from "./query";
@@ -222,100 +223,33 @@ export function Library({
           className="surface-card"
           aria-labelledby="record-detail-heading"
         >
-          <h2
-            ref={heading}
-            tabIndex={-1}
-            id="record-detail-heading"
-            className="text-xl font-semibold break-words"
-          >
-            {detail.title}
-          </h2>
-          <dl className="record-detail ui-space-top grid min-w-0 grid-cols-1 ui-inline">
-            <div>
-              <dt>Category</dt>
-              <dd>{recordCategories[detail.category]}</dd>
+          <header className="record-detail-header">
+            <div className="min-w-0">
+              <RecordBadges record={detail} />
+              <h2
+                ref={heading}
+                tabIndex={-1}
+                id="record-detail-heading"
+                className="record-title ui-space-top-sm"
+              >
+                {detail.title}
+              </h2>
             </div>
-            <div>
-              <dt>Status</dt>
-              <dd>{detail.status}</dd>
+            <div className="record-detail-actions">
+              <button
+                className="button"
+                disabled={busy || !!editor}
+                onClick={() => void view(detail, true)}
+              >
+                Edit record
+              </button>
+              <CopyReferenceLink
+                reference={{ type: "academicRecord", id: detail.id }}
+                title={detail.title}
+              />
             </div>
-            <div>
-              <dt>Accomplishment date</dt>
-              <dd>{detail.accomplishmentDate}</dd>
-            </div>
-            {detail.startDate && (
-              <div>
-                <dt>Start date</dt>
-                <dd>{detail.startDate}</dd>
-              </div>
-            )}
-            {detail.endDate && (
-              <div>
-                <dt>End date</dt>
-                <dd>{detail.endDate}</dd>
-              </div>
-            )}
-            {detail.description && (
-              <div>
-                <dt>Description</dt>
-                <dd className="whitespace-pre-wrap break-words">
-                  {detail.description}
-                </dd>
-              </div>
-            )}
-            {detail.organization && (
-              <div>
-                <dt>Organization / venue</dt>
-                <dd>{detail.organization}</dd>
-              </div>
-            )}
-            {detail.collaborators.length > 0 && (
-              <div>
-                <dt>Contributors</dt>
-                <dd>{detail.collaborators.join(", ")}</dd>
-              </div>
-            )}
-            {detail.tags.length > 0 && (
-              <div>
-                <dt>Tags</dt>
-                <dd>{detail.tags.join(", ")}</dd>
-              </div>
-            )}
-            {detail.externalUrl && (
-              <div>
-                <dt>External reference</dt>
-                <dd>
-                  <a
-                    className="text-link break-all"
-                    href={detail.externalUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {detail.externalUrl}
-                  </a>
-                </dd>
-              </div>
-            )}
-            <div>
-              <dt>Created (UTC)</dt>
-              <dd>{detail.createdAt}</dd>
-            </div>
-            <div>
-              <dt>Updated (UTC)</dt>
-              <dd>{detail.updatedAt}</dd>
-            </div>
-          </dl>
-          {detail.status === "archived" && (
-            <p className="muted-text ui-space-top text-sm">
-              This record is archived. Its supporting documents are preserved.
-            </p>
-          )}
-          <div className="ui-space-top">
-            <CopyReferenceLink
-              reference={{ type: "academicRecord", id: detail.id }}
-              title={detail.title}
-            />
-          </div>
+          </header>
+          <RecordContent record={detail} />
           <Attachments
             key={detail.id}
             recordId={detail.id}
@@ -509,12 +443,12 @@ export function Library({
                     <h3 className="text-lg font-semibold break-words">
                       {record.title}
                     </h3>
-                    <p className="muted-text mt-1 text-sm">
-                      {recordCategories[record.category]} ·{" "}
+                    <div className="muted-text mt-1 text-sm">
+                      <RecordBadges record={record} />
                       <time dateTime={record.accomplishmentDate}>
-                        {record.accomplishmentDate}
+                        {readableDate(record.accomplishmentDate)}
                       </time>
-                    </p>
+                    </div>
                     {record.organization && (
                       <p className="mt-2 break-words">{record.organization}</p>
                     )}

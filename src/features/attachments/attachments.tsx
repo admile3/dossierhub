@@ -1,12 +1,10 @@
 "use client";
+import { FileText, Image as ImageIcon } from "lucide-react";
+import { FileSelection, fileSize } from "./file-selection";
+import { uploadEvidence } from "./upload-files";
 import { CopyReferenceLink } from "@/features/references/copy-reference-link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  MAX_ATTACHMENT_BYTES,
-  attachmentTypes,
-  extension,
-  type Attachment,
-} from "@/schemas/attachment";
+import { type Attachment } from "@/schemas/attachment";
 
 export function Attachments({
   recordId,
@@ -27,7 +25,7 @@ export function Attachments({
   const [rename, setRename] = useState<{ id: string; name: string } | null>(
     null,
   );
-  const input = useRef<HTMLInputElement>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const base = `/api/academic-records/${recordId}/attachments`;
   async function json(url: string, options?: RequestInit) {
     const response = await fetch(url, {
@@ -138,46 +136,21 @@ export function Attachments({
   }
   async function upload(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const files = Array.from(input.current?.files ?? []);
     if (!files.length) {
       setError("Choose at least one file.");
       return;
     }
     await run(async () => {
-      for (const file of files) {
-        if (
-          !extension(file.name) ||
-          file.size === 0 ||
-          file.size > MAX_ATTACHMENT_BYTES
-        )
-          throw new Error(
-            "Choose PDF, DOCX, PPTX, PNG, or JPEG files, up to 25 MB each.",
-          );
-        setNotice(`Preparing ${file.name}…`);
-        const reservation = await json(base, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ filename: file.name, size: file.size }),
-        });
-        const data = new FormData();
-        for (const [key, value] of Object.entries(reservation.upload.fields))
-          data.append(key, String(value));
-        data.append("file", file);
-        setNotice(`Uploading ${file.name}…`);
-        const transfer = await fetch(reservation.upload.url, {
-          method: "POST",
-          body: data,
-          credentials: "omit",
-        });
-        if (!transfer.ok)
-          throw new Error(
-            "File transfer failed. The incomplete upload is tracked below; retry verification or delete it.",
-          );
-        setNotice(`Verifying ${file.name}…`);
-        await json(`${base}/${reservation.id}/complete`, { method: "POST" });
-      }
-      if (input.current) input.current.value = "";
-      setNotice("Attachments uploaded and verified.");
+      const result = await uploadEvidence(recordId, files, setNotice);
+      setFiles([]);
+      if (result.failures.length) {
+        setError(
+          `${result.uploaded.length} uploaded and verified; ${result.failures.length} failed. ${result.failures.map((failure) => failure.message).join(" ")}`,
+        );
+        setNotice(
+          "Upload finished with errors. Successful files have been preserved.",
+        );
+      } else setNotice("Attachments uploaded and verified.");
     });
   }
   async function remove(item: Attachment) {
@@ -210,20 +183,11 @@ export function Attachments({
           disabled={busy || loading}
           className="grid min-w-0 grid-cols-1 ui-inline"
         >
-          <div className="form-field">
-            <label htmlFor="attachment-files">
-              Choose supporting documents
-            </label>
-            <input
-              ref={input}
-              id="attachment-files"
-              type="file"
-              multiple
-              accept={Object.entries(attachmentTypes)
-                .map(([ext]) => `.${ext}`)
-                .join(",")}
-            />
-          </div>
+          <FileSelection
+            files={files}
+            onChange={setFiles}
+            disabled={busy || loading}
+          />
           <div>
             <button className="button" type="submit">
               Upload files
@@ -267,22 +231,36 @@ export function Attachments({
       <ul className="grid min-w-0 grid-cols-1 ui-inline" aria-busy={busy}>
         {displayed.map((item) => (
           <li
-            className={`surface-card min-w-0${item.id === target?.id ? " reference-target" : ""}`}
+            className={`surface-card document-row min-w-0${item.id === target?.id ? " reference-target" : ""}`}
             key={item.id}
           >
-            <h4
-              ref={item.id === target?.id ? targetHeading : undefined}
-              tabIndex={item.id === target?.id ? -1 : undefined}
-              className="font-semibold break-words"
-            >
-              {item.displayName}
-            </h4>
+            <div className="document-row-heading">
+              <span className="document-icon" aria-hidden="true">
+                {item.mime.startsWith("image/") ? (
+                  <ImageIcon size={22} />
+                ) : (
+                  <FileText size={22} />
+                )}
+              </span>
+              <h4
+                ref={item.id === target?.id ? targetHeading : undefined}
+                tabIndex={item.id === target?.id ? -1 : undefined}
+                className="font-semibold break-words"
+              >
+                {item.displayName}
+              </h4>
+              <span
+                className={`record-badge document-state document-state-${item.state}`}
+              >
+                {item.state}
+              </span>
+            </div>
             {item.id === target?.id && (
               <p className="muted-text text-sm">Linked supporting document</p>
             )}
             <p className="muted-text mt-1 text-sm break-words">
-              {item.filename} · {(item.size / 1024 / 1024).toFixed(2)} MB ·{" "}
-              {item.state}
+              {item.filename} · {item.filename.split(".").at(-1)?.toUpperCase()}{" "}
+              · {fileSize(item.size)}
             </p>
             {item.error && (
               <p className="auth-error mt-2 text-sm">{item.error}</p>

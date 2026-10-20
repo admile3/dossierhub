@@ -1189,3 +1189,154 @@ body:has(.appearance-dialog[open]) {
     scroll-margin-top: 6rem;
   }
 }
+
+/* Record presentation uses the same semantic theme and density tokens as the shell. */
+.record-detail-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-grid, 1rem);
+}
+.record-title {
+  font-family: var(--font-display, Georgia, "Times New Roman", serif);
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.record-detail-actions,
+.record-badges,
+.record-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.record-badge {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.record-status-active,
+.document-state-ready {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 9%, var(--surface));
+}
+.record-status-archived,
+.document-state {
+  color: var(--muted);
+  background: var(--background);
+}
+.document-state-ready {
+  color: var(--success);
+}
+.document-state-failed,
+.document-state-deleting {
+  color: var(--warning);
+}
+.record-category {
+  color: var(--category-accent);
+  background: color-mix(in srgb, var(--category-accent) 8%, var(--surface));
+}
+.record-metadata {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-grid, 1rem);
+  padding: var(--surface-padding);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+}
+.record-metadata dt {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  margin-bottom: 0.3rem;
+}
+.record-metadata dd {
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.record-section,
+.record-technical {
+  margin-top: var(--surface-padding);
+  padding-top: var(--surface-padding);
+  border-top: 1px solid var(--border);
+}
+.record-section h3 {
+  font-family: var(--font-display, Georgia, "Times New Roman", serif);
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin-bottom: 0.75rem;
+}
+.record-chips {
+  list-style: none;
+  padding: 0;
+}
+.record-chips li {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.3rem 0.8rem;
+  background: var(--background);
+  font-size: 0.875rem;
+}
+.record-technical {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.record-technical summary {
+  cursor: pointer;
+  width: fit-content;
+  font-weight: 600;
+}
+.file-selection {
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  padding: var(--surface-padding);
+  background: var(--background);
+  min-width: 0;
+}
+.selected-files {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.selected-files li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-top: 1px solid var(--border);
+  padding-top: 0.5rem;
+}
+.selected-files button {
+  flex-shrink: 0;
+}
+.document-row-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.document-row-heading h4 {
+  flex: 1;
+  min-width: min(100%, 8rem);
+}
+.document-icon {
+  color: var(--primary);
+  background: var(--background);
+  border-radius: var(--radius);
+  padding: 0.6rem;
+}
+.document-row {
+  border-left: 3px solid var(--border);
+}
