@@ -43,47 +43,42 @@ vi.mock("@/lib/firebase/admin", () => {
         doc: ref,
         collection: (path: string) => {
           state.paths.push(path);
-          let status = "active",
-            cursor = "",
-            limit = 0;
-          const query = {
-            doc: (id?: string) =>
-              ref(
-                `${path}/${id ?? "W" + (++state.sequence).toString().padStart(19, "0")}`,
-              ),
-            where: (_field: string, _op: string, value: string) => {
-              status = value;
-              return query;
-            },
-            orderBy: () => query,
-            startAfter: (value: string) => {
-              cursor = value;
-              return query;
-            },
-            limit: (value: number) => {
-              limit = value;
-              return query;
-            },
-            get: async () => ({
-              docs: [...state.store.entries()]
-                .filter(
-                  ([key, value]) =>
-                    key.startsWith(path + "/") &&
-                    !key.slice(path.length + 1).includes("/") &&
-                    value.status === status &&
-                    key.split("/").at(-1)! > cursor,
-                )
-                .sort(([a], [b]) => a.localeCompare(b))
-                .slice(0, limit)
-                .map(([key]) => snapshot(key)),
-            }),
+          const build = (status?: string, cursor = "", limit = Infinity) => {
+            const query = {
+              doc: (id?: string) =>
+                ref(
+                  `${path}/${id ?? "W" + (++state.sequence).toString().padStart(19, "0")}`,
+                ),
+              where: (_field: string, _op: string, value: string) =>
+                build(value, cursor, limit),
+              orderBy: () => query,
+              startAfter: (value: string) => build(status, value, limit),
+              limit: (value: number) => build(status, cursor, value),
+              get: async () => ({
+                docs: [...state.store.entries()]
+                  .filter(
+                    ([key, value]) =>
+                      key.startsWith(path + "/") &&
+                      !key.slice(path.length + 1).includes("/") &&
+                      (!status || value.status === status) &&
+                      key.split("/").at(-1)! > cursor,
+                  )
+                  .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+                  .slice(0, limit)
+                  .map(([key]) => snapshot(key)),
+              }),
+            };
+            return query;
           };
-          return query;
+          return build();
         },
         runTransaction: async (fn: (tx: unknown) => Promise<void>) => {
           const writes: (() => void)[] = [];
-          await fn({
-            get: async (r: { path: string }) => snapshot(r.path),
+          const result = await fn({
+            get: async (r: { get: () => Promise<unknown> }) => {
+              if (writes.length) throw Error("Transaction read after write");
+              return r.get();
+            },
             update: (r: { path: string }, fields: Record<string, unknown>) =>
               writes.push(() => {
                 state.store.set(r.path, {
@@ -98,6 +93,7 @@ vi.mock("@/lib/firebase/admin", () => {
           });
           if (state.failWrite) throw Error("private SDK failure");
           writes.forEach((write) => write());
+          return result;
         },
       },
     }),
@@ -150,7 +146,7 @@ describe("academic workspace persistence", () => {
       status: "active",
     });
     expect(page.workspaces[0].createdAt).toBe("2026-10-20T12:00:00.000Z");
-    expect(page.selectedWorkspace).toBeNull();
+    expect(page.selectedWorkspace?.id).toBe(first.id);
   });
   it.each([
     { name: "", type: "tenure" },
@@ -183,7 +179,7 @@ describe("academic workspace persistence", () => {
       "Restore",
     );
     await changeAcademicWorkspace(id, { status: "active" });
-    expect((await listAcademicWorkspaces({})).selectedWorkspace).toBeNull();
+    expect((await listAcademicWorkspaces({})).selectedWorkspace?.id).toBe(id);
     expect(state.store.get(path(id))).toMatchObject({
       id,
       type: input.type,
@@ -351,5 +347,104 @@ describe("workspace HTTP security", () => {
     const response = await POST(mutation(input));
     expect(response.status).toBe(503);
     expect(JSON.stringify(await response.json())).not.toContain("SDK");
+  });
+});
+
+describe("deterministic workspace fallback", () => {
+  it("atomically chooses the first remaining active ID, then the sole remaining workspace, then none", async () => {
+    const first = await createAcademicWorkspace(input),
+      second = await createAcademicWorkspace(input),
+      third = await createAcademicWorkspace(input);
+    await selectAcademicWorkspace({ workspaceId: second.id });
+    await changeAcademicWorkspace(second.id, { status: "archived" });
+    expect(state.store.get(preference)?.workspaceId).toBe(first.id);
+    await changeAcademicWorkspace(first.id, { status: "archived" });
+    expect(state.store.get(preference)?.workspaceId).toBe(third.id);
+    await changeAcademicWorkspace(third.id, { status: "archived" });
+    expect(state.store.get(preference)?.workspaceId).toBeNull();
+    expect((await listAcademicWorkspaces({})).selectedWorkspace).toBeNull();
+  });
+  it("handles archiving the first candidate and preserves a valid selection during restore", async () => {
+    const first = await createAcademicWorkspace(input),
+      second = await createAcademicWorkspace(input);
+    await selectAcademicWorkspace({ workspaceId: first.id });
+    await changeAcademicWorkspace(first.id, { status: "archived" });
+    expect(state.store.get(preference)?.workspaceId).toBe(second.id);
+    await changeAcademicWorkspace(first.id, { status: "active" });
+    expect(state.store.get(preference)?.workspaceId).toBe(second.id);
+  });
+  it.each([undefined, "invalid", "Z".repeat(20)])(
+    "repairs a missing or invalid saved selection %s and persists the result",
+    async (saved) => {
+      const first = await createAcademicWorkspace(input);
+      await createAcademicWorkspace(input);
+      if (saved !== undefined)
+        state.store.set(preference, { workspaceId: saved });
+      expect((await listAcademicWorkspaces({})).selectedWorkspace?.id).toBe(
+        first.id,
+      );
+      expect(state.store.get(preference)?.workspaceId).toBe(first.id);
+    },
+  );
+  it("repairs an archived saved target without selecting another owner's workspace", async () => {
+    const first = await createAcademicWorkspace(input),
+      second = await createAcademicWorkspace(input);
+    await changeAcademicWorkspace(first.id, { status: "archived" });
+    state.store.set(preference, { workspaceId: first.id });
+    state.store.set(path("A".repeat(20), "victim"), {
+      ...state.store.get(path(second.id)),
+      id: "A".repeat(20),
+      ownerUid: "victim",
+    });
+    state.paths.length = 0;
+    expect((await listAcademicWorkspaces({})).selectedWorkspace?.id).toBe(
+      second.id,
+    );
+    expect(state.paths.some((p) => p.includes("victim"))).toBe(false);
+  });
+  it("preserves an explicit cleared preference on reads, while restore may establish context when none is selected", async () => {
+    const first = await createAcademicWorkspace(input);
+    await selectAcademicWorkspace({ workspaceId: null });
+    expect((await listAcademicWorkspaces({})).selectedWorkspace).toBeNull();
+    await changeAcademicWorkspace(first.id, { status: "archived" });
+    await changeAcademicWorkspace(first.id, { status: "active" });
+    expect((await listAcademicWorkspaces({})).selectedWorkspace?.id).toBe(
+      first.id,
+    );
+  });
+  it("does not partially archive or change selection when replacement persistence fails", async () => {
+    const first = await createAcademicWorkspace(input);
+    await createAcademicWorkspace(input);
+    await selectAcademicWorkspace({ workspaceId: first.id });
+    state.failWrite = true;
+    await expect(
+      changeAcademicWorkspace(first.id, { status: "archived" }),
+    ).rejects.toThrow();
+    expect(state.store.get(path(first.id))?.status).toBe("active");
+    expect(state.store.get(preference)?.workspaceId).toBe(first.id);
+  });
+  it("paginates All across mixed lifecycle states while retaining active-only and archived-only filters", async () => {
+    const ids = [];
+    for (let i = 0; i < 28; i++)
+      ids.push(
+        (await createAcademicWorkspace({ ...input, name: `Workspace ${i}` }))
+          .id,
+      );
+    for (const id of ids.slice(0, 4))
+      await changeAcademicWorkspace(id, { status: "archived" });
+    const first = await listAcademicWorkspaces({ status: "all" }),
+      second = await listAcademicWorkspaces({
+        status: "all",
+        cursor: first.nextCursor,
+      });
+    expect(
+      [...first.workspaces, ...second.workspaces].map((row) => row.id),
+    ).toEqual(ids);
+    expect(first.workspaces).toHaveLength(25);
+    expect(second.nextCursor).toBeNull();
+    expect((await listAcademicWorkspaces({})).workspaces).toHaveLength(24);
+    expect(
+      (await listAcademicWorkspaces({ status: "archived" })).workspaces,
+    ).toHaveLength(4);
   });
 });

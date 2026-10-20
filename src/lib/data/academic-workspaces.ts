@@ -3,6 +3,7 @@ import {
   FieldPath,
   FieldValue,
   type DocumentSnapshot,
+  type Transaction,
 } from "firebase-admin/firestore";
 import { currentSession } from "@/lib/auth/session";
 import { ownProfile } from "./user-profile";
@@ -67,26 +68,66 @@ function serialize(snapshot: DocumentSnapshot, uid: string): AcademicWorkspace {
     updatedAt: data.updatedAt.toDate().toISOString(),
   };
 }
-export async function listAcademicWorkspaces(input: unknown) {
-  const { uid, collection, preference } = await ownedWorkspaceContext();
-  const query = workspaceListSchema.parse(input);
-  let selection = collection
-    .where("status", "==", query.status)
-    .orderBy(FieldPath.documentId());
-  if (query.cursor) selection = selection.startAfter(query.cursor);
-  const [snapshot, settings] = await Promise.all([
-    selection.limit(26).get(),
-    preference.get(),
-  ]);
-  let selectedWorkspace: AcademicWorkspace | null = null;
-  const selectedId = workspaceIdSchema.safeParse(settings.data()?.workspaceId);
-  if (selectedId.success) {
-    const selected = await collection.doc(selectedId.data).get();
-    if (selected.exists) {
-      const workspace = serialize(selected, uid);
-      if (workspace.status === "active") selectedWorkspace = workspace;
+// Repair context under the same transaction as an archive/restore. The bounded
+// query includes at most the excluded workspace and its first replacement.
+async function resolveSelection(
+  context: Awaited<ReturnType<typeof ownedWorkspaceContext>>,
+  transaction: Transaction,
+  options: { excludeId?: string; restored?: AcademicWorkspace } = {},
+) {
+  const { uid, collection, preference } = context;
+  const settings = await transaction.get(preference);
+  const saved = settings.data()?.workspaceId;
+  const parsed = workspaceIdSchema.safeParse(saved);
+  if (parsed.success && parsed.data !== options.excludeId) {
+    const snapshot = await transaction.get(collection.doc(parsed.data));
+    if (snapshot.exists) {
+      const workspace = serialize(snapshot, uid);
+      if (workspace.status === "active") return workspace;
+      if (options.restored?.id === workspace.id) return options.restored;
     }
   }
+  // An explicit clear remains an opt-out on ordinary reads. Restoring is an
+  // explicit action that may reestablish context when no valid selection exists.
+  if (saved === null && !options.restored) return null;
+  const candidates = await transaction.get(
+    collection
+      .where("status", "==", "active")
+      .orderBy(FieldPath.documentId())
+      .limit(2),
+  );
+  const eligible = candidates.docs
+    .filter((doc) => doc.id !== options.excludeId)
+    .map((doc) => serialize(doc, uid));
+  if (
+    options.restored &&
+    !eligible.some((item) => item.id === options.restored!.id)
+  )
+    eligible.push(options.restored);
+  eligible.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const replacement = eligible[0] ?? null;
+  // Do not create an empty preference for a new account with no workspaces.
+  if (replacement || saved !== undefined)
+    transaction.set(preference, {
+      workspaceId: replacement?.id ?? null,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  return replacement;
+}
+export async function listAcademicWorkspaces(input: unknown) {
+  const context = await ownedWorkspaceContext();
+  const { uid, collection, db } = context;
+  const query = workspaceListSchema.parse(input);
+  let selection = (
+    query.status === "all"
+      ? collection
+      : collection.where("status", "==", query.status)
+  ).orderBy(FieldPath.documentId());
+  if (query.cursor) selection = selection.startAfter(query.cursor);
+  const [snapshot, selectedWorkspace] = await Promise.all([
+    selection.limit(26).get(),
+    db.runTransaction((transaction) => resolveSelection(context, transaction)),
+  ]);
   const rows = snapshot.docs.slice(0, 25);
   return {
     workspaces: rows.map((row) => serialize(row, uid)),
@@ -110,25 +151,24 @@ export async function createAcademicWorkspace(input: unknown) {
   return { id: ref.id };
 }
 export async function changeAcademicWorkspace(id: unknown, input: unknown) {
-  const { uid, db, collection, preference } = await ownedWorkspaceContext();
+  const context = await ownedWorkspaceContext();
+  const { uid, db, collection } = context;
   const fields = workspaceChangeSchema.parse(input);
   const ref = collection.doc(workspaceIdSchema.parse(id));
   await db.runTransaction(async (transaction) => {
-    serialize(await transaction.get(ref), uid);
-    const settings = await transaction.get(preference);
+    const workspace = serialize(await transaction.get(ref), uid);
+    if ("status" in fields)
+      await resolveSelection(
+        context,
+        transaction,
+        fields.status === "archived"
+          ? { excludeId: ref.id }
+          : { restored: { ...workspace, status: "active" } },
+      );
     transaction.update(ref, {
       ...fields,
       updatedAt: FieldValue.serverTimestamp(),
     });
-    if (
-      "status" in fields &&
-      fields.status === "archived" &&
-      settings.data()?.workspaceId === ref.id
-    )
-      transaction.set(preference, {
-        workspaceId: null,
-        updatedAt: FieldValue.serverTimestamp(),
-      });
   });
   return { id: ref.id };
 }

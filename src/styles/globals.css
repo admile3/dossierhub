@@ -981,9 +981,6 @@ body:has(.appearance-dialog[open]) {
   padding: 0 0 0 17px;
   text-align: left;
 }
-.academic-workspace-switcher .appearance-dialog > :not(:first-child) {
-  margin-top: var(--space-grid);
-}
 .workspace-management-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
 }
@@ -991,7 +988,153 @@ body:has(.appearance-dialog[open]) {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.academic-workspace-switcher .appearance-panel-footer {
+/* Nonmodal, top-layer popover stays anchored outside sidebar clipping. */
+.workspace-dropdown {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--foreground);
+  background: var(--surface);
+  box-shadow: var(--card-hover-shadow);
+  overflow-y: auto;
+}
+.workspace-dropdown:popover-open {
+  display: grid;
+  gap: 0.25rem;
+}
+.workspace-dropdown-caption {
+  padding: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.workspace-dropdown-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.625rem;
+  min-height: 44px;
+  width: 100%;
+  border-radius: var(--radius);
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.workspace-dropdown-item span {
+  min-width: 0;
+}
+.workspace-dropdown-item svg {
+  flex-shrink: 0;
+}
+.workspace-dropdown-item[aria-checked="true"] {
+  background: var(--navigation-active);
+  color: var(--primary);
+  font-weight: 600;
+}
+.workspace-dropdown-item:focus-visible {
+  outline-offset: -3px;
+}
+.workspace-dropdown-item:disabled {
+  color: var(--disabled-foreground);
+  cursor: wait;
+}
+.workspace-dropdown-create {
+  justify-content: flex-start;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  margin-top: 0.25rem;
+}
+.workspace-status-filter {
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: var(--space-inline);
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.workspace-filter-option {
+  padding: 0.5rem 1rem;
+  min-height: 44px;
+  border-radius: var(--radius);
+  color: var(--muted);
+  cursor: pointer;
+}
+.workspace-filter-option[aria-pressed="true"] {
+  background: var(--navigation-active);
+  color: var(--primary);
+  font-weight: 600;
+}
+.workspace-filter-option:disabled {
+  cursor: wait;
+}
+.workspace-paths {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: var(--space-grid);
+  min-width: 0;
+}
+.workspace-path-card {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--space-grid);
+  cursor: pointer;
+  border-width: 2px;
+  transition:
+    transform var(--interaction-duration) ease,
+    border-color var(--interaction-duration) ease,
+    box-shadow var(--interaction-duration) ease;
+}
+.workspace-path-card:has(:checked) {
+  border-color: var(--primary);
+  background: var(--navigation-active);
+}
+.workspace-path-card:focus-within {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+}
+.workspace-path-card:has(:disabled) {
+  cursor: wait;
+}
+.workspace-path-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.workspace-path-heading > svg {
+  color: var(--primary);
+  flex-shrink: 0;
+}
+.workspace-path-indicator {
+  margin-left: auto;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 2px solid var(--input-border);
+  background: var(--surface);
+}
+.workspace-path-card:has(:checked) .workspace-path-indicator {
+  border-color: var(--primary);
+  background: var(--primary);
+  box-shadow: inset 0 0 0 4px var(--surface);
+}
+@media (hover: hover) and (pointer: fine) {
+  .workspace-dropdown-item:not(:disabled):hover,
+  .workspace-filter-option:not(:disabled):hover {
+    background: var(--control-hover-surface);
+  }
+  .workspace-path-card:not(:has(:disabled)):hover {
+    transform: translateY(var(--card-hover-lift));
+    border-color: var(--hover-border);
+    box-shadow: var(--card-hover-shadow);
+  }
+  .workspace-path-card:has(:checked):hover {
+    border-color: var(--primary);
+  }
 }

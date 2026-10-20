@@ -56,7 +56,7 @@ Relationship identity should be server-assigned and duplicate links rejected by 
 
 ## Academic workspaces and shared metadata
 
-**Implemented in Stage 3D:** One account can own multiple academic workspaces at `users/{uid}/academicWorkspaces/{workspaceId}`, with immutable ID, owner, type (`phd_defense` / `tenure`), schema version, editable name, active/archived lifecycle and server timestamps. Multiple instances of either type are supported. Selection persists in an account preference and clears atomically when its selected workspace is archived; restore does not select. See [workspace management](../academic-workspaces.md) for endpoints, authorization and paging.
+**Implemented in Stage 3D:** One account can own multiple academic workspaces at `users/{uid}/academicWorkspaces/{workspaceId}`, with immutable ID, owner, type (`phd_defense` / `tenure`), schema version, editable name, active/archived lifecycle and server timestamps. Multiple instances of either type are supported. Selection persists in an account preference. Archiving the selected workspace atomically selects the first remaining active document ID, or clears it if none remain. Missing/stale selections are repaired; restore preserves a valid selection and may establish one when none is valid. Explicit clearing remains respected on ordinary reads. See [workspace management](../academic-workspaces.md) for endpoints, authorization and paging.
 
 **Future:** Each workspace will have independent requirements, milestones and progress; none exist yet. Type is workflow context, not a permission level or a global account role.
 

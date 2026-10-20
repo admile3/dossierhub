@@ -1,47 +1,72 @@
 "use client";
-import { useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   workspaceTypes,
-  workspaceInputSchema,
   workspaceNameSchema,
   type AcademicWorkspace,
   type WorkspacePage,
 } from "@/schemas/academic-workspace";
+import { WorkspaceCreate } from "./workspace-create";
 import {
   useAcademicWorkspaces,
   workspaceMutation,
   workspaceRequest,
 } from "./workspace-context";
 
-export function WorkspaceManager() {
+export function WorkspaceManager({
+  focusCreate = false,
+}: {
+  focusCreate?: boolean;
+}) {
   const context = useAcademicWorkspaces();
-  const formId = useId();
-  const [status, setStatus] = useState<"active" | "archived">("active");
-  const [archived, setArchived] = useState<WorkspacePage | null>(null);
-  const [archivedLoading, setArchivedLoading] = useState(false);
-  const [name, setName] = useState("");
-  const [type, setType] = useState<"phd_defense" | "tenure">("phd_defense");
+  const [status, setStatus] = useState<"all" | "active" | "archived">("all");
+  const [page, setPage] = useState<WorkspacePage | null>(null);
+  const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const archivedRevision = useRef(0);
-  async function loadArchived(cursor?: string) {
-    const current = ++archivedRevision.current;
-    setArchivedLoading(true);
+  const revision = useRef(0);
+  useEffect(() => {
+    let cancelled = false;
+    const current = ++revision.current;
+    workspaceRequest<WorkspacePage>("/api/academic-workspaces?status=all")
+      .then((result) => {
+        if (!cancelled && current === revision.current) {
+          setPage(result);
+          setLoading(false);
+        }
+      })
+      .catch((error) => {
+        if (!cancelled && current === revision.current) {
+          setError(
+            error instanceof Error
+              ? error.message
+              : "Unable to load workspaces.",
+          );
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  async function loadPage(view: typeof status = status, cursor?: string) {
+    const current = ++revision.current;
+    setLoading(true);
     try {
-      const page = await workspaceRequest<WorkspacePage>(
-        `/api/academic-workspaces?status=archived${cursor ? `&cursor=${cursor}` : ""}`,
+      const result = await workspaceRequest<WorkspacePage>(
+        `/api/academic-workspaces?status=${view}${cursor ? `&cursor=${cursor}` : ""}`,
       );
-      if (current === archivedRevision.current)
-        setArchived((old) =>
+      if (current === revision.current)
+        setPage((old) =>
           cursor && old
             ? {
-                ...page,
+                ...result,
                 workspaces: [
                   ...old.workspaces,
-                  ...page.workspaces.filter(
+                  ...result.workspaces.filter(
                     (item) =>
                       !old.workspaces.some(
                         (previous) => previous.id === item.id,
@@ -49,17 +74,16 @@ export function WorkspaceManager() {
                   ),
                 ],
               }
-            : page,
+            : result,
         );
     } catch (error) {
-      if (current === archivedRevision.current)
+      if (current === revision.current)
         setError(
-          error instanceof Error
-            ? error.message
-            : "Unable to load archived workspaces.",
+          error instanceof Error ? error.message : "Unable to load workspaces.",
         );
+      throw error;
     } finally {
-      if (current === archivedRevision.current) setArchivedLoading(false);
+      if (current === revision.current) setLoading(false);
     }
   }
   if (!context) return null;
@@ -72,88 +96,36 @@ export function WorkspaceManager() {
       await operation();
       setEditing(null);
       await context!.refresh();
-      if (status === "archived") await loadArchived();
+      await loadPage();
       setNotice(message);
     } catch (error) {
       setError(
         `${error instanceof Error ? error.message : "Unable to save workspace."} If a save was submitted, reload to confirm its result before retrying.`,
       );
+      throw error;
     } finally {
       setBusy(false);
     }
   }
-  const rows =
-    status === "active" ? context.workspaces : (archived?.workspaces ?? []);
-  const loading = status === "active" ? context.loading : archivedLoading;
-  const nextCursor =
-    status === "active" ? context.nextCursor : archived?.nextCursor;
+  const rows = page?.workspaces ?? [];
+  const nextCursor = page?.nextCursor;
   return (
     <div className="ui-section grid min-w-0 ui-stack">
-      <section
-        className="surface-card grid min-w-0 ui-stack"
-        aria-labelledby="workspace-create-title"
-      >
-        <h2 id="workspace-create-title" className="text-xl font-semibold">
-          Create an academic workspace
-        </h2>
-        <p className="muted-text text-sm">
-          Keep separate PhD Defense and Tenure contexts, including multiple
-          workspaces of the same type. Your records and documents stay in the
-          account-wide Library.
-        </p>
-        <form
-          className="grid min-w-0 ui-stack"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const parsed = workspaceInputSchema.safeParse({ name, type });
-            if (!parsed.success) {
-              setError(
-                "Enter a workspace name of 1–150 characters and choose a supported type.",
-              );
-              return;
-            }
-            void change(async () => {
-              await workspaceRequest(
+      <WorkspaceCreate
+        disabled={disabled}
+        focusCreate={focusCreate}
+        onError={setError}
+        onCreate={async (input) => {
+          await change(
+            () =>
+              workspaceRequest(
                 "/api/academic-workspaces",
-                workspaceMutation(parsed.data, "POST"),
-              );
-              setName("");
-            }, "Workspace created. Select it when you are ready.");
-          }}
-        >
-          <label className="form-field">
-            Workspace name
-            <input
-              required
-              maxLength={150}
-              value={name}
-              disabled={disabled}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="e.g. PhD Defense — Biology"
-            />
-          </label>
-          <div className="form-field">
-            <label htmlFor={`${formId}-type`}>Workspace type</label>
-            <select
-              id={`${formId}-type`}
-              value={type}
-              disabled={disabled}
-              onChange={(event) => setType(event.target.value as typeof type)}
-            >
-              {Object.entries(workspaceTypes).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <button className="button" type="submit" disabled={disabled}>
-              {busy ? "Saving…" : "Create workspace"}
-            </button>
-          </div>
-        </form>
-      </section>
+                workspaceMutation(input, "POST"),
+              ),
+            "Workspace created. Your selection has been updated if needed.",
+          );
+        }}
+      />
       <section
         className="grid min-w-0 ui-stack"
         aria-labelledby="workspace-list-title"
@@ -162,26 +134,30 @@ export function WorkspaceManager() {
           <h2 id="workspace-list-title" className="text-xl font-semibold">
             Your academic workspaces
           </h2>
-          <div className="form-field">
-            <label htmlFor={`${formId}-status`}>Show workspaces</label>
-            <select
-              id={`${formId}-status`}
-              value={status}
-              disabled={disabled}
-              onChange={(event) => {
-                const nextStatus = event.target.value as typeof status;
-                archivedRevision.current++;
-                setArchivedLoading(false);
-                setStatus(nextStatus);
-                if (nextStatus === "archived") void loadArchived();
-                setEditing(null);
-                setError("");
-                setNotice("");
-              }}
-            >
-              <option value="active">Active</option>
-              <option value="archived">Archived</option>
-            </select>
+          <div
+            className="workspace-status-filter"
+            role="group"
+            aria-label="Filter workspaces"
+          >
+            {(["all", "active", "archived"] as const).map((view) => (
+              <button
+                key={view}
+                type="button"
+                className="workspace-filter-option"
+                aria-pressed={status === view}
+                disabled={disabled}
+                onClick={() => {
+                  setStatus(view);
+                  setPage(null);
+                  setEditing(null);
+                  setError("");
+                  setNotice("");
+                  void loadPage(view).catch(() => {});
+                }}
+              >
+                {view[0].toUpperCase() + view.slice(1)}
+              </button>
+            ))}
           </div>
         </div>
         {(error || context.error) && (
@@ -194,7 +170,7 @@ export function WorkspaceManager() {
               onClick={() => {
                 setError("");
                 void context.refresh().catch(() => {});
-                if (status === "archived") void loadArchived();
+                void loadPage().catch(() => {});
               }}
             >
               Reload workspaces
@@ -207,9 +183,11 @@ export function WorkspaceManager() {
         {loading && <p role="status">Loading {status} workspaces…</p>}
         {!loading && !error && !context.error && rows.length === 0 && (
           <p className="surface-card muted-text">
-            {status === "active"
-              ? "No active academic workspaces yet. Create one above to get started."
-              : "No archived academic workspaces."}
+            {status === "all"
+              ? "No academic workspaces yet. Choose a path above to create your first workspace."
+              : status === "active"
+                ? "No active academic workspaces. Create one above or restore an archived workspace."
+                : "No archived academic workspaces."}
           </p>
         )}
         <div className="grid ui-grid workspace-management-grid">
@@ -243,7 +221,7 @@ export function WorkspaceManager() {
                           workspaceMutation({ name: result.data }),
                         ),
                       "Workspace renamed.",
-                    );
+                    ).catch(() => {});
                   }}
                 >
                   <label className="form-field">
@@ -276,7 +254,7 @@ export function WorkspaceManager() {
                 </form>
               ) : (
                 <div className="flex flex-wrap items-center ui-inline">
-                  {status === "active" && (
+                  {item.status === "active" && (
                     <button
                       className="button"
                       type="button"
@@ -285,7 +263,7 @@ export function WorkspaceManager() {
                         void change(
                           () => context.select(item.id),
                           "Workspace selection saved.",
-                        )
+                        ).catch(() => {})
                       }
                     >
                       {context.selected?.id === item.id ? "Selected" : "Select"}
@@ -313,16 +291,18 @@ export function WorkspaceManager() {
                             `/api/academic-workspaces/${item.id}`,
                             workspaceMutation({
                               status:
-                                status === "active" ? "archived" : "active",
+                                item.status === "active"
+                                  ? "archived"
+                                  : "active",
                             }),
                           ),
-                        status === "active"
-                          ? "Workspace archived. If selected, its working context has been cleared."
-                          : "Workspace restored. Select it when you are ready.",
-                      )
+                        item.status === "active"
+                          ? "Workspace archived. Another active workspace has been selected if available."
+                          : "Workspace restored. An existing active selection has been preserved.",
+                      ).catch(() => {})
                     }
                   >
-                    {status === "active" ? "Archive" : "Restore"}
+                    {item.status === "active" ? "Archive" : "Restore"}
                     <span className="sr-only"> {item.name}</span>
                   </button>
                 </div>
@@ -335,11 +315,7 @@ export function WorkspaceManager() {
             type="button"
             className="button button-secondary"
             disabled={disabled || loading}
-            onClick={() =>
-              status === "active"
-                ? void context.loadMore()
-                : void loadArchived(nextCursor)
-            }
+            onClick={() => void loadPage(status, nextCursor).catch(() => {})}
           >
             Load more {status} workspaces
           </button>
@@ -353,7 +329,7 @@ export function WorkspaceManager() {
               void change(
                 () => context.select(null),
                 "No academic workspace selected.",
-              )
+              ).catch(() => {})
             }
           >
             Clear current selection

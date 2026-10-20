@@ -26,7 +26,7 @@ export const workspaceSelectionSchema = z
   .strict();
 export const workspaceListSchema = z
   .object({
-    status: workspaceStatusSchema.default("active"),
+    status: z.enum(["all", "active", "archived"]).default("active"),
     cursor: workspaceIdSchema.optional(),
   })
   .strict();

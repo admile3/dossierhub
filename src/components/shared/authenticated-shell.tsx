@@ -81,10 +81,17 @@ export function AuthenticatedShell({
   );
   const drawer = useRef<HTMLDialogElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const restoreMenuFocus = useRef(true);
   function closeDrawer() {
+    restoreMenuFocus.current = true;
+    drawer.current?.close();
+  }
+  function closeForNavigation() {
+    restoreMenuFocus.current = false;
     drawer.current?.close();
   }
   useEffect(() => {
+    restoreMenuFocus.current = false;
     drawer.current?.close();
   }, [pathname]);
   useEffect(() => {
@@ -102,7 +109,7 @@ export function AuthenticatedShell({
         <div className="workspace-sidebar-brand">
           <Brand />
         </div>
-        <WorkspaceSwitcher sidebar={sidebar} />
+        <WorkspaceSwitcher sidebar={sidebar} onNavigate={closeForNavigation} />
         <nav aria-label="Main navigation" className="workspace-navigation">
           <div className="workspace-navigation-items">
             {destinations.map(({ id, href, label, icon: Icon }) => (
@@ -115,7 +122,7 @@ export function AuthenticatedShell({
                     ? "page"
                     : undefined
                 }
-                onClick={closeDrawer}
+                onClick={closeForNavigation}
               >
                 <Icon aria-hidden="true" size={20} />
                 <span className="workspace-label">{label}</span>
@@ -169,7 +176,10 @@ export function AuthenticatedShell({
           aria-label="Open navigation"
           aria-haspopup="dialog"
           aria-controls="workspace-drawer"
-          onClick={() => drawer.current?.showModal()}
+          onClick={() => {
+            restoreMenuFocus.current = true;
+            drawer.current?.showModal();
+          }}
         >
           <Menu aria-hidden="true" size={24} />
         </button>
@@ -180,7 +190,10 @@ export function AuthenticatedShell({
         className="workspace-drawer"
         aria-label="Workspace navigation"
         onClose={() => {
-          if (menuButton.current?.offsetParent !== null)
+          if (
+            restoreMenuFocus.current &&
+            menuButton.current?.offsetParent !== null
+          )
             menuButton.current?.focus();
         }}
         onKeyDown={keepDialogFocus}
