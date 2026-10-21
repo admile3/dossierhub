@@ -200,3 +200,43 @@ it.each([true, false])(
     }
   },
 );
+it("survives a toast's portal target detaching during a modal transition", async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(
+    HTMLElement.prototype,
+    "showPopover",
+  );
+  const show = vi.fn(function (this: HTMLElement) {
+    if (!this.isConnected) throw new DOMException("Disconnected popover");
+  });
+  Object.defineProperty(HTMLElement.prototype, "showPopover", {
+    configurable: true,
+    value: show,
+  });
+  const dialog = document.createElement("dialog");
+  dialog.open = true;
+  document.body.append(dialog);
+  try {
+    render(
+      <ToastProvider>
+        <Controls />
+      </ToastProvider>,
+    );
+    dialog.remove(); // Observer delivery follows the synchronous notification render.
+    expect(() =>
+      fireEvent.click(screen.getByRole("button", { name: "Success" })),
+    ).not.toThrow();
+    await act(async () => {});
+    expect(
+      screen.getByRole("region", { name: "success notification" }),
+    ).toBeInTheDocument();
+    expect(show).toHaveBeenCalled();
+    expect(show.mock.contexts.every((element) => element.isConnected)).toBe(
+      true,
+    );
+  } finally {
+    dialog.remove();
+    if (descriptor)
+      Object.defineProperty(HTMLElement.prototype, "showPopover", descriptor);
+    else Reflect.deleteProperty(HTMLElement.prototype, "showPopover");
+  }
+});

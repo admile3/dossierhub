@@ -112,3 +112,9 @@ For future modules, start with these shared primitives and adapt the compact inf
 - [ ] Are displayed values/actions real, with no fabricated counts, statuses or placeholder functionality?
 
 Validate the changed interfaces with the project's targeted-testing policy. The standard itself does not authorize a redesign, new infrastructure or Universal Search implementation.
+
+## In-Place Detail Modal Conventions
+
+Prefer in-place modals for individual-item inspection, preserving the originating module's state and scroll. Use the approved Record Library modal's visual baseline: consistent headers, density, action placement, scrollable body/footer and guarded dismissal. Related-item navigation should preserve its parent context; transition between dialogs or use a safe stack so only the active dialog traps focus. Keep Escape, backdrop, keyboard focus restoration, unsaved changes and in-flight safeguards consistent.
+
+Full-page navigation remains appropriate for complex workflows needing dedicated space. Avoid below-the-fold detail panels as the default response to selecting an item. Apply these conventions when new modules are first implemented, rather than deferring them to a refinement stage. This is a preferred pattern, not an absolute requirement for every interaction.

@@ -49,7 +49,7 @@ vi.mock("@/lib/firebase/admin", () => {
           refs.map((r) => snapshot(r.path)),
         collection: (path: string) => {
           state.paths.push(path);
-          const filters: [string, string][] = [];
+          const filters: [string, string, unknown][] = [];
           const ordering: [string, string][] = [];
           let limit = 0;
           let cursor: string[] | null = null;
@@ -74,9 +74,9 @@ vi.mock("@/lib/firebase/admin", () => {
               ref(
                 `${path}/${id ?? "R" + (++state.sequence).toString().padStart(19, "0")}`,
               ),
-            where: (...args: string[]) => {
+            where: (...args: [string, string, unknown]) => {
               state.queries.push(args);
-              filters.push([args[0], args[2]]);
+              filters.push([args[0], args[1], args[2]]);
               return query;
             },
             orderBy: (field: string, direction = "asc") => {
@@ -100,8 +100,13 @@ vi.mock("@/lib/firebase/admin", () => {
                   (entry) =>
                     entry[0].startsWith(path + "/") &&
                     !entry[0].slice(path.length + 1).includes("/") &&
-                    filters.every(
-                      ([field, value]) => entry[1][field] === value,
+                    filters.every(([field, operator, value]) =>
+                      operator === "array-contains-any"
+                        ? Array.isArray(entry[1][field]) &&
+                          (value as string[]).some((day) =>
+                            (entry[1][field] as string[]).includes(day),
+                          )
+                        : entry[1][field] === value,
                     ) &&
                     (!cursor || compare(values(entry), cursor) > 0),
                 )
@@ -110,11 +115,24 @@ vi.mock("@/lib/firebase/admin", () => {
                 .map(([key]) => snapshot(key)),
             }),
           };
-          return query;
+          return {
+            ...query,
+            where: (...args: [string, string, unknown]) => {
+              // Firestore Collections can start independent query chains.
+              filters.length = 0;
+              ordering.length = 0;
+              cursor = null;
+              limit = 0;
+              return query.where(...args);
+            },
+          };
         },
         runTransaction: async (fn: (transaction: unknown) => unknown) =>
           fn({
             get: async (r: { path: string }) => snapshot(r.path),
+            getAll: async (...refs: { path: string }[]) =>
+              refs.map((r) => snapshot(r.path)),
+            delete: (r: { path: string }) => state.store.delete(r.path),
             create: (r: { path: string }, data: Record<string, unknown>) =>
               state.store.set(r.path, data),
             update: (r: { path: string }, fields: Record<string, unknown>) =>
@@ -876,5 +894,300 @@ describe("calendar projection", () => {
         )
       ).status,
     ).toBe(401);
+  });
+});
+
+describe("native calendar events", () => {
+  const fields = { title: "Committee meeting", startDate: "2026-10-21" };
+  const workspaceId = "W".repeat(20),
+    tagId = "T".repeat(20);
+  function associations() {
+    seed();
+    state.store.set(`users/${uid}/academicWorkspaces/${workspaceId}`, {
+      id: workspaceId,
+      ownerUid: uid,
+      schemaVersion: 1,
+      name: "Defense",
+      status: "active",
+    });
+    state.store.set(`users/${uid}/tags/${tagId}`, {
+      id: tagId,
+      ownerUid: uid,
+      schemaVersion: 1,
+      name: "Committee",
+      normalizedName: "committee",
+      status: "active",
+      createdAt: stamp,
+      updatedAt: stamp,
+    });
+  }
+  it("creates, reads, edits and deletes owned native events without altering referenced records", async () => {
+    const api = await import("@/lib/data/calendar-events");
+    associations();
+    const result = await api.createCalendarEvent({
+      ...fields,
+      workspaceId,
+      tags: [tagId],
+      relatedRecords: [{ type: "academicRecord", id: recordId }],
+    });
+    const event = await api.readCalendarEvent(result.id);
+    expect(event.workspace?.name).toBe("Defense");
+    expect(event.resolvedTags?.[0].name).toBe("Committee");
+    expect(event.resolvedRecords?.[0].availability).toBe("available");
+    expect(
+      state.store.get(`users/${uid}/calendarEvents/${result.id}`)?.calendarDays,
+    ).toEqual(["2026-10-21"]);
+    await api.updateCalendarEvent(result.id, {
+      ...fields,
+      title: "Renamed meeting",
+    });
+    expect((await api.readCalendarEvent(result.id)).title).toBe(
+      "Renamed meeting",
+    );
+    await api.deleteCalendarEvent(result.id);
+    await expect(api.readCalendarEvent(result.id)).rejects.toMatchObject({
+      status: 404,
+    });
+    expect(state.store.has(`users/${uid}/academicRecords/${recordId}`)).toBe(
+      true,
+    );
+  });
+  it("validates associations transactionally and retains archived tags/workspaces only when already assigned", async () => {
+    const api = await import("@/lib/data/calendar-events");
+    associations();
+    const selected = {
+      ...fields,
+      workspaceId,
+      tags: [tagId],
+      relatedRecords: [{ type: "academicRecord", id: recordId }],
+    };
+    const { id } = await api.createCalendarEvent(selected);
+    state.store.get(`users/${uid}/tags/${tagId}`)!.status = "archived";
+    state.store.get(`users/${uid}/academicWorkspaces/${workspaceId}`)!.status =
+      "archived";
+    await expect(api.updateCalendarEvent(id, selected)).resolves.toEqual({
+      id,
+    });
+    await expect(api.createCalendarEvent(selected)).rejects.toMatchObject({
+      status: 409,
+    });
+    await expect(
+      api.createCalendarEvent({ ...fields, workspaceId: "X".repeat(20) }),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      api.createCalendarEvent({
+        ...fields,
+        relatedRecords: [{ type: "academicRecord", id: "X".repeat(20) }],
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+    state.store.get(`users/${uid}/academicRecords/${recordId}`)!.status =
+      "archived";
+    expect((await api.readCalendarEvent(id)).resolvedRecords?.[0].status).toBe(
+      "archived",
+    );
+    state.store.delete(`users/${uid}/academicRecords/${recordId}`);
+    expect(
+      (await api.readCalendarEvent(id)).resolvedRecords?.[0].availability,
+    ).toBe("unavailable");
+  });
+  it("rejects anonymous/inactive access, foreign IDs, ownership corruption and client-supplied owner fields", async () => {
+    const api = await import("@/lib/data/calendar-events");
+    const { id } = await api.createCalendarEvent(fields);
+    state.verify.mockResolvedValue({
+      uid: "other",
+      email_verified: true,
+      firebase: { sign_in_provider: "google.com" },
+    });
+    for (const operation of [
+      () => api.readCalendarEvent(id),
+      () => api.updateCalendarEvent(id, fields),
+      () => api.deleteCalendarEvent(id),
+    ])
+      await expect(operation()).rejects.toMatchObject({ status: 404 });
+    expect(
+      (await api.listNativeCalendarEvents({ month: "2026-10" })).events,
+    ).toEqual([]);
+    state.profile.mockRejectedValue(new AccountUnavailableError());
+    await expect(api.createCalendarEvent(fields)).rejects.toBeInstanceOf(
+      AccountUnavailableError,
+    );
+    state.cookie.mockReturnValue(undefined);
+    await expect(
+      api.listNativeCalendarEvents({ month: "2026-10" }),
+    ).rejects.toMatchObject({ status: 401 });
+  });
+  it("queries only visible native date memberships, merges duplicate hits and paginates independently of academic records", async () => {
+    const api = await import("@/lib/data/calendar-events");
+    for (let i = 0; i < 53; i++)
+      await api.createCalendarEvent({ ...fields, endDate: "2026-10-30" });
+    await api.createCalendarEvent({ ...fields, startDate: "2025-01-01" });
+    for (let i = 0; i < 205; i++) seed(`R${String(i).padStart(19, "0")}`);
+    state.queries = [];
+    state.paths = [];
+    const first = await api.listNativeCalendarEvents({ month: "2026-10" });
+    expect(first.events).toHaveLength(50);
+    expect(first.inspected).toBe(50);
+    expect(first.nextCursor).toBeTruthy();
+    const second = await api.listNativeCalendarEvents({
+      month: "2026-10",
+      cursor: first.nextCursor,
+    });
+    expect(second.events).toHaveLength(3);
+    expect(second.nextCursor).toBeNull();
+    expect(
+      new Set([...first.events, ...second.events].map((event) => event.id))
+        .size,
+    ).toBe(53);
+    expect(state.paths.some((path) => path.includes("academicRecords"))).toBe(
+      false,
+    );
+    expect(
+      state.queries
+        .filter((query) => query[1] === "array-contains-any")
+        .every((query) => (query[2] as string[]).length <= 21),
+    ).toBe(true);
+    expect(
+      state.queries
+        .filter((query) => query[0] === "limit")
+        .every((query) => query[1] === 51),
+    ).toBe(true);
+    await expect(
+      api.listNativeCalendarEvents({
+        month: "2026-11",
+        cursor: first.nextCursor,
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      api.listNativeCalendarEvents({
+        month: "2026-10",
+        workspace: "none",
+        cursor: first.nextCursor,
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+    state.verify.mockResolvedValue({
+      uid: "other",
+      email_verified: true,
+      firebase: { sign_in_provider: "google.com" },
+    });
+    await expect(
+      api.listNativeCalendarEvents({
+        month: "2026-10",
+        cursor: first.nextCursor,
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+  });
+  it("filters native workspace and tags without changing source record scope; guards mutation origins and strict inputs", async () => {
+    const api = await import("@/lib/data/calendar-events");
+    associations();
+    await api.createCalendarEvent({ ...fields, workspaceId, tags: [tagId] });
+    await api.createCalendarEvent(fields);
+    expect(
+      (
+        await api.listNativeCalendarEvents({
+          month: "2026-10",
+          workspace: workspaceId,
+          tag: tagId,
+        })
+      ).events,
+    ).toHaveLength(1);
+    expect(
+      (
+        await api.listNativeCalendarEvents({
+          month: "2026-10",
+          workspace: "none",
+        })
+      ).events,
+    ).toHaveLength(1);
+    const { POST, GET } = await import("@/app/api/calendar/events/route");
+    const { DELETE, PUT } =
+      await import("@/app/api/calendar/events/[eventId]/route");
+    const bad = new Request("http://localhost:3000/api/calendar/events", {
+      method: "POST",
+      headers: {
+        origin: "https://evil.example",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(fields),
+    });
+    expect((await POST(bad)).status).toBe(403);
+    expect(
+      (await POST(request("POST", { ...fields, ownerUid: "other" }))).status,
+    ).toBe(400);
+    expect(
+      (
+        await GET(
+          new Request(
+            "http://localhost:3000/api/calendar/events?month=2026-10&month=2026-11",
+          ),
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await DELETE(
+          new Request("http://localhost:3000/api/calendar/events/x", {
+            method: "DELETE",
+            headers: { origin: "https://evil.example" },
+          }),
+          { params: Promise.resolve({ eventId: recordId }) },
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await PUT(request("PUT", fields), {
+          params: Promise.resolve({ eventId: "bad" }),
+        })
+      ).status,
+    ).toBe(400);
+  });
+});
+
+describe("native calendar failure handling", () => {
+  it("rejects stored ownership corruption and reports invalid stored data without claiming successful results", async () => {
+    const api = await import("@/lib/data/calendar-events");
+    const { id } = await api.createCalendarEvent({
+      title: "Meeting",
+      startDate: "2026-10-21",
+    });
+    const stored = state.store.get(`users/${uid}/calendarEvents/${id}`)!;
+    stored.ownerUid = "other";
+    await expect(api.readCalendarEvent(id)).rejects.toMatchObject({
+      status: 404,
+    });
+    await expect(api.deleteCalendarEvent(id)).rejects.toMatchObject({
+      status: 404,
+    });
+    expect(state.store.has(`users/${uid}/calendarEvents/${id}`)).toBe(true);
+    stored.ownerUid = uid;
+    stored.title = "";
+    const { GET } = await import("@/app/api/calendar/events/[eventId]/route");
+    const result = await GET(
+      new Request(`http://localhost:3000/api/calendar/events/${id}`),
+      { params: Promise.resolve({ eventId: id }) },
+    );
+    expect(result.status).toBe(503);
+  });
+  it("expires native continuations without leaking or bypassing their filter scope", async () => {
+    const api = await import("@/lib/data/calendar-events");
+    for (let i = 0; i < 51; i++)
+      await api.createCalendarEvent({
+        title: "Meeting",
+        startDate: "2026-10-21",
+      });
+    const page = await api.listNativeCalendarEvents({ month: "2026-10" });
+    const cursor = JSON.parse(
+      Buffer.from(page.nextCursor!, "base64url").toString(),
+    );
+    cursor.issuedAt -= 3600001;
+    await expect(
+      api.listNativeCalendarEvents({
+        month: "2026-10",
+        cursor: Buffer.from(JSON.stringify(cursor)).toString("base64url"),
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      api.listNativeCalendarEvents({ month: "2026-10", cursor: "bad" }),
+    ).rejects.toMatchObject({ status: 400 });
   });
 });

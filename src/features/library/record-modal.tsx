@@ -10,6 +10,8 @@ export function RecordModal({
   message,
   children,
   footer,
+  eyebrow = "Record Library",
+  closeLabel = "Close record dialog",
 }: {
   titleId: string;
   onRequestClose: () => void;
@@ -17,6 +19,8 @@ export function RecordModal({
   message: string;
   children: ReactNode;
   footer?: ReactNode;
+  eyebrow?: string;
+  closeLabel?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const restore = useRef(onAfterClose);
@@ -61,11 +65,11 @@ export function RecordModal({
       }}
     >
       <div className="record-modal-bar">
-        <span className="muted-text text-sm">Record Library</span>
+        <span className="muted-text text-sm">{eyebrow}</span>
         <button
           type="button"
           className="workspace-icon-button"
-          aria-label="Close record dialog"
+          aria-label={closeLabel}
           onClick={onRequestClose}
         >
           <X size={20} aria-hidden="true" />

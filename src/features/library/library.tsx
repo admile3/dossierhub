@@ -45,6 +45,7 @@ export function Library({
   invalidTarget = false,
   previewOnly = false,
   previewRef,
+  onPreviewNavigation,
   previewRefreshNotice = "Record saved. Search again to refresh result summaries.",
 }: {
   initialPage: RecordPage;
@@ -55,6 +56,7 @@ export function Library({
   invalidTarget?: boolean;
   previewOnly?: boolean;
   previewRef?: Ref<RecordPreviewHandle>;
+  onPreviewNavigation?: () => void;
   previewRefreshNotice?: string;
 }) {
   const toast = useToast();
@@ -189,7 +191,14 @@ export function Library({
           : undefined,
       );
   }
-  const writeModalURL = useModalHistory(historyNavigation, canLeave);
+  const writeHistory = useModalHistory(historyNavigation, canLeave);
+  const writeModalURL = (
+    target: Parameters<typeof writeHistory>[0],
+    mode?: "push" | "replace",
+  ) => {
+    writeHistory(target, mode);
+    onPreviewNavigation?.();
+  };
   useImperativeHandle(previewRef, () => ({
     open(id) {
       if (!canLeave()) return;

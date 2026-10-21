@@ -93,6 +93,7 @@ export async function listAcademicRecords(
   options: {
     matches?: (record: AcademicRecord) => boolean;
     includeEvidence?: boolean;
+    includeTags?: boolean;
   } = {},
 ) {
   const { uid, collection } = await ownedCollection();
@@ -133,11 +134,13 @@ export async function listAcademicRecords(
     const batchSize = Math.min(RECORD_PAGE_SIZE, budget - inspected);
     const snapshot = await selection.limit(batchSize + 1).get();
     let consumed = 0;
-    const candidates = await resolveRecordTags(
-      uid,
-      snapshot.docs.slice(0, batchSize).map((doc) => serialize(doc, uid)),
-      tagCache,
-    );
+    const serialized = snapshot.docs
+      .slice(0, batchSize)
+      .map((doc) => serialize(doc, uid));
+    const candidates =
+      options.includeTags === false
+        ? serialized
+        : await resolveRecordTags(uid, serialized, tagCache);
     for (const record of candidates) {
       inspected++;
       consumed++;

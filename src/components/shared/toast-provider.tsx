@@ -161,7 +161,9 @@ function ToastCard({
   } | null>(null);
   useEffect(() => {
     const element = viewport.current!;
-    element.showPopover?.();
+    // A modal transition can detach the previous portal target before the
+    // MutationObserver moves this notification into the new active dialog.
+    if (element.isConnected) element.showPopover?.();
     return () => {
       try {
         element.hidePopover?.();

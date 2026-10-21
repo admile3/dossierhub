@@ -76,6 +76,7 @@ export async function listCalendarEntries(
       matches: (record) =>
         projectRecordDates(record, query, visibleDays).length > 0,
       includeEvidence: false,
+      includeTags: false,
     },
   );
   const nextPhase = page.nextCursor

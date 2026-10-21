@@ -180,7 +180,9 @@ export function ReferencePicker({
         >
           {documentsFor
             ? `Supporting documents for ${documentsFor.title}`
-            : "Choose a record or supporting document"}
+            : allowDocuments
+              ? "Choose a record or supporting document"
+              : "Choose an academic record"}
         </h3>
         {onCancel && (
           <button

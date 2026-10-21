@@ -2993,3 +2993,194 @@ body:has(.appearance-dialog[open]) {
 .calendar-agenda .library-record-title::after {
   content: none;
 }
+
+/* Calendar Day/Event details follow the approved in-place record-modal conventions. */
+.calendar-filter-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-inline);
+}
+.calendar-filter-heading > .form-field {
+  flex: 1 1 19rem;
+}
+.calendar-filter-details {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.calendar-filter-details > summary {
+  color: var(--primary);
+  cursor: pointer;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--field-padding-y) var(--space-inline);
+  min-height: 44px;
+}
+.calendar-filter-details[open] {
+  flex-basis: 100%;
+}
+.calendar-filter-details .calendar-filters {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: var(--space-inline);
+}
+.calendar-filter-group {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-inline);
+  display: grid;
+  gap: var(--space-inline);
+}
+.calendar-filter-group legend {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--muted);
+  padding-inline: var(--space-tight);
+}
+.calendar-coverage p + p {
+  margin-top: var(--space-tight);
+}
+.calendar-event-native {
+  border-left-color: var(--primary);
+  background: var(--navigation-active);
+}
+.calendar-day-heading {
+  display: flex;
+  gap: var(--space-inline);
+  align-items: center;
+  margin-bottom: var(--space-grid);
+}
+.calendar-day-heading > svg {
+  flex-shrink: 0;
+  color: var(--primary);
+}
+.calendar-day-heading .record-title {
+  font-size: clamp(1.4rem, 4vw, 2rem);
+}
+.calendar-day-coverage {
+  color: var(--muted);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-inline);
+  margin-block: var(--space-inline);
+  font-size: 0.875rem;
+}
+.calendar-day-list {
+  list-style: none;
+  padding: 0;
+}
+.calendar-day-list li {
+  border-top: 1px solid var(--border);
+}
+.calendar-day-list button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: var(--space-inline);
+  padding-block: var(--space-inline);
+  text-align: left;
+  min-height: 56px;
+  cursor: pointer;
+  border-radius: 0.4rem;
+}
+.calendar-day-list button > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.calendar-day-list strong,
+.calendar-day-list small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.calendar-day-list small {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  margin-bottom: var(--space-tight);
+}
+.calendar-day-list button > svg {
+  flex-shrink: 0;
+  color: var(--primary);
+}
+.calendar-entry-mark {
+  width: 0.3rem;
+  height: 2.3rem;
+  border-radius: 1rem;
+  background: var(--primary);
+  flex-shrink: 0;
+}
+.calendar-entry-mark.calendar-event-startDate {
+  background: var(--success);
+}
+.calendar-entry-mark.calendar-event-endDate {
+  background: var(--warning);
+}
+.calendar-event-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-grid);
+  min-width: 0;
+  margin-top: var(--space-grid);
+}
+.calendar-field-wide {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.calendar-all-day {
+  display: flex;
+  gap: var(--space-inline);
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.875rem;
+}
+.calendar-all-day input {
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: var(--primary);
+}
+.calendar-event-form + .reference-picker {
+  margin-top: var(--space-grid);
+}
+.calendar-event-when {
+  padding: var(--space-grid);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+}
+.calendar-event-detail {
+  display: grid;
+}
+.calendar-event-metadata {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-grid);
+}
+.calendar-event-metadata dt {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  margin-bottom: var(--space-tight);
+}
+.calendar-event-metadata dd {
+  overflow-wrap: anywhere;
+}
+.calendar-related-records {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-inline);
+}
+@media (hover: hover) {
+  .calendar-day-list button:hover {
+    background: var(--background);
+  }
+}
+@media (max-width: 540px) {
+  .calendar-filter-details .calendar-filters,
+  .calendar-event-fields,
+  .calendar-event-metadata {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .calendar-field-wide {
+    grid-column: 1;
+  }
+}

@@ -20,7 +20,7 @@ import {
   type GlobalTag,
   type TagLabel,
 } from "@/schemas/tag";
-import type { AcademicRecord } from "@/schemas/record";
+
 export class TagAccessError extends Error {
   constructor(
     public status: 400 | 401 | 404 | 409,
@@ -197,9 +197,9 @@ export async function validateTagAssignments(
       throw new TagAccessError(409, "Archived tags cannot be newly assigned.");
   }
 }
-export async function resolveRecordTags(
+export async function resolveRecordTags<T extends { tags: string[] }>(
   uid: string,
-  records: AcademicRecord[],
+  records: T[],
   cache = new Map<string, TagLabel>(),
 ) {
   const ids = [...new Set(records.flatMap((record) => record.tags))].filter(

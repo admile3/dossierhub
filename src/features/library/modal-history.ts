@@ -30,8 +30,8 @@ export function modalURL(url: string, target: ItemReference | "create" | null) {
   return next.pathname + next.search + next.hash;
 }
 /** Next supports native History updates. Only modal parameters change; list state stays mounted. */
-export function useModalHistory(
-  onNavigate: (navigation: LibraryNavigation) => void,
+export function useGuardedHistory(
+  onNavigate: (url: string) => void,
   canLeave: () => boolean,
 ) {
   const current = useRef({
@@ -87,31 +87,61 @@ export function useModalHistory(
         state: event.state,
         index: event.state?.dossierhubLibraryIndex ?? 0,
       };
-      callbacks.current.onNavigate(navigationFromURL(window.location.href));
+      callbacks.current.onNavigate(window.location.href);
     }
     window.addEventListener("popstate", pop, true);
     return () => window.removeEventListener("popstate", pop, true);
   }, []);
-  return useCallback(
-    (
-      target: ItemReference | "create" | null,
-      mode: "push" | "replace" = "push",
-    ) => {
-      const next = modalURL(window.location.href, target);
+  const sync = useCallback(() => {
+    const state = window.history.state;
+    current.current = {
+      url: window.location.href,
+      state,
+      index: state?.dossierhubLibraryIndex ?? 0,
+    };
+  }, []);
+  const write = useCallback(
+    (next: string, mode: "push" | "replace" = "push") => {
       if (
         next ===
         window.location.pathname + window.location.search + window.location.hash
       )
         return;
-      const index = current.current.index + (mode === "push" ? 1 : 0);
+      const index =
+        (window.history.state?.dossierhubLibraryIndex ??
+          current.current.index) + (mode === "push" ? 1 : 0);
       const state = { ...window.history.state, dossierhubLibraryIndex: index };
+      // Let Next's supported native-History patch synchronize useSearchParams.
+      // Passing its private marker bypasses that synchronization.
+      delete state.__NA;
+      delete state._N;
       window.history[mode === "push" ? "pushState" : "replaceState"](
         state,
         "",
         next,
       );
-      current.current = { url: window.location.href, state, index };
+      sync();
     },
-    [],
+    [sync],
+  );
+  return { write, sync };
+}
+
+export function useModalHistory(
+  onNavigate: (navigation: LibraryNavigation) => void,
+  canLeave: () => boolean,
+) {
+  const { write } = useGuardedHistory(
+    (url) => onNavigate(navigationFromURL(url)),
+    canLeave,
+  );
+  return useCallback(
+    (
+      target: ItemReference | "create" | null,
+      mode: "push" | "replace" = "push",
+    ) => {
+      write(modalURL(window.location.href, target), mode);
+    },
+    [write],
   );
 }
