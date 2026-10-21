@@ -11,6 +11,7 @@ DossierHub serves graduate students preparing for defense and university faculty
 - Store uploaded file metadata separately from the private storage object. Support versioning and immutable submission snapshots.
 
 ## UI standards
+- Before implementing UI, consult the [official DossierHub design standard](docs/design/dossierhub-design-standard.md), based on the owner-approved Record Library modal. Adapt its design language without changing existing security or behavior.
 - Build from a centralized token system and shared accessible components.
 - Reuse established page layouts, form patterns, loading states, and error states before adding new ones.
 - Avoid hard-coded colors, typography, or inconsistent spacing within feature modules.

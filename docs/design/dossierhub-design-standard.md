@@ -1,0 +1,114 @@
+# DossierHub official design standard
+
+**Approved baseline:** Record Library modal, commit `d7723426a591762abcb00565ba7542c3041ebdf0`, reviewed and approved by the owner in live Preview. The implemented interface is authoritative; the earlier mockup and Replit prototype provide context, not competing specifications. This document establishes a shared design language, not an identical template for every module.
+
+## Visual identity
+
+Build a premium, contemporary academic SaaS interface: restrained blue/slate surfaces, clear hierarchy, subtle borders, moderate rounding and purposeful shadows. Primary information should read immediately; secondary metadata should remain discoverable without competing with it. Do not add decoration, saturated panels or repeated card boundaries merely to fill space.
+
+Reuse [the actual CSS tokens](../../src/styles/globals.css) under `.academic-shell`. Do not copy palette values into feature components or invent a parallel token system.
+
+| Existing tokens                                                  | Use                                                                                                    |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `--background`, `--surface`, `--secondary-surface`               | Workspace background, cards/dialogs and quietly tinted metadata/upload panels                          |
+| `--foreground`, `--muted`                                        | Primary and secondary text; muted text must remain readable                                            |
+| `--primary`, `--primary-foreground`, `--primary-hover`           | Main actions and brand accents                                                                         |
+| `--border`, `--input-border`, `--hover-border`                   | Region boundaries, recognizable inputs and interactive feedback                                        |
+| `--success`, `--warning`, `--danger`                             | Semantic feedback, always accompanied by words/icons                                                   |
+| `--category-*`, `--dark-category-*`                              | Existing academic category accents, not new workflow states                                            |
+| `--radius`                                                       | Shared rounding; its root value is `0.75rem`; compact pills and controls use existing component styles |
+| `--card-shadow`, `--card-hover-shadow`, `--control-hover-shadow` | Restrained depth; hover elevation belongs on interactive elements                                      |
+| `--interaction-duration`, `--dialog-backdrop`                    | Existing transition rhythm and modal separation                                                        |
+| `--font-display`, `--font-workspace`                             | Serif title/section hierarchy and complementary interface text                                         |
+
+The declared font stacks are Playfair Display/Georgia/Times New Roman for display text and Inter/Arial/Helvetica for workspace text. These declarations are not a promise that named webfonts have been downloaded; preserve the existing fallbacks and loading behavior. In the approved modal, major headings use the display treatment while contributor/tag column headings use interface typography.
+
+Light, Dark and System use the same hierarchy and component structure with existing token overrides. Never hardcode white cards or dark text into a feature. Appearance is scoped to the authenticated shell; this standard does not authorize restyling public pages. See [appearance and density](../appearance.md).
+
+## Layout, hierarchy and density
+
+- Group related information horizontally when it makes comparisons easier. The baseline uses a four-cell metadata panel and three contributor/tag columns, rather than a full-width section for every field.
+- Keep short content compact and let long titles, descriptions and chips wrap naturally. Do not constrain content to a short fixed height, shrink text to avoid scrolling, or replace missing values with fabricated information.
+- Use aligned edges, consistent gaps and a small number of meaningful dividers. Avoid oversized padding, repeated headings and nested cards around every value.
+- Reuse `--surface-padding`, `--space-section`, `--space-stack`, `--space-grid`, `--space-inline`, `--space-tight`, `--field-gap`, `--field-padding-y`, `--control-padding-y` and page-padding tokens. Existing helpers include `.ui-section`, `.ui-stack`, `.ui-grid`, `.ui-inline` and `.ui-tight`.
+- Support Comfortable/Compact without shrinking body text or interactive targets. Compact changes spacing, not the meaning of content or interaction. Some approved modal proportions use scoped CSS rather than density tokens; do not turn those values into invented global tokens.
+- Review ordinary desktop viewport heights and approximately 90% browser zoom when the UI changes. Browser zoom is a review condition, not a CSS scaling technique.
+
+## Headers and actions
+
+Use a prominent title, restrained context label, and adjacent status/category badges where space permits. Keep primary and secondary actions grouped and easy to distinguish. The baseline puts title/badges together and Edit record/Copy link on the right, wrapping intelligently on mobile.
+
+Reuse `.button`, `.button-secondary`, `.text-link` and `.workspace-icon-button`. Use native buttons for actions and links for navigation/downloads. Existing Lucide icons accompany readable labels; decorative icons use `aria-hidden`. An icon-only control needs an accessible name and an appropriate tooltip. Do not add decorative Edit buttons, duplicated close actions without a usability purpose, or destinations that do not exist.
+
+## Information presentation
+
+Use semantic headings, definition lists, lists and native disclosures. Labels are smaller/secondary; values remain readable. Status and category badges include text, not color alone. Chips wrap and preserve actual values; archived registry tags remain identifiable and legacy labels remain explicitly separate.
+
+The baseline's `.record-overview` has a tinted surface, rounded border, four metadata cells, contextual date/organization icons and subtle vertical separators. `.record-chip-columns` groups contributors, registry tags and legacy labels. `.record-technical` uses a compact, initially collapsed Details disclosure, with full localized timestamps retained inside. Secondary information may collapse when appropriate; essential actions and meaningful errors must stay discoverable.
+
+Preserve data semantics: calendar dates use the existing `readableDate`; timestamp instants use `LocalTimestamp`. Do not turn a date-only field into a timezone-dependent instant, invent missing values, infer new statuses, or reinterpret legacy labels as tag identities.
+
+## Forms and feedback
+
+Every editable field must look editable: use the **`.form-field` wrapper**, a real label, native input/select/textarea, token-based background/border, padding, rounding and visible focus. A bare input outside that wrapper does not inherit the shared field treatment. Placeholder text is supplementary, not a label or an editability cue.
+
+Align inputs and action buttons intentionally. The tag rename baseline uses `.tag-rename-controls` to center the flexible field and fixed-size buttons, wrapping on narrow screens; this class is specific to that interaction. Do not change unrelated creation forms to solve an inline-edit alignment problem.
+
+Preserve field validation, `aria-invalid`/descriptions, inline error/recovery details and polite progress. Disable applicable native controls/fieldsets while operations run. Keep keyboard selection and accessible names. Focus/select on deliberate entry into inline editing; Enter saves through the existing form, and Escape/Cancel returns focus where that flow supports it. Do not steal focus on background updates.
+
+Use the existing `ToastProvider` / `useToast()` API for concise confirmed-action feedback. Success/info last about two seconds; errors about five seconds with dismissal. Toasts do not replace validation, upload progress, recovery instructions or destructive confirmations. Never announce success before the underlying action succeeds. See [shared components](../components.md#global-notifications).
+
+## Modal structure and safety
+
+The approved native `RecordModal` contains a context/X bar, **one scrolling `.record-modal-body`**, and a non-scrolling `.record-modal-footer`. This flex layout provides the useful equivalent of a sticky footer without a second content scrollbar or an overlay covering the last row. View mode shows real created/updated dates and Close record; Create/Edit preserve their existing save/cancel forms and add guarded Close editor access.
+
+Current sizing is up to `82rem`, bounded by viewport width and height. Metadata moves from four to two columns and then one on the narrowest screens; chip columns stack. These are implementation details to consult, not mandatory widths/breakpoints for every future module.
+
+Reuse native modal isolation, accessible dialog naming, initial heading focus, [Tab wrapping](../../src/components/shared/dialog-focus.ts), body scroll locking, Escape/backdrop dismissal and focus restoration. Every close path must pass the same dirty-state confirmation and in-flight-operation checks. Never make a new footer/X path bypass them. Preserve visible keyboard focus, including the programmatically focused heading in the current implementation.
+
+## Files and evidence
+
+The baseline uses a paperclip heading with restrained format/size guidance, a short horizontal drop zone, and compact document rows. Keep Browse Files obvious. Selection is **not** upload: the explicit Upload files control appears after selection in the modal. Selected filenames/sizes and removal controls remain available before transfer.
+
+Document rows group file icon, display name/status and secondary type/size/upload date, with View/Download/Copy link and an accessible More menu. Show original filename when it differs from the display name. Do not fabricate dates, sizes, availability or actions for unsupported file states.
+
+Reuse the current `FileSelection`, `Attachments`, `AttachmentMore` and `CopyReferenceLink` implementations. Preserve supported formats, 25 MB per-file validation, multi-file handling, authorized links, confirmation, progress, partial-failure recovery and lifecycle guards. Styling is not authorization to alter upload, Storage or cleanup behavior.
+
+## Responsive and accessibility expectations
+
+Keep title/actions, metadata and evidence understandable at narrow widths. Give title groups enough width to avoid letter-by-letter wrapping; stack/wrap controls rather than force desktop columns onto mobile. Avoid clipped chips, horizontal document scrolling and footers that cover content. Long names must not push actions off-screen.
+
+Existing form controls and primary actions retain at least 44px touch targets; navigation retains its existing row dimensions. Preserve contrast, focus indicators, screen-reader labels, native disclosure behavior and reduced-motion preferences. Do not use hover or color as the only indication of interactivity/status. Test Light/Dark/System and Comfortable/Compact proportionately to the actual change rather than inventing a new testing framework.
+
+## Reuse map
+
+All entries below exist in the approved code; this is not a proposal for new component APIs.
+
+| Source                                                                                                                               | Existing components/classes to consult                                                                                                                                         | Adaptation boundary                                                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| [Global CSS](../../src/styles/globals.css)                                                                                           | Tokens, `.button`, `.surface-card`, `.form-field`, focus/hover/disabled styles, density helpers                                                                                | Reuse shared tokens/classes; keep feature selectors scoped                                                        |
+| [Authenticated shell](../../src/components/shared/authenticated-shell.tsx)                                                           | `AuthenticatedShell` and responsive sidebar/drawer                                                                                                                             | Preserve navigation, appearance and authentication behavior                                                       |
+| [Library presentation](../../src/features/library/library.tsx)                                                                       | `.record-detail-header`, `.record-title-group`, `.record-detail-actions`, footer composition                                                                                   | Reuse hierarchy; do not copy Library fetching/history state into other modules                                    |
+| [Record detail](../../src/features/library/record-detail.tsx)                                                                        | `RecordBadges`, `RecordStatusBadge`, `RecordCategoryBadge`, `RecordContent`, `readableDate`, `LocalTimestamp`; `.record-overview`, `.record-chip-columns`, `.record-technical` | Badge enums/data are record-specific; adapt grouping without inventing fields or statuses                         |
+| [Record modal](../../src/features/library/record-modal.tsx)                                                                          | `RecordModal`, `.record-modal-bar`, `.record-modal-body`, `.record-modal-footer`                                                                                               | Existing API uses `titleId`, guarded close callbacks, message, children and optional footer; retain caller guards |
+| [Record form](../../src/features/library/record-form.tsx)                                                                            | `RecordForm`, `.form-field`, native fieldsets and recovery UI                                                                                                                  | Preserve validation, dirty state and saved-record recovery                                                        |
+| [Tags](../../src/features/tags/tag-picker.tsx) / [management](../../src/features/tags/tag-manager.tsx)                               | `TagPicker`, `.record-chips`, `.tag-rename-controls`                                                                                                                           | Reuse implemented identity/selection behavior only within approved scope                                          |
+| [Evidence](../../src/features/attachments/attachments.tsx) / [selection](../../src/features/attachments/file-selection.tsx)          | `Attachments`, `FileSelection`, `.record-evidence-heading`, `.file-dropzone`, `.document-row`, `.document-actions`                                                             | Compact modal overrides are scoped to `.record-modal`; do not globally compress every file selector               |
+| [More menu](../../src/features/attachments/attachment-more.tsx) / [copy link](../../src/features/references/copy-reference-link.tsx) | `AttachmentMore`, `CopyReferenceLink`                                                                                                                                          | Keep authorized actions, accessible names, clipboard fallback and existing link semantics                         |
+| [Notifications](../../src/components/shared/toast-provider.tsx)                                                                      | `ToastProvider`, `useToast`                                                                                                                                                    | Use the existing root provider; do not mount per-module notification stacks                                       |
+
+For future modules, start with these shared primitives and adapt the compact information hierarchy to actual content. Do not force every page into a record modal, four metadata cells or three chip columns. Extract a new shared abstraction only when real reuse justifies it. [Record Library UI](../record-library-ui.md) documents the feature's behavioral contract; visual consistency must not weaken that contract or server-side security.
+
+## New-interface checklist
+
+- [ ] Does hierarchy, typography and action grouping look consistent with the approved Record Library modal?
+- [ ] Is spacing intentional and compact without making text or controls too small?
+- [ ] Are editable fields and interactive actions unmistakable, labeled and aligned?
+- [ ] Are related details grouped, with secondary information appropriately subdued/disclosed?
+- [ ] Do Light/Dark/System and Comfortable/Compact retain readable contrast and proportions?
+- [ ] Is narrow-screen stacking deliberate, with no clipped controls or horizontal overflow?
+- [ ] Are keyboard navigation, visible focus, screen-reader behavior and reduced motion preserved?
+- [ ] Do confirmation, unsaved-change, in-flight, validation and recovery safeguards still apply?
+- [ ] Are displayed values/actions real, with no fabricated counts, statuses or placeholder functionality?
+
+Validate the changed interfaces with the project's targeted-testing policy. The standard itself does not authorize a redesign, new infrastructure or Universal Search implementation.
