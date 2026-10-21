@@ -26,6 +26,7 @@ vi.mock("@/lib/firebase/admin", () => {
   const snapshot = (path: string) => ({
     id: path.split("/").at(-1),
     data: () => state.store.get(path),
+    exists: state.store.has(path),
   });
   const ref = (path: string) => {
     state.paths.push(path);
@@ -43,6 +44,9 @@ vi.mock("@/lib/firebase/admin", () => {
     adminServices: () => ({
       auth: { verifySessionCookie: state.verify },
       db: {
+        doc: ref,
+        getAll: async (...refs: { path: string }[]) =>
+          refs.map((r) => snapshot(r.path)),
         collection: (path: string) => {
           state.paths.push(path);
           const filters: [string, string][] = [];
@@ -111,6 +115,8 @@ vi.mock("@/lib/firebase/admin", () => {
         runTransaction: async (fn: (transaction: unknown) => unknown) =>
           fn({
             get: async (r: { path: string }) => snapshot(r.path),
+            create: (r: { path: string }, data: Record<string, unknown>) =>
+              state.store.set(r.path, data),
             update: (r: { path: string }, fields: Record<string, unknown>) =>
               state.store.set(r.path, {
                 ...state.store.get(r.path),

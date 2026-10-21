@@ -109,9 +109,7 @@ describe("academic library UI", () => {
         onCancel={() => undefined}
       />,
     );
-    fireEvent.change(screen.getByLabelText("Tags (comma-separated)"), {
-      target: { value: "science, teaching" },
-    });
+    expect(screen.getByRole("combobox", { name: "Tags" })).toBeInTheDocument();
     fireEvent.submit(
       screen.getByRole("button", { name: "Save record" }).closest("form")!,
     );
@@ -120,7 +118,7 @@ describe("academic library UI", () => {
       "Check your record.",
     );
     const input = JSON.parse(fetcher.mock.calls[0][1].body);
-    expect(input.tags).toEqual(["science", "teaching"]);
+    expect(input.tags).toEqual([]);
     expect(input).not.toHaveProperty("ownerUid");
     expect(input).not.toHaveProperty("id");
     expect(input).not.toHaveProperty("createdAt");

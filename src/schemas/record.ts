@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { tagIdSchema, type TagLabel } from "./tag";
 export const academicTrackSchema = z.enum(["graduate", "faculty"]);
 export const recordTypeSchema = z.enum([
   "publication",
@@ -77,7 +78,14 @@ export const academicRecordInputSchema = z
         }
       }, "Use an HTTP or HTTPS URL without embedded credentials.")
       .default(""),
-    tags: z.array(z.string().trim().min(1).max(64)).max(30).default([]),
+    tags: z
+      .array(tagIdSchema)
+      .max(30)
+      .refine(
+        (ids) => new Set(ids).size === ids.length,
+        "Choose each tag only once.",
+      )
+      .default([]),
   })
   .strict()
   .refine(
@@ -90,6 +98,8 @@ export type AcademicRecord = AcademicRecordInput & {
   id: string;
   ownerUid: string;
   schemaVersion: 1;
+  resolvedTags?: TagLabel[];
+  legacyTags?: string[];
   status: z.infer<typeof recordStatusSchema>;
   createdAt: string;
   updatedAt: string;
@@ -102,6 +112,7 @@ export const recordListSchema = z
     status: recordStatusSchema.default("active"),
     cursor: z.string().min(1).max(2048).optional(),
     category: recordCategorySchema.optional(),
+    tag: tagIdSchema.optional(),
     sort: z.enum(["date-desc", "date-asc", "title"]).default("date-desc"),
     keyword: z.string().trim().max(300).default(""),
   })

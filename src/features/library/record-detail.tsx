@@ -125,7 +125,20 @@ export function RecordContent({ record }: { record: AcademicRecord }) {
       {(
         [
           ["Contributors", record.collaborators],
-          ["Tags", record.tags],
+          [
+            "Tags",
+            (
+              record.resolvedTags ??
+              record.tags.map(() => ({
+                name: "Unavailable tag",
+                status: "unavailable",
+              }))
+            ).map(
+              (tag) =>
+                `${tag.name}${tag.status === "archived" ? " (archived)" : ""}`,
+            ),
+          ],
+          ["Legacy tag labels (not assigned)", record.legacyTags ?? []],
         ] as const
       ).map(
         ([label, values]) =>

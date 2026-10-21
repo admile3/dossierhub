@@ -1989,3 +1989,82 @@ body:has(.appearance-dialog[open]) {
   outline: 3px solid var(--toast-info);
   outline-offset: 2px;
 }
+
+/* Account-wide tag selection and lightweight management. */
+.tag-picker {
+  min-width: 0;
+}
+.tag-selected {
+  margin: 0;
+}
+.tag-selected li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  overflow-wrap: anywhere;
+}
+.tag-selected button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: 50%;
+  color: var(--foreground);
+}
+.tag-selected button:hover {
+  background: var(--control-hover-surface);
+}
+.tag-suggestions {
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  padding: 0.5rem;
+  background: var(--surface);
+}
+.tag-suggestions [role="listbox"] {
+  max-height: 12rem;
+  overflow-y: auto;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.tag-suggestions [role="option"] {
+  padding: var(--control-padding-y) var(--space-inline);
+  border-radius: 0.4rem;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.tag-suggestions [role="option"][aria-selected="true"],
+.tag-suggestions [role="option"]:hover {
+  background: var(--navigation-active);
+}
+.tag-management-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-inline);
+}
+.tag-management-controls .form-field {
+  flex: 1 1 12rem;
+}
+.tag-management-list {
+  list-style: none;
+  margin: 1rem 0;
+  padding: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+.tag-management-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-inline);
+  padding: var(--space-grid);
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  overflow-wrap: anywhere;
+}
+.tag-management-list > li > div:first-child {
+  min-width: 0;
+}

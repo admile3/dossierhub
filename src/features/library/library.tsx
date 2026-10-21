@@ -1,4 +1,7 @@
 "use client";
+import Link from "next/link";
+import { TagPicker } from "@/features/tags/tag-picker";
+import type { TagLabel } from "@/schemas/tag";
 import { useToast } from "@/components/shared/toast-provider";
 import { RecordDirectory } from "./record-directory";
 import { CopyReferenceLink } from "@/features/references/copy-reference-link";
@@ -92,12 +95,15 @@ export function Library({
   const [keyword, setKeyword] = useState("");
   const [category, setCategory] = useState<string>(initialCategory);
   const [sort, setSort] = useState<LibrarySort>("date-desc");
+  const [tagFilter, setTagFilter] = useState<TagLabel[]>([]);
   const [applied, setApplied] = useState<{
     category: string;
+    tag: string;
     keyword: string;
     sort: LibrarySort;
   }>({
     category: initialCategory,
+    tag: "",
     keyword: "",
     sort: "date-desc",
   });
@@ -213,6 +219,7 @@ export function Library({
       sort: filters.sort,
     });
     if (filters.category) params.set("category", filters.category);
+    if (filters.tag) params.set("tag", filters.tag);
     if (filters.keyword) params.set("keyword", filters.keyword);
     if (targetCursor) params.set("cursor", targetCursor);
     const response = await fetch(`/api/academic-records?${params}`, {
@@ -403,6 +410,7 @@ export function Library({
           event.preventDefault();
           void navigate(status, null, [], {
             category,
+            tag: tagFilter[0]?.id ?? "",
             keyword: keyword.trim(),
             sort,
           });
@@ -421,6 +429,7 @@ export function Library({
               onChange={(event) =>
                 void navigate(event.target.value as typeof status, null, [], {
                   category,
+                  tag: tagFilter[0]?.id ?? "",
                   keyword: keyword.trim(),
                   sort,
                 })
@@ -449,6 +458,7 @@ export function Library({
                 setCategory(event.target.value);
                 void navigate(status, null, [], {
                   category: event.target.value,
+                  tag: tagFilter[0]?.id ?? "",
                   keyword: keyword.trim(),
                   sort,
                 });
@@ -472,6 +482,7 @@ export function Library({
                 setSort(next);
                 void navigate(status, null, [], {
                   category,
+                  tag: tagFilter[0]?.id ?? "",
                   keyword: keyword.trim(),
                   sort: next,
                 });
@@ -482,6 +493,23 @@ export function Library({
               <option value="title">Title: A–Z</option>
             </select>
           </div>
+          <TagPicker
+            disabled={busy || !!editor}
+            label="Filter by tag"
+            value={tagFilter}
+            allowCreate={false}
+            includeArchived
+            multiple={false}
+            onChange={(tags) => {
+              setTagFilter(tags);
+              void navigate(status, null, [], {
+                category,
+                keyword: keyword.trim(),
+                sort,
+                tag: tags[0]?.id ?? "",
+              });
+            }}
+          />
           <div className="flex flex-wrap ui-inline sm:col-span-2 lg:col-span-4">
             <button className="button" type="submit">
               Search
@@ -490,11 +518,13 @@ export function Library({
               className="button button-secondary"
               type="button"
               onClick={() => {
+                setTagFilter([]);
                 setKeyword("");
                 setCategory("");
                 setSort("date-desc");
                 void navigate(status, null, [], {
                   keyword: "",
+                  tag: "",
                   category: "",
                   sort: "date-desc",
                 });
@@ -502,6 +532,9 @@ export function Library({
             >
               Clear filters
             </button>
+            <Link href="/library/tags" className="button button-secondary">
+              Manage tags
+            </Link>
           </div>
         </fieldset>
       </form>

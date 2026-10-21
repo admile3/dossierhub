@@ -1,4 +1,6 @@
 "use client";
+import { TagPicker } from "@/features/tags/tag-picker";
+import type { TagLabel } from "@/schemas/tag";
 import { useToast } from "@/components/shared/toast-provider";
 import { FileSelection } from "@/features/attachments/file-selection";
 import { uploadEvidence } from "@/features/attachments/upload-files";
@@ -23,6 +25,16 @@ export function RecordForm({
   onStateChange,
 }: Props) {
   const toast = useToast();
+  const [selectedTags, setSelectedTags] = useState<TagLabel[]>(
+    record?.resolvedTags ??
+      record?.tags.map((id) => ({
+        id,
+        name: "Unavailable tag",
+        status: "unavailable" as const,
+      })) ??
+      [],
+  );
+  const [tagBusy, setTagBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [savedId, setSavedId] = useState<string | null>(null);
@@ -33,12 +45,15 @@ export function RecordForm({
     {},
   );
   useEffect(() => {
-    onStateChange?.({ dirty: !savedId && (dirty || files.length > 0), busy });
+    onStateChange?.({
+      dirty: !savedId && (dirty || files.length > 0),
+      busy: busy || tagBusy,
+    });
     return () => onStateChange?.({ dirty: false, busy: false });
-  }, [dirty, busy, files.length, savedId, onStateChange]);
+  }, [dirty, busy, files.length, savedId, tagBusy, onStateChange]);
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || savedId) return;
+    if (busy || tagBusy || savedId) return;
     setError("");
     setFields({});
     const values = new FormData(event.currentTarget);
@@ -50,7 +65,7 @@ export function RecordForm({
         .filter(Boolean);
     const parsed = academicRecordInputSchema.safeParse({
       ...input,
-      tags: split("tags"),
+      tags: selectedTags.map((tag) => tag.id),
       collaborators: split("collaborators"),
     });
     if (!parsed.success) {
@@ -156,10 +171,10 @@ export function RecordForm({
       <form
         onSubmit={submit}
         onChangeCapture={() => setDirty(true)}
-        aria-busy={busy}
+        aria-busy={busy || tagBusy}
       >
         <fieldset
-          disabled={busy || !!savedId}
+          disabled={busy || tagBusy || !!savedId}
           className="grid min-w-0 grid-cols-1 ui-grid"
         >
           <div className="form-field">
@@ -221,10 +236,30 @@ export function RecordForm({
             "Collaborators or contributors (comma-separated)",
           )}
           {field("externalUrl", "External reference URL", "url", false, 2048)}
-          {field("tags", "Tags (comma-separated)")}
+          <TagPicker
+            disabled={busy || !!savedId}
+            value={selectedTags}
+            onChange={(tags) => {
+              setSelectedTags(tags);
+              setDirty(true);
+            }}
+            onBusyChange={setTagBusy}
+          />
+          {fields.tags && (
+            <p role="alert" className="auth-error">
+              {fields.tags.join(" ")}
+            </p>
+          )}
+          {!!record?.legacyTags?.length && (
+            <p className="muted-text text-sm">
+              Legacy labels retained for reference:{" "}
+              {record.legacyTags.join(", ")}. Select or create registry tags to
+              assign them; labels are not converted automatically.
+            </p>
+          )}
           <p className="muted-text text-sm">
-            Up to 50 contributors (200 characters each) and 30 tags (64
-            characters each). Dates are calendar dates with no time zone.
+            Up to 50 contributors (200 characters each) and 30 reusable tags.
+            Dates are calendar dates with no time zone.
           </p>
           {!record && (
             <section
@@ -242,7 +277,7 @@ export function RecordForm({
               <FileSelection
                 files={files}
                 onChange={setFiles}
-                disabled={busy || !!savedId}
+                disabled={busy || tagBusy || !!savedId}
               />
             </section>
           )}

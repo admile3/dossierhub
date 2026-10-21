@@ -69,3 +69,7 @@ Use authorized disposable beta data; these are manual review steps, not authoriz
 6. Open copied record/document links in a fresh tab, refresh, rename and reopen. Check archived parents, exact documents beyond 25 metadata rows, unavailable targets, file actions and no automatic content requests.
 
 Automated coverage uses synthetic stores and local browser fixtures; it does not verify live Firestore index availability, signed-transfer CORS or actual Firebase data. Production security rules, private paths, signed transfer endpoints and cleanup behavior are unchanged.
+
+## Global Tags
+
+[Stage 3H](global-tags.md) adds owner-scoped registry IDs, record tag selection, a single tag filter and lightweight Manage tags navigation. Names resolve in batches; legacy free-text labels remain separately visible and are not inferred to be IDs. Tag filtering is server-side before pagination and uses the additional collection indexes documented there; no indexes have been deployed by this change.

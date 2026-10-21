@@ -6,7 +6,8 @@ const record = {
   description: "Ocean research",
   organization: "University",
   collaborators: ["Dr Scholar"],
-  tags: ["biology"],
+  tags: ["T".repeat(20)],
+  resolvedTags: [{ id: "T".repeat(20), name: "biology", status: "active" }],
 } as AcademicRecord;
 describe("server keyword predicate", () => {
   it.each(["ocean", " UNIVERSITY ", "SCHOLAR", "biology", "zeta"])(

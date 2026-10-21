@@ -1,4 +1,10 @@
 import "server-only";
+import {
+  authorizeTagFilter,
+  validateTagAssignments,
+  resolveRecordTags,
+} from "./tags";
+import type { TagLabel } from "@/schemas/tag";
 import { recordEvidencePresence } from "./record-evidence";
 import {
   FieldPath,
@@ -56,12 +62,23 @@ function serialize(snapshot: DocumentSnapshot, uid: string): AcademicRecord {
   const fields = Object.fromEntries(
     Object.keys(academicRecordInputSchema.shape).map((key) => [key, data[key]]),
   );
+  if (data.tagEncoding !== undefined && data.tagEncoding !== "registry-v1")
+    throw new RecordAccessError(409, "Unsupported tag encoding.");
+  const legacySource =
+    data.tagEncoding === undefined ? data.tags : data.legacyTags;
+  const legacyTags = Array.isArray(legacySource)
+    ? legacySource
+        .filter((value: unknown): value is string => typeof value === "string")
+        .slice(0, 30)
+    : [];
+  if (data.tagEncoding === undefined) fields.tags = [];
   const parsed = academicRecordInputSchema.safeParse(fields);
   const status = recordStatusSchema.safeParse(data.status);
   if (!parsed.success || !status.success)
     throw new Error("Stored record is invalid.");
   return {
     ...parsed.data,
+    ...(legacyTags.length ? { legacyTags } : {}),
     id: snapshot.id,
     ownerUid: uid,
     schemaVersion: 1,
@@ -75,9 +92,14 @@ export async function listAcademicRecords(input: unknown) {
   const query = recordListSchema.parse(input);
   const field = query.sort === "title" ? "title" : "accomplishmentDate";
   const direction = query.sort === "date-desc" ? "desc" : "asc";
+  if (query.tag) await authorizeTagFilter(uid, query.tag);
   let selection: Query = collection.where("status", "==", query.status);
   if (query.category)
     selection = selection.where("category", "==", query.category);
+  if (query.tag)
+    selection = selection
+      .where("tagEncoding", "==", "registry-v1")
+      .where("tags", "array-contains", query.tag);
   selection = selection
     .orderBy(field, direction)
     .orderBy(FieldPath.documentId(), "asc");
@@ -95,6 +117,7 @@ export async function listAcademicRecords(input: unknown) {
   // candidate, in global sort order, over explicitly bounded continuation requests.
   const budget = query.keyword ? RECORD_SEARCH_SCAN_SIZE : RECORD_PAGE_SIZE;
   const records: AcademicRecord[] = [];
+  const tagCache = new Map<string, TagLabel>();
   let inspected = 0;
   let last: AcademicRecord | undefined;
   let more = true;
@@ -102,8 +125,12 @@ export async function listAcademicRecords(input: unknown) {
     const batchSize = Math.min(RECORD_PAGE_SIZE, budget - inspected);
     const snapshot = await selection.limit(batchSize + 1).get();
     let consumed = 0;
-    for (const doc of snapshot.docs.slice(0, batchSize)) {
-      const record = serialize(doc, uid);
+    const candidates = await resolveRecordTags(
+      uid,
+      snapshot.docs.slice(0, batchSize).map((doc) => serialize(doc, uid)),
+      tagCache,
+    );
+    for (const record of candidates) {
       inspected++;
       consumed++;
       last = record;
@@ -136,20 +163,28 @@ export async function listAcademicRecords(input: unknown) {
 }
 export async function readAcademicRecord(id: unknown) {
   const { uid, collection } = await ownedCollection();
-  return serialize(await collection.doc(recordIdSchema.parse(id)).get(), uid);
+  const record = serialize(
+    await collection.doc(recordIdSchema.parse(id)).get(),
+    uid,
+  );
+  return (await resolveRecordTags(uid, [record]))[0];
 }
 export async function createAcademicRecord(input: unknown) {
   const { uid, collection } = await ownedCollection();
   const fields = academicRecordInputSchema.parse(input);
   const ref = collection.doc();
-  await ref.create({
-    ...fields,
-    id: ref.id,
-    ownerUid: uid,
-    schemaVersion: 1,
-    status: "active",
-    createdAt: FieldValue.serverTimestamp(),
-    updatedAt: FieldValue.serverTimestamp(),
+  await adminServices().db.runTransaction(async (transaction) => {
+    await validateTagAssignments(transaction, uid, fields.tags);
+    transaction.create(ref, {
+      ...fields,
+      id: ref.id,
+      ownerUid: uid,
+      schemaVersion: 1,
+      status: "active",
+      tagEncoding: "registry-v1",
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
   });
   return { id: ref.id };
 }
@@ -161,9 +196,19 @@ async function changeRecord(id: unknown, input: unknown, statusOnly: boolean) {
   const ref = collection.doc(recordIdSchema.parse(id));
   await adminServices().db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(ref);
-    serialize(snapshot, uid); // Enforce existence, ownership, and supported version before writing.
+    const previous = serialize(snapshot, uid); // Enforce existence and ownership.
+    if (!statusOnly)
+      await validateTagAssignments(
+        transaction,
+        uid,
+        (fields as { tags: string[] }).tags,
+        previous.tags,
+      );
     transaction.update(ref, {
       ...fields,
+      ...(!statusOnly
+        ? { tagEncoding: "registry-v1", legacyTags: previous.legacyTags ?? [] }
+        : {}),
       updatedAt: FieldValue.serverTimestamp(),
     });
   });

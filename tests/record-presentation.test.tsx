@@ -32,7 +32,11 @@ const record = {
   description: "First line\nSecond line",
   organization: "University",
   collaborators: ["Ada Lovelace", "Grace Hopper"],
-  tags: ["Research", "Teaching"],
+  tags: ["R".repeat(20), "T".repeat(20)],
+  resolvedTags: [
+    { id: "R".repeat(20), name: "Research", status: "active" },
+    { id: "T".repeat(20), name: "Teaching", status: "active" },
+  ],
   externalUrl: "",
   createdAt: "2026-01-01T10:00:00Z",
   updatedAt: "2026-01-02T10:00:00Z",
@@ -61,7 +65,7 @@ it("presents dates without time-zone shifts, accessible status, and individual u
     within(screen.getByRole("region", { name: "Tags" }))
       .getAllByRole("listitem")
       .map((item) => item.textContent),
-  ).toEqual(record.tags);
+  ).toEqual(record.resolvedTags?.map((tag) => tag.name));
   expect(screen.getByText("Details").closest("details")).not.toHaveAttribute(
     "open",
   );
