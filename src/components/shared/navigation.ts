@@ -3,6 +3,7 @@ import {
   LayoutDashboard,
   BriefcaseBusiness,
   Search,
+  CalendarDays,
 } from "lucide-react";
 
 // Shared by the sidebar and Dashboard. Only actual modules receive workspace cards.
@@ -14,6 +15,7 @@ export const destinations = [
     icon: LayoutDashboard,
   },
   { id: "search", href: "/search", label: "Search", icon: Search },
+  { id: "calendar", href: "/calendar", label: "Calendar", icon: CalendarDays },
   {
     id: "library",
     href: "/library",

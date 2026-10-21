@@ -699,3 +699,182 @@ describe("library-wide querying and continuation", () => {
     }
   });
 });
+
+describe("calendar projection", () => {
+  it("uses actual owner-scoped Library queries, status/category filters and all three source dates", async () => {
+    const { listCalendarEntries } = await import("@/lib/data/calendar");
+    seed(recordId, uid, {
+      accomplishmentDate: "2025-01-01",
+      startDate: "2026-10-01",
+      endDate: "2026-10-31",
+    });
+    seed("B".repeat(20), uid, { category: "research" });
+    seed("C".repeat(20), "other", { title: "Private other account" });
+    const result = await listCalendarEntries({
+      month: "2026-10",
+      status: "active",
+      category: "publication",
+    });
+    expect(result.entries.map((entry) => entry.dateField)).toEqual([
+      "startDate",
+      "endDate",
+    ]);
+    expect(result.entries.every((entry) => entry.sourceId === recordId)).toBe(
+      true,
+    );
+    expect(result.nextCursor).toBeNull();
+    expect(state.paths.every((path) => path.startsWith(`users/${uid}/`))).toBe(
+      true,
+    );
+    expect(state.paths.some((path) => path.includes("attachments"))).toBe(
+      false,
+    );
+    expect(state.queries).toContainEqual(["category", "==", "publication"]);
+    expect(
+      (
+        await listCalendarEntries({
+          month: "2026-10",
+          status: "active",
+          dateType: "accomplishmentDate",
+          category: "publication",
+        })
+      ).entries,
+    ).toEqual([]);
+  });
+  it("bounds sparse retrieval at 200 records and eventually finds a late start date with no collection cap", async () => {
+    const { listCalendarEntries } = await import("@/lib/data/calendar");
+    for (let i = 0; i < 230; i++)
+      seed(`R${String(i).padStart(19, "0")}`, uid, {
+        accomplishmentDate: "2025-01-01",
+        startDate: i === 229 ? "2026-10-21" : "",
+      });
+    const first = await listCalendarEntries({
+      month: "2026-10",
+      status: "active",
+    });
+    expect(first.entries).toEqual([]);
+    expect(first.scanned).toBe(200);
+    expect(first.nextCursor).toBeTruthy();
+    expect(
+      state.queries
+        .filter((query) => query[0] === "limit")
+        .every((query) => Number(query[1]) <= 26),
+    ).toBe(true);
+    const second = await listCalendarEntries({
+      month: "2026-10",
+      status: "active",
+      cursor: first.nextCursor,
+    });
+    expect(second.entries.map((entry) => entry.dateField)).toEqual([
+      "startDate",
+    ]);
+    expect(second.scanned).toBe(30);
+    expect(second.nextCursor).toBeNull();
+  });
+  it("paginates more than 25 matching records without duplicates and traverses archived records explicitly", async () => {
+    const { listCalendarEntries } = await import("@/lib/data/calendar");
+    for (let i = 0; i < 27; i++)
+      seed(`R${String(i).padStart(19, "0")}`, uid, {
+        startDate: "2026-10-19",
+        endDate: "2026-10-19",
+      });
+    seed("Z".repeat(20), uid, { status: "archived" });
+    const first = await listCalendarEntries({ month: "2026-10" });
+    expect(first.entries).toHaveLength(75);
+    const second = await listCalendarEntries({
+      month: "2026-10",
+      cursor: first.nextCursor,
+    });
+    expect(second.entries).toHaveLength(6);
+    expect(second.nextCursor).toBeTruthy();
+    const third = await listCalendarEntries({
+      month: "2026-10",
+      cursor: second.nextCursor,
+    });
+    expect(third.entries).toHaveLength(1);
+    expect(third.entries[0].status).toBe("archived");
+    expect(third.nextCursor).toBeNull();
+    expect(
+      new Set(
+        [...first.entries, ...second.entries, ...third.entries].map(
+          (entry) => entry.id,
+        ),
+      ).size,
+    ).toBe(82);
+  });
+  it("reauthorizes requests, blocks inactive accounts and scopes/ages continuations", async () => {
+    const { listCalendarEntries } = await import("@/lib/data/calendar");
+    const first = await listCalendarEntries({ month: "2026-10" });
+    expect(first.nextCursor).toBeTruthy();
+    for (const changes of [
+      { month: "2026-11" },
+      { category: "research" },
+      { status: "active" },
+      { dateType: "endDate" },
+    ])
+      await expect(
+        listCalendarEntries({
+          month: "2026-10",
+          cursor: first.nextCursor,
+          ...changes,
+        }),
+      ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      listCalendarEntries({ month: "2026-10", cursor: "bad" }),
+    ).rejects.toMatchObject({ status: 400 });
+    const expired = JSON.parse(
+      Buffer.from(first.nextCursor!, "base64url").toString(),
+    );
+    expired.issuedAt -= 3600001;
+    await expect(
+      listCalendarEntries({
+        month: "2026-10",
+        cursor: Buffer.from(JSON.stringify(expired)).toString("base64url"),
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+    state.verify.mockResolvedValue({
+      uid: "other",
+      email_verified: true,
+      firebase: { sign_in_provider: "google.com" },
+    });
+    await expect(
+      listCalendarEntries({ month: "2026-10", cursor: first.nextCursor }),
+    ).rejects.toMatchObject({ status: 400 });
+    state.profile.mockRejectedValue(new AccountUnavailableError());
+    state.paths = [];
+    await expect(
+      listCalendarEntries({ month: "2026-10" }),
+    ).rejects.toBeInstanceOf(AccountUnavailableError);
+    expect(state.paths).toEqual([]);
+    state.cookie.mockReturnValue(undefined);
+    await expect(
+      listCalendarEntries({ month: "2026-10" }),
+    ).rejects.toMatchObject({ status: 401 });
+  });
+  it("returns protected no-store responses and rejects repeated, foreign-scope and invalid query inputs", async () => {
+    const { GET } = await import("@/app/api/calendar/route");
+    for (const query of [
+      "month=2026-13",
+      "month=2026-10&month=2026-11",
+      "month=2026-10&uid=other",
+      "month=2026-10&status=complete",
+    ])
+      expect(
+        (await GET(new Request(`http://localhost:3000/api/calendar?${query}`)))
+          .status,
+      ).toBe(400);
+    const result = await GET(
+      new Request("http://localhost:3000/api/calendar?month=2026-10"),
+    );
+    expect(result.status).toBe(200);
+    expect(result.headers.get("cache-control")).toBe("no-store");
+    state.cookie.mockReturnValue(undefined);
+    expect(
+      (
+        await GET(
+          new Request("http://localhost:3000/api/calendar?month=2026-10"),
+        )
+      ).status,
+    ).toBe(401);
+  });
+});

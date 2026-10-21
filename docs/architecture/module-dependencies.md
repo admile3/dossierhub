@@ -68,3 +68,7 @@ These decisions are staged gates before their relevant implementation, not block
 ## Future account access and portability integration
 
 [Stage 3G monetization and account lifecycle](monetization-and-account-lifecycle.md) proposes an account-level policy layer, trial/paid/grace access, quota reservations and universal data export. None is implemented. Future module mutations should reuse its central server capability checks; premium feature loss must not change canonical ownership or turn data portability into a premium feature. Workspace instances are not billing principals. Provider setup, policy/backfill, quota settlement, exports and eventual account deletion each require their own approval; this architecture does not block unrelated module development or authorize infrastructure.
+
+## Stage 3J-A Calendar implementation
+
+[Calendar](../calendar.md) now projects source-owned Record Library dates into an account-wide monthly view and selected-day agenda, with bounded explicit continuation and shared record previews. No independent events, workspace filters, new indexes or future module adapters are implemented. The earlier proposed Calendar lane remains future guidance for other sources, timed events and recurrence.

@@ -2,6 +2,8 @@
 
 **Status:** Shared conventions remain proposals except where explicitly marked implemented. Stage 3D has implemented Academic Workspace Management; see [its contract](../academic-workspaces.md). Stage 3E implements the read-only record/document [reference and deep-link core](../references.md); relationships remain future. Stage 3H implements the account-wide [Global Tags foundation](../global-tags.md), including the explicit record tag-encoding transition. Existing behavior below is verified from repository code, not live cloud configuration. Future implementation requires scoped approval. See [module dependencies](module-dependencies.md) for sequencing.
 
+**Stage 3J-A implemented:** [Calendar](../calendar.md) is an account-wide read-only projection of Record Library accomplishment/start/end dates, with bounded coverage and the shared authorized record modal. It creates no event documents or workspace associations. Future calendar sources and timed/recurring events remain proposals.
+
 ## Development-data decision
 
 All existing user-created records, documents, tags and other content are disposable development/test data. Future approved schema transitions need not preserve it or add compatibility migrations. This does not authorize deletion/reset during Stage 3D or removal of working features and safeguards. A future separately approved Tags implementation may replace string labels directly with stable IDs.

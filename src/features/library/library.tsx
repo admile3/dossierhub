@@ -45,6 +45,7 @@ export function Library({
   invalidTarget = false,
   previewOnly = false,
   previewRef,
+  previewRefreshNotice = "Record saved. Search again to refresh result summaries.",
 }: {
   initialPage: RecordPage;
   initialSummary?: LibrarySummary | null;
@@ -54,6 +55,7 @@ export function Library({
   invalidTarget?: boolean;
   previewOnly?: boolean;
   previewRef?: Ref<RecordPreviewHandle>;
+  previewRefreshNotice?: string;
 }) {
   const toast = useToast();
   const [summary, setSummary] = useState(initialSummary);
@@ -152,7 +154,9 @@ export function Library({
     if (previewOnly) {
       if (!target?.isConnected)
         document
-          .querySelector<HTMLInputElement>(".search-input-row input")
+          .querySelector<HTMLElement>(
+            "[data-record-preview-focus], .search-input-row input",
+          )
           ?.focus({ preventScroll: true });
       window.scrollTo({ top: previewScroll.current, behavior: "instant" });
     }
@@ -411,7 +415,7 @@ export function Library({
       const record = await response.json();
       setNotice(
         previewOnly
-          ? "Record saved. Search again to refresh result summaries."
+          ? previewRefreshNotice
           : "Record saved. Your library has been refreshed.",
       );
       setEditor(null);
