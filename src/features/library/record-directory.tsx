@@ -1,5 +1,5 @@
 "use client";
-import { Eye, Pencil, Paperclip } from "lucide-react";
+import { Eye, Pencil, Paperclip, CircleHelp } from "lucide-react";
 import type { AcademicRecord, RecordPage } from "@/schemas/record";
 import { CopyReferenceLink } from "@/features/references/copy-reference-link";
 import { AttachmentMore } from "@/features/attachments/attachment-more";
@@ -74,8 +74,13 @@ export function RecordDirectory({
                   </span>
                 )}
                 {page.evidencePresence?.[record.id] == null && (
-                  <span className="sr-only">
-                    Supporting document availability not checked or unavailable.
+                  <span
+                    className="directory-evidence directory-evidence-unknown"
+                    role="img"
+                    aria-label="Supporting document availability not checked or unavailable"
+                    title="Supporting document availability not checked or unavailable. Open the record to review documents."
+                  >
+                    <CircleHelp size={14} aria-hidden="true" />
                   </span>
                 )}
               </div>

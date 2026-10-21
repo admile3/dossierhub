@@ -12,15 +12,34 @@ Supporting Documents shows a neutral dash with “Count not yet available.” No
 
 ## Current-page evidence indicators
 
-`RecordPage.evidencePresence` is a read-only response map, not a Firestore document field. After authorizing/serializing the displayed records, the list repository performs one collection-group query restricted to the session owner, those at most 25 parent IDs and `state == ready`, capped at 101 metadata documents. It validates the exact owner-specific path, parent/attachment identity, schema version, ready-reference metadata contract and timestamp before showing a paperclip. No Storage objects, URLs or journal fields are returned.
+`RecordPage.evidencePresence` is a read-only response map, not a Firestore document field. After authorizing/serializing the displayed records, the list repository performs a collection-group query:
 
-This is a presence indicator, not a count. Only complete bounded results can establish absence. If results reach the cap, nonobserved records stay unknown. Index/read failures and malformed metadata remain unknown, never a fabricated zero. A missing paperclip is not proof of no documents; unknown availability has accessible explanatory text and the Record column tooltip explains the distinction. Presence is a list-load snapshot; refresh/search/page navigation updates it after document changes. Deleted/non-ready/unsupported archived attachment states do not qualify. Archiving a parent still preserves its ready evidence, as before.
+- Collection group `attachments`.
+- `ownerUid == session.uid`, `recordId in displayedRecordIds` (at most 25), `state == ready`.
+- Limit 101 metadata documents, with no custom ordering.
+
+It validates the exact owner-specific path, parent/attachment identity, schema version, ready-reference metadata contract and timestamp before showing a paperclip. This matches the existing upload metadata and ready-reference contract. No Storage objects, URLs or journal fields are returned; availability here is metadata eligibility, not a fresh Storage existence check.
+
+If the first query reaches 101 results and establishes any presence, one follow-up query excludes parents already confirmed to have evidence. This prevents a single parent's many documents from hiding every other parent's evidence. The hard budget is **two batched queries / 202 returned metadata documents**, never one request per directory row or an account-wide scan. The 101-per-query cap remains. Pathological distributions or malformed rows may still leave records unknown; this is deliberately a presence indicator, not a count. Only a complete result establishes absence. No-progress capped results stop immediately.
+
+A paperclip means verified ready metadata; a small neutral question-mark icon means availability was not checked, failed, or remains incomplete. Its accessible name and tooltip explain that opening the record reviews its documents. Confirmed absence has no icon. Index/read failures never become false absence. Successfully observed presence survives a failed follow-up query. Server logs contain only a fixed diagnostic reason (`index-or-query-precondition`, `permission-denied`, `lookup-failed`, or `result-limit`); raw SDK errors, owner IDs, paths and index creation URLs are not logged. No background toast is emitted.
+
+Presence is a list-load snapshot; refresh/search/page navigation updates it after document changes. Deleted/non-ready/unsupported archived attachment states do not qualify. Archiving a parent still preserves its ready evidence, as before.
 
 ### Index deployment prerequisite (not performed)
 
-`firebase/firestore.indexes.json` adds one composite index for the bounded presence query: collection group **attachments**, scope **COLLECTION_GROUP**, fields **ownerUid ASC**, **recordId ASC**, **state ASC**. Existing maintenance indexes and security rules are unchanged. An authorized project operator must deploy this configuration before the indicators can reliably appear; list and modal functionality remain available while the index is missing/building.
+`firebase/firestore.indexes.json` already contains the appropriate composite index; no duplicate or configuration change is needed: collection group **attachments**, scope **COLLECTION_GROUP**, fields **ownerUid ASC**, **recordId ASC**, **state ASC**, with Firestore's implicit ****name** ASC**. Both queries above use this same definition. Collection-scoped indexes alone do not supply this collection-group query.
 
-Browser-only option: in the intended Firebase project's Firestore **Indexes → Composite → Add index**, choose collection ID **attachments**, the three ascending fields above and query scope **Collection group**. Wait for Enabled before checking Preview. Do not change security rules or grant client reads. This work did not deploy an index, modify cloud settings, or access Firebase data. The account-wide Supporting Documents card remains uncounted regardless of this index.
+The Stage 3F workspace has no authenticated Firebase/Google Cloud inspection tool, so live index existence and readiness are **not verified**. A missing/building index is the leading deployment hypothesis, not a confirmed live diagnosis. The earlier code caught every lookup error without diagnostics and hid unknown states visually. The cap could also suppress paperclips for nonobserved parents, although it did not incorrectly label those parents as absent. Metadata schema and rendering checks match the upload path; no demonstrated lifecycle or ownership defect was found.
+
+Minimum browser-only verification/deployment procedure:
+
+1. An authorized operator opens Firebase Console → **dossierhub-6a2e3** → Firestore Database → the application's database → **Indexes → Composite**.
+2. Look for collection ID **attachments**, scope **Collection group**, fields **ownerUid Ascending**, **recordId Ascending**, **state Ascending** (and automatic document-name ordering). If it is already Enabled, do not create another index. If Building, wait.
+3. If absent, obtain explicit approval before deployment, then **Add index** with those exact settings. No CLI, security-rule change, client-read permission or data reset is needed.
+4. Wait for Enabled, reload the Preview Library with known ready evidence, and check for paperclips. If unavailable remains, inspect Vercel runtime logs for the fixed diagnostic reason. `index-or-query-precondition` is not exclusive proof of a missing index; confirm the project/database and exact index before taking further action.
+
+This work does not deploy an index, modify cloud settings, or access Firebase data. Until live verification, no claim is made that Preview is fixed. The account-wide Supporting Documents card remains uncounted regardless of this index.
 
 ## Search and directory
 

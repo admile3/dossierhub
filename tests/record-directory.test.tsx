@@ -81,8 +81,10 @@ it("keeps unknown presence honest and restores archived records through the same
     screen.queryByRole("img", { name: "Available supporting documents" }),
   ).not.toBeInTheDocument();
   expect(
-    screen.getByText(/availability not checked or unavailable/),
-  ).toHaveClass("sr-only");
+    screen.getByRole("img", {
+      name: /availability not checked or unavailable/,
+    }),
+  ).toHaveAttribute("title", expect.stringContaining("Open the record"));
   fireEvent.click(screen.getByLabelText("More actions for Research paper"));
   fireEvent.click(
     screen.getByRole("button", { name: "Restore Research paper" }),

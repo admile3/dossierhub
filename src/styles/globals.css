@@ -1740,6 +1740,9 @@ body:has(.appearance-dialog[open]) {
   flex-shrink: 0;
   color: var(--primary);
 }
+.directory-evidence-unknown {
+  color: var(--muted);
+}
 .directory-title-cell {
   font-weight: 600;
 }
