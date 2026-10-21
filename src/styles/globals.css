@@ -3184,3 +3184,157 @@ body:has(.appearance-dialog[open]) {
     grid-column: 1;
   }
 }
+
+/* Compact Calendar editor: optional associations stay in the single modal scroller. */
+.calendar-event-form {
+  margin-top: var(--space-grid);
+}
+.calendar-editor-disclosure {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-grid);
+}
+.calendar-editor-disclosure summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: var(--space-tight);
+}
+.calendar-editor-disclosure summary span {
+  font-weight: 400;
+  font-size: 0.875rem;
+}
+.calendar-editor-disclosure > .ui-stack {
+  margin-top: var(--space-grid);
+}
+.calendar-reference-list {
+  display: grid;
+  gap: var(--space-tight);
+  list-style: none;
+  padding: 0;
+}
+.calendar-reference-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-inline);
+  padding: var(--space-tight);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--secondary-surface);
+}
+.calendar-reference-list li > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.calendar-reference-list small {
+  display: block;
+}
+.calendar-reference-list svg,
+.calendar-reference-list button {
+  flex-shrink: 0;
+}
+.calendar-editor-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-inline);
+  width: 100%;
+  flex-wrap: wrap;
+}
+.calendar-footer-actions,
+.confirmation-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-inline);
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.academic-shell .calendar-danger,
+.academic-shell .confirmation-danger {
+  color: var(--danger);
+}
+.app-confirmation {
+  padding-block: var(--space-section);
+}
+.app-confirmation p {
+  margin-block: var(--space-grid) var(--space-section);
+}
+.record-modal-body[hidden] {
+  display: none;
+}
+.schedule-choice {
+  min-width: 0;
+}
+.schedule-options {
+  max-height: 11rem;
+  overflow-y: auto;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  list-style: none;
+  padding: var(--space-tight);
+  margin: 0;
+}
+.schedule-options [role="option"] {
+  padding: var(--space-tight);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.schedule-options [aria-selected="true"],
+.schedule-options [role="option"]:hover {
+  background: var(--secondary-surface);
+  color: var(--primary);
+}
+.calendar-event-form .tag-selected li {
+  color: var(--primary);
+  background: var(--secondary-surface);
+  border: 1px solid var(--border);
+}
+.calendar-editor-modal {
+  width: min(56rem, calc(100vw - 2rem));
+}
+@media (min-width: 900px) {
+  .calendar-editor-modal .calendar-event-fields:has([name="startTime"]) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .calendar-editor-modal
+    .calendar-event-fields:has([name="startTime"])
+    > .form-field {
+    grid-column: span 2;
+  }
+  .calendar-editor-modal
+    .calendar-event-fields:has([name="startTime"])
+    > .form-field:has(
+      [name="startDate"],
+      [name="endDate"],
+      [name="startTime"],
+      [name="endTime"]
+    ) {
+    grid-column: span 1;
+  }
+  .calendar-editor-modal
+    .calendar-event-fields:has([name="startTime"])
+    > .calendar-field-wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.calendar-editor-modal .record-modal-bar > span {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.calendar-editor-modal .calendar-event-fields {
+  align-items: start;
+}
+.calendar-zone-field {
+  min-width: 0;
+}
+@media (min-width: 900px) {
+  .calendar-editor-modal .calendar-zone-field {
+    grid-column: span 2;
+  }
+}

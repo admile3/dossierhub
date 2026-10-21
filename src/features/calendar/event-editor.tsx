@@ -1,4 +1,6 @@
 "use client";
+import { FileText, X } from "lucide-react";
+import { TimeChoice, TimezoneChoice } from "./scheduling-controls";
 import { useEffect, useRef, useState } from "react";
 import { TagPicker } from "@/features/tags/tag-picker";
 import { ReferencePicker } from "@/features/references/reference-picker";
@@ -45,15 +47,26 @@ export function EventEditor({
         )?.title ?? "Unavailable record",
     })),
   );
+  const [organizationOpen, setOrganizationOpen] = useState(
+    !!event?.workspaceId || !!event?.tags.length,
+  );
+  const [relatedOpen, setRelatedOpen] = useState(
+    !!event?.relatedRecords.length,
+  );
+  const [workspaceId, setWorkspaceId] = useState(event?.workspaceId ?? "");
+  const [tagBusy, setTagBusy] = useState(false);
+  const [startDate, setStartDate] = useState(event?.startDate ?? day);
+  const organization = useRef<HTMLDetailsElement>(null),
+    references = useRef<HTMLDetailsElement>(null);
   const [picking, setPicking] = useState(false);
   const referenceButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    onStateChange({ dirty, busy });
+    onStateChange({ dirty, busy: busy || tagBusy });
     return () => onStateChange({ dirty: false, busy: false });
-  }, [dirty, busy, onStateChange]);
+  }, [dirty, busy, tagBusy, onStateChange]);
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || tagBusy) return;
     const values = Object.fromEntries(new FormData(e.currentTarget));
     const parsed = calendarEventInputSchema.safeParse({
       ...values,
@@ -63,6 +76,15 @@ export function EventEditor({
       relatedRecords: related.map((value) => value.ref),
     });
     if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        if (
+          ["workspaceId", "tags"].includes(String(issue.path[0])) &&
+          organization.current
+        )
+          setOrganizationOpen(true);
+        if (issue.path[0] === "relatedRecords" && references.current)
+          setRelatedOpen(true);
+      }
       setError(parsed.error.issues.map((issue) => issue.message).join(" "));
       return;
     }
@@ -125,7 +147,8 @@ export function EventEditor({
               name="startDate"
               type="date"
               required
-              defaultValue={event?.startDate ?? day}
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
             />
           </div>
           <div className="form-field">
@@ -143,54 +166,27 @@ export function EventEditor({
           </div>
           {!allDay && (
             <>
-              <div className="form-field">
-                <label htmlFor="event-start-time">Start time</label>
-                <input
-                  id="event-start-time"
-                  name="startTime"
-                  type="time"
-                  required
-                  defaultValue={event?.startTime || "09:00"}
-                />
-              </div>
-              <div className="form-field">
-                <label htmlFor="event-end-time">End time</label>
-                <input
-                  id="event-end-time"
-                  name="endTime"
-                  type="time"
-                  required
-                  defaultValue={event?.endTime || "10:00"}
-                />
-              </div>
-              <div className="form-field calendar-field-wide">
-                <label htmlFor="event-zone">Timezone (IANA name)</label>
-                <input
-                  id="event-zone"
-                  name="timeZone"
-                  required
-                  defaultValue={
+              <TimeChoice
+                name="startTime"
+                label="Start time"
+                initial={event?.startTime || "09:00"}
+              />
+              <TimeChoice
+                name="endTime"
+                label="End time"
+                initial={event?.endTime || "10:00"}
+              />
+              <div className="calendar-zone-field">
+                <TimezoneChoice
+                  initial={
                     event?.timeZone ||
                     Intl.DateTimeFormat().resolvedOptions().timeZone
                   }
+                  date={startDate}
                 />
-                <p className="muted-text text-sm">
-                  Times stay in this zone. Overnight events need an end date.
-                  Repeated DST clock times use the first occurrence.
-                </p>
               </div>
             </>
           )}
-          <div className="form-field calendar-field-wide">
-            <label htmlFor="event-description">Description</label>
-            <textarea
-              id="event-description"
-              name="description"
-              maxLength={10000}
-              rows={3}
-              defaultValue={event?.description ?? ""}
-            />
-          </div>
           <div className="form-field">
             <label htmlFor="event-location">Location</label>
             <input
@@ -200,93 +196,137 @@ export function EventEditor({
               defaultValue={event?.location ?? ""}
             />
           </div>
-          <div className="form-field">
-            <label htmlFor="event-workspace">Academic workspace</label>
-            <select
-              id="event-workspace"
-              name="workspaceId"
-              defaultValue={event?.workspaceId ?? ""}
-            >
-              <option value="">Account-wide / no workspace</option>
-              {workspaces?.workspaces
-                .filter((value) => value.status === "active")
-                .map((value) => (
-                  <option key={value.id} value={value.id}>
-                    {value.name}
-                  </option>
-                ))}
-              {event?.workspaceId &&
-                !workspaces?.workspaces.some(
-                  (value) =>
-                    value.id === event.workspaceId && value.status === "active",
-                ) && (
-                  <option value={event.workspaceId}>
-                    {event.workspace?.name ?? "Existing workspace"} (retained)
-                  </option>
-                )}
-            </select>
-          </div>
-          {workspaces?.nextCursor && (
-            <button
-              type="button"
-              className="button button-secondary"
-              onClick={() => void workspaces.loadMore()}
-            >
-              More workspace choices
-            </button>
-          )}
-          {workspaces?.error && <p role="alert">{workspaces.error}</p>}
-          <div className="calendar-field-wide">
-            <TagPicker
-              label="# Global tags"
-              value={tags}
-              onChange={(value) => {
-                setTags(value);
-                setDirty(true);
-              }}
-              disabled={busy}
-              allowCreate={false}
+          <div className="form-field calendar-field-wide">
+            <label htmlFor="event-description">Description</label>
+            <textarea
+              id="event-description"
+              name="description"
+              maxLength={10000}
+              rows={2}
+              defaultValue={event?.description ?? ""}
             />
-            <p className="muted-text text-sm">
-              Classify with existing registered names, without a leading #.
-              Archived assignments can be retained or removed.
-            </p>
           </div>
-          <div className="calendar-field-wide">
-            <h3>Related academic records</h3>
-            <p className="muted-text text-sm">
-              @ references connect this event to records; they do not assign
-              records to its workspace.
-            </p>
-            <ul className="record-chips">
-              {related.map((value) => (
-                <li key={value.ref.id}>
-                  {value.title}
-                  <button
-                    type="button"
-                    aria-label={`Remove reference ${value.title}`}
-                    onClick={() => {
-                      setRelated((items) =>
-                        items.filter((item) => item.ref.id !== value.ref.id),
-                      );
-                      setDirty(true);
-                    }}
-                  >
-                    ×
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <button
-              type="button"
-              className="button button-secondary"
-              ref={referenceButton}
-              disabled={related.length >= 20}
-              onClick={() => setPicking(!picking)}
-            >
-              @ Link academic records
-            </button>
-          </div>
+          <details
+            className="calendar-editor-disclosure calendar-field-wide"
+            ref={organization}
+            open={organizationOpen}
+            onToggle={(e) => setOrganizationOpen(e.currentTarget.open)}
+          >
+            <summary>
+              Organization{" "}
+              <span className="muted-text">
+                · {workspaceId ? "1 workspace" : "No workspace"} · {tags.length}{" "}
+                tags
+              </span>
+            </summary>
+            <div className="ui-stack">
+              <div className="form-field">
+                <label htmlFor="event-workspace">Academic workspace</label>
+                <select
+                  id="event-workspace"
+                  name="workspaceId"
+                  value={workspaceId}
+                  onChange={(e) => setWorkspaceId(e.target.value)}
+                >
+                  <option value="">Account-wide / no workspace</option>
+                  {workspaces?.workspaces
+                    .filter((value) => value.status === "active")
+                    .map((value) => (
+                      <option key={value.id} value={value.id}>
+                        {value.name}
+                      </option>
+                    ))}
+                  {event?.workspaceId &&
+                    !workspaces?.workspaces.some(
+                      (value) =>
+                        value.id === event.workspaceId &&
+                        value.status === "active",
+                    ) && (
+                      <option value={event.workspaceId}>
+                        {event.workspace?.name ?? "Existing workspace"}{" "}
+                        (retained)
+                      </option>
+                    )}
+                </select>
+              </div>
+              {workspaces?.nextCursor && (
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() => void workspaces.loadMore()}
+                >
+                  More workspace choices
+                </button>
+              )}
+              {workspaces?.error && <p role="alert">{workspaces.error}</p>}
+              <div className="calendar-field-wide">
+                <TagPicker
+                  label="# Global tags"
+                  value={tags}
+                  onChange={(value) => {
+                    setTags(value);
+                    setDirty(true);
+                  }}
+                  disabled={busy}
+                  creationHint="New tags remain available even if you cancel this event."
+                  displayPrefix="#"
+                  onCreated={() => toast.success("Global tag created")}
+                  allowCreate
+                  onBusyChange={setTagBusy}
+                />
+              </div>
+            </div>
+          </details>
+          <details
+            className="calendar-editor-disclosure calendar-field-wide"
+            ref={references}
+            open={relatedOpen}
+            onToggle={(e) => setRelatedOpen(e.currentTarget.open)}
+          >
+            <summary>
+              Related Records{" "}
+              <span className="muted-text">· {related.length} linked</span>
+            </summary>
+            <div className="ui-stack">
+              <ul className="calendar-reference-list">
+                {related.map((value) => (
+                  <li key={value.ref.id}>
+                    <FileText size={18} aria-hidden="true" />
+                    <span title={value.title}>
+                      {value.title}
+                      {"category" in value && (
+                        <small className="muted-text">
+                          {String(value.category)}
+                        </small>
+                      )}
+                    </span>
+                    <button
+                      className="workspace-icon-button"
+                      type="button"
+                      aria-label={`Remove reference ${value.title}`}
+                      onClick={() => {
+                        setRelated((items) =>
+                          items.filter((item) => item.ref.id !== value.ref.id),
+                        );
+                        setDirty(true);
+                      }}
+                    >
+                      <X size={16} aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                className="button button-secondary"
+                ref={referenceButton}
+                disabled={related.length >= 20}
+                onClick={() => setPicking(!picking)}
+              >
+                Link a Record
+              </button>
+            </div>
+          </details>
         </fieldset>
         {error && (
           <p role="alert" className="auth-error">

@@ -32,7 +32,7 @@ export function modalURL(url: string, target: ItemReference | "create" | null) {
 /** Next supports native History updates. Only modal parameters change; list state stays mounted. */
 export function useGuardedHistory(
   onNavigate: (url: string) => void,
-  canLeave: () => boolean,
+  canLeave: (resume?: () => void) => boolean,
 ) {
   const current = useRef({
     url: "",
@@ -65,7 +65,24 @@ export function useGuardedHistory(
         event.stopImmediatePropagation();
         return;
       }
-      if (!callbacks.current.canLeave()) {
+      const nextIndex = event.state?.dossierhubLibraryIndex;
+      const delta =
+        typeof nextIndex === "number" ? nextIndex - current.current.index : 0;
+      const attempted = window.location.href;
+      if (
+        !callbacks.current.canLeave(() => {
+          if (delta) window.history.go(delta);
+          else {
+            window.history.pushState(event.state, "", attempted);
+            current.current = {
+              url: attempted,
+              state: event.state,
+              index: event.state?.dossierhubLibraryIndex ?? 0,
+            };
+            callbacks.current.onNavigate(attempted);
+          }
+        })
+      ) {
         event.stopImmediatePropagation();
         const nextIndex = event.state?.dossierhubLibraryIndex;
         if (

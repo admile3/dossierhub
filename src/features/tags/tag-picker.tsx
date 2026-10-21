@@ -12,6 +12,9 @@ export function TagPicker({
   includeArchived = false,
   multiple = true,
   onBusyChange,
+  creationHint,
+  displayPrefix = "",
+  onCreated,
 }: {
   value: TagLabel[];
   onChange: (tags: TagLabel[]) => void;
@@ -21,6 +24,9 @@ export function TagPicker({
   includeArchived?: boolean;
   multiple?: boolean;
   onBusyChange?: (busy: boolean) => void;
+  creationHint?: string;
+  displayPrefix?: string;
+  onCreated?: () => void;
 }) {
   const id = useId(),
     input = useRef<HTMLInputElement>(null);
@@ -115,6 +121,7 @@ export function TagPicker({
       const tag = await response.json();
       if (!response.ok) throw Error(tag.error ?? "Unable to create tag.");
       if (!value.some((selected) => selected.id === tag.id)) select(tag, true);
+      onCreated?.();
     } catch (error) {
       setError(
         error instanceof Error ? error.message : "Unable to create tag.",
@@ -141,6 +148,7 @@ export function TagPicker({
         >
           {value.map((tag) => (
             <li key={tag.id}>
+              {displayPrefix}
               {tag.name}
               {tag.status !== "active" && <small> ({tag.status})</small>}
               <button
@@ -173,7 +181,11 @@ export function TagPicker({
         disabled={disabled || creating}
         onFocus={() => setOpen(true)}
         onChange={(event) => {
-          setSearch(event.target.value);
+          setSearch(
+            displayPrefix === "#"
+              ? event.target.value.replace(/^#+/, "")
+              : event.target.value,
+          );
           setPage(null);
           setOpen(true);
           setActive(0);
@@ -215,6 +227,7 @@ export function TagPicker({
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => select(tag)}
               >
+                {displayPrefix}
                 {tag.name}
                 {tag.status === "archived" ? " (archived)" : ""}
               </li>
@@ -239,7 +252,8 @@ export function TagPicker({
               onClick={() => void create()}
             >
               <Plus size={16} aria-hidden="true" />
-              Create “{name.data}”
+              Create “{displayPrefix}
+              {name.data}”
             </button>
           )}
         </div>
@@ -251,8 +265,8 @@ export function TagPicker({
       )}
       {allowCreate && (
         <p className="muted-text text-sm">
-          Choose up to 30 reusable tags. Creating a tag does not save this
-          record.
+          {creationHint ??
+            "Choose up to 30 reusable tags. Creating a tag does not save this record."}
         </p>
       )}
     </div>

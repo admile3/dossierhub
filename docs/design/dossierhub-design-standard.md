@@ -118,3 +118,13 @@ Validate the changed interfaces with the project's targeted-testing policy. The 
 Prefer in-place modals for individual-item inspection, preserving the originating module's state and scroll. Use the approved Record Library modal's visual baseline: consistent headers, density, action placement, scrollable body/footer and guarded dismissal. Related-item navigation should preserve its parent context; transition between dialogs or use a safe stack so only the active dialog traps focus. Keep Escape, backdrop, keyboard focus restoration, unsaved changes and in-flight safeguards consistent.
 
 Full-page navigation remains appropriate for complex workflows needing dedicated space. Avoid below-the-fold detail panels as the default response to selecting an item. Apply these conventions when new modules are first implemented, rather than deferring them to a refinement stage. This is a preferred pattern, not an absolute requirement for every interaction.
+
+## Progressive-disclosure editors
+
+Show essential fields first. Group optional associations in native disclosures with useful collapsed summaries; preserve mounted values and expansion through errors and reveal sections containing validation errors. Keep all content within the modal's single body scroller.
+
+Use compact, labeled application-styled time and searchable timezone controls where native presentation is unsuitable. Support exact times, worldwide IANA identities and DST-aware semantics; do not substitute fixed offsets for zones or make technical identifiers the primary input.
+
+Reuse registry tags with consistent removable chips and typed references with compact icon/title/remove rows. Keep helper text user-oriented. Explicit registry creation persists independently of the containing draft; explain this before users cancel.
+
+Separate destructive actions from the save group in the stable footer. Prefer in-app confirmations for ordinary deletion and draft dismissal; reuse the shared confirmation content inside the owning modal, preserving the mounted draft and a single active focus trap. Default focus to the safe action; Escape cancels confirmation only and returns focus. Preserve dirty/in-flight guards, Back/Forward and reliable native unload protection. Apply these conventions when implementing future modules.

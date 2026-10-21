@@ -48,6 +48,7 @@ import { useCalendarNavigation } from "./navigation";
 import { useCalendarData } from "./use-calendar-data";
 import { CalendarGrid, type DisplayCalendarEntry } from "./calendar-grid";
 import { EventEditor } from "./event-editor";
+import type { Confirmation } from "@/components/shared/confirmation";
 import { NativeEventDialog } from "./event-dialog";
 const subscribeToToday = (callback: () => void) => {
   window.addEventListener("focus", callback);
@@ -55,6 +56,8 @@ const subscribeToToday = (callback: () => void) => {
 };
 const todaySnapshot = () => localToday(new Date());
 export function Calendar() {
+  const [confirmation, setConfirmation] = useState<Confirmation | undefined>();
+  const confirming = useRef(false);
   const guard = useRef({ dirty: false, busy: false });
   const [nativeOverrides, setNativeOverrides] = useState(
     new Map<string, NativeEventSummary | null>(),
@@ -69,15 +72,49 @@ export function Calendar() {
     },
     [],
   );
-  const canLeave = useCallback(() => {
-    if (guard.current.busy) {
-      setMessage("Please wait for the current event operation to finish.");
-      return false;
-    }
-    return (
-      !guard.current.dirty || window.confirm("Discard unsaved event changes?")
-    );
+  const requestConfirmation = useCallback((value: Confirmation) => {
+    if (confirming.current) return;
+    confirming.current = true;
+    const clear = () => {
+      confirming.current = false;
+      setConfirmation(undefined);
+    };
+    setConfirmation({
+      ...value,
+      onCancel: () => {
+        clear();
+        value.onCancel();
+      },
+      onConfirm: () => {
+        clear();
+        value.onConfirm();
+      },
+    });
   }, []);
+  const canLeave = useCallback(
+    (resume?: () => void) => {
+      if (confirming.current) return false;
+      if (guard.current.busy) {
+        setMessage("Please wait for the current event operation to finish.");
+        return false;
+      }
+      if (!guard.current.dirty) return true;
+      requestConfirmation({
+        title: "Discard changes?",
+        description:
+          "You have unsaved changes to this event. Discarding will remove those edits. Global tags you created will remain available.",
+        confirmLabel: "Discard Changes",
+        cancelLabel: "Keep Editing",
+        onCancel: () => {},
+        onConfirm: () => {
+          guard.current.dirty = false;
+          resume?.();
+        },
+      });
+      return false;
+    },
+    [requestConfirmation],
+  );
   const { url, navigate, changed } = useCalendarNavigation(canLeave);
   const today = useSyncExternalStore(subscribeToToday, todaySnapshot, () => "");
   const preview = useRef<RecordPreviewHandle>(null),
@@ -625,26 +662,28 @@ export function Calendar() {
       </section>
       {!recordId && creating && (
         <RecordModal
-          eyebrow="Calendar appointment"
+          className="calendar-editor-modal"
+          eyebrow="SCHEDULING"
+          confirmation={confirmation}
           closeLabel="Close event editor"
           titleId="calendar-create-heading"
           onRequestClose={close}
           onAfterClose={restore}
           message={message}
           footer={
-            <>
+            <div className="calendar-footer-actions">
+              <button className="button button-secondary" onClick={close}>
+                Cancel
+              </button>
               <button
                 className="button"
                 type="submit"
                 form="calendar-event-form"
                 disabled={operationBusy}
               >
-                {operationBusy ? "Saving…" : "Create event"}
+                {operationBusy ? "Saving…" : "Create Event"}
               </button>
-              <button className="button button-secondary" onClick={close}>
-                Cancel
-              </button>
-            </>
+            </div>
           }
         >
           <h2
@@ -652,7 +691,7 @@ export function Calendar() {
             className="record-title"
             tabIndex={-1}
           >
-            Add Event
+            New Event
           </h2>
           <EventEditor
             day={selected || today}
@@ -666,6 +705,8 @@ export function Calendar() {
           key={`${eventId}:${mutation}`}
           id={eventId}
           editing={editing}
+          confirmation={confirmation}
+          requestConfirmation={requestConfirmation}
           message={message}
           operationBusy={operationBusy}
           onClose={close}

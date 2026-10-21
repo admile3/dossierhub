@@ -322,8 +322,11 @@ it("creates with the selected date, preserves failed drafts, guards unsaved chan
   fireEvent.change(screen.getByLabelText("Title (required)"), {
     target: { value: "New meeting" },
   });
-  vi.spyOn(window, "confirm").mockReturnValue(false);
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(
+    screen.getByRole("dialog", { name: "Discard changes?" }),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Keep Editing" }));
   expect(screen.getByLabelText("Title (required)")).toHaveValue("New meeting");
   fetcher.mockResolvedValueOnce(response({ error: "Save failed" }, false));
   fireEvent.submit(document.getElementById("calendar-event-form")!);
@@ -339,10 +342,11 @@ it("creates with the selected date, preserves failed drafts, guards unsaved chan
   await screen.findByRole("dialog", { name: "Edited meeting" });
   fireEvent.click(screen.getByRole("button", { name: "Delete event" }));
   expect(
-    screen.getByRole("dialog", { name: "Edited meeting" }),
+    screen.getByRole("dialog", { name: "Delete this event?" }),
   ).toBeInTheDocument();
-  vi.mocked(window.confirm).mockReturnValue(true);
+  fireEvent.click(screen.getByRole("button", { name: "Keep Event" }));
   fireEvent.click(screen.getByRole("button", { name: "Delete event" }));
+  fireEvent.click(screen.getByRole("button", { name: "Delete Event" }));
   await screen.findByRole("dialog", { name: "Wednesday, October 21, 2026" });
   expect(
     fetcher.mock.calls.some(([, options]) => options?.method === "DELETE"),
@@ -356,13 +360,13 @@ it("selects stable registered tag IDs and typed related records without creating
   fireEvent.change(screen.getByLabelText("Title (required)"), {
     target: { value: "Linked meeting" },
   });
+  fireEvent.click(screen.getByText("Organization"));
   const tags = screen.getByRole("combobox", { name: "# Global tags" });
   fireEvent.focus(tags);
   fireEvent.change(tags, { target: { value: "Comm" } });
-  fireEvent.click(await screen.findByRole("option", { name: "Committee" }));
-  fireEvent.click(
-    screen.getByRole("button", { name: "@ Link academic records" }),
-  );
+  fireEvent.click(await screen.findByRole("option", { name: /#\s*Committee/ }));
+  fireEvent.click(screen.getByText("Related Records"));
+  fireEvent.click(screen.getByRole("button", { name: "Link a Record" }));
   fireEvent.click(
     await screen.findByRole("button", { name: "Select record Research paper" }),
   );
@@ -389,10 +393,10 @@ it("guards native editor Back navigation and in-flight saves without losing the 
   fireEvent.change(screen.getByLabelText("Title (required)"), {
     target: { value: "Keep draft" },
   });
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   await act(async () => window.history.back());
-  await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+  await screen.findByRole("dialog", { name: "Discard changes?" });
   await waitFor(() => expect(location.search).toContain("new=1"));
+  fireEvent.click(screen.getByRole("button", { name: "Keep Editing" }));
   expect(screen.getByLabelText("Title (required)")).toHaveValue("Keep draft");
   let release!: (value: ReturnType<typeof response>) => void;
   fetcher.mockImplementationOnce(
@@ -451,4 +455,215 @@ it("keeps a newly saved appointment visible even when native range loading faile
       name: /Calendar appointment.*Durable appointment/,
     }),
   ).not.toBeInTheDocument();
+});
+
+it("keeps optional sections compact, preserves collapsed selections and creates global tags explicitly", async () => {
+  const fetcher = fetches();
+  render(<Calendar />);
+  await ready();
+  fireEvent.click(screen.getByRole("button", { name: "Add Event" }));
+  expect(screen.getByRole("dialog", { name: "New Event" })).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Delete Event" }),
+  ).not.toBeInTheDocument();
+  const organization = screen.getByText("Organization").closest("details")!;
+  expect(organization.open).toBe(false);
+  fireEvent.click(screen.getByText("Organization"));
+  const input = screen.getByRole("combobox", { name: "# Global tags" });
+  fireEvent.change(input, { target: { value: "#NewTag" } });
+  const create = await screen.findByRole("button", {
+    name: "Create “#NewTag”",
+  });
+  expect(
+    fetcher.mock.calls.some(([, options]) => options?.method === "POST"),
+  ).toBe(false);
+  fetcher.mockResolvedValueOnce(
+    response({ id: "N".repeat(20), name: "NewTag", status: "active" }),
+  );
+  fireEvent.click(create);
+  await screen.findByRole("button", { name: "Remove tag NewTag" });
+  fireEvent.click(screen.getByText("Organization"));
+  expect(organization.open).toBe(false);
+  fireEvent.click(screen.getByText("Organization"));
+  expect(
+    screen.getByRole("button", { name: "Remove tag NewTag" }),
+  ).toBeInTheDocument();
+  const creation = fetcher.mock.calls.find(([url]) => url === "/api/tags")!;
+  expect(JSON.parse(creation[1]!.body as string)).toEqual({ name: "NewTag" });
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
+  expect(
+    fetcher.mock.calls.some(
+      ([url, options]) => url === "/api/tags" && options?.method === "DELETE",
+    ),
+  ).toBe(false);
+});
+
+it("saves exact 12-hour times and a searched worldwide timezone using the unchanged canonical contract", async () => {
+  const fetcher = fetches();
+  render(<Calendar />);
+  await ready();
+  fireEvent.click(screen.getByRole("button", { name: "Add Event" }));
+  fireEvent.change(screen.getByLabelText("Title (required)"), {
+    target: { value: "Tokyo meeting" },
+  });
+  fireEvent.click(screen.getByRole("checkbox", { name: "All-day event" }));
+  const start = screen.getByRole("combobox", { name: "Start time" });
+  fireEvent.change(start, { target: { value: "9:07 AM" } });
+  fireEvent.keyDown(start, { key: "Enter" });
+  const end = screen.getByRole("combobox", { name: "End time" });
+  fireEvent.focus(end);
+  fireEvent.change(end, { target: { value: "10:15" } });
+  fireEvent.click(screen.getByRole("option", { name: "10:15 AM" }));
+  const zone = screen.getByRole("combobox", { name: "Timezone" });
+  fireEvent.change(zone, { target: { value: "Tokyo" } });
+  fireEvent.keyDown(zone, { key: "ArrowDown" });
+  fireEvent.keyDown(zone, { key: "Enter" });
+  fireEvent.submit(document.getElementById("calendar-event-form")!);
+  await screen.findByRole("dialog", { name: "Tokyo meeting" });
+  const body = JSON.parse(
+    fetcher.mock.calls.find(([url]) => url === "/api/calendar/events")![1]!
+      .body as string,
+  );
+  expect(body).toMatchObject({
+    startTime: "09:07",
+    endTime: "10:15",
+    timeZone: "Asia/Tokyo",
+    allDay: false,
+  });
+});
+
+it("preserves an existing DST-sensitive event and exposes confirmed deletion in edit mode, retaining drafts on failure", async () => {
+  const fields = calendarEventInputSchema.parse({
+    title: appointment.title,
+    startDate: "2026-11-01",
+    allDay: false,
+    startTime: "01:30",
+    endTime: "02:30",
+    timeZone: "America/New_York",
+  });
+  appointment = { ...appointment, ...fields, ...eventTemporal(fields) };
+  window.history.replaceState({}, "", "/calendar?month=2026-11");
+  const fetcher = fetches();
+  render(<Calendar />);
+  await ready();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: /Calendar appointment.*Committee meeting/,
+    }),
+  );
+  await screen.findByRole("dialog", { name: "Committee meeting" });
+  fireEvent.click(screen.getByRole("button", { name: "Edit event" }));
+  await screen.findByRole("dialog", { name: "Edit Event" });
+  expect(screen.getByRole("combobox", { name: "Start time" })).toHaveValue(
+    "1:30 AM",
+  );
+  expect(
+    (screen.getByRole("combobox", { name: "Timezone" }) as HTMLInputElement)
+      .value,
+  ).toContain("New York");
+  fireEvent.submit(document.getElementById("calendar-event-form")!);
+  await screen.findByRole("dialog", { name: "Committee meeting" });
+  const savedFields = JSON.parse(
+    fetcher.mock.calls.find(([, options]) => options?.method === "PUT")![1]!
+      .body as string,
+  );
+  expect(savedFields).toMatchObject({
+    startTime: "01:30",
+    endTime: "02:30",
+    timeZone: "America/New_York",
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Edit event" }));
+  await screen.findByRole("dialog", { name: "Edit Event" });
+  fireEvent.click(screen.getByRole("button", { name: "Delete Event" }));
+  fireEvent.click(screen.getByRole("button", { name: "Keep Event" }));
+  expect(
+    fetcher.mock.calls.some(([, options]) => options?.method === "DELETE"),
+  ).toBe(false);
+  fireEvent.change(screen.getByLabelText("Title (required)"), {
+    target: { value: "Retain draft" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Delete Event" }));
+  fetcher.mockResolvedValueOnce(response({ error: "Deletion failed" }, false));
+  fireEvent.click(screen.getByRole("button", { name: "Delete Event" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Deletion failed");
+  expect(screen.getByLabelText("Title (required)")).toHaveValue("Retain draft");
+  fireEvent.click(screen.getByRole("button", { name: "Delete Event" }));
+  fireEvent.click(screen.getByRole("button", { name: "Delete Event" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
+});
+
+it("uses one confirmation for Escape, backdrop and Cancel, restoring editor focus and supporting confirmed Back/Forward", async () => {
+  fetches();
+  render(<Calendar />);
+  await ready();
+  fireEvent.click(screen.getByRole("button", { name: "Add Event" }));
+  const title = screen.getByLabelText("Title (required)");
+  title.focus();
+  fireEvent.change(title, { target: { value: "Unsaved title" } });
+  fireEvent(
+    screen.getByRole("dialog"),
+    new Event("cancel", { bubbles: false, cancelable: true }),
+  );
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  fireEvent(
+    screen.getByRole("dialog"),
+    new Event("cancel", { bubbles: false, cancelable: true }),
+  );
+  expect(title).toHaveFocus();
+  fireEvent.click(screen.getByRole("dialog"), { clientX: -10, clientY: -10 });
+  fireEvent.click(screen.getByRole("button", { name: "Keep Editing" }));
+  expect(title).toHaveValue("Unsaved title");
+  await act(async () => window.history.back());
+  await screen.findByRole("dialog", { name: "Discard changes?" });
+  await waitFor(() => expect(location.search).toContain("new=1"));
+  fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
+  await act(async () => window.history.forward());
+  await screen.findByRole("dialog", { name: "New Event" });
+});
+
+it("deduplicates linked records and removes references without mutating their records", async () => {
+  const fetcher = fetches();
+  render(<Calendar />);
+  await ready();
+  fireEvent.click(screen.getByRole("button", { name: "Add Event" }));
+  fireEvent.click(screen.getByText("Related Records"));
+  for (let attempt = 0; attempt < 2; attempt++) {
+    fireEvent.click(screen.getByRole("button", { name: "Link a Record" }));
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Select record Research paper",
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Select record Research paper" }),
+      ).not.toBeInTheDocument(),
+    );
+  }
+  expect(
+    screen.getAllByRole("button", { name: "Remove reference Research paper" }),
+  ).toHaveLength(1);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Remove reference Research paper" }),
+  );
+  expect(
+    screen.queryByRole("button", { name: "Remove reference Research paper" }),
+  ).not.toBeInTheDocument();
+  expect(
+    fetcher.mock.calls.some(
+      ([url, options]) =>
+        url.startsWith("/api/academic-records/") &&
+        !!options?.method &&
+        options.method !== "GET",
+    ),
+  ).toBe(false);
 });

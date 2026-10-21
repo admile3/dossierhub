@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import type { Confirmation } from "@/components/shared/confirmation";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { RecordModal } from "@/features/library/record-modal";
 import { EventEditor } from "./event-editor";
 import { calendarRequest } from "./use-calendar-data";
@@ -21,6 +22,8 @@ export function eventWhen(event: CalendarEvent) {
 }
 export function NativeEventDialog({
   id,
+  confirmation,
+  requestConfirmation,
   editing,
   message,
   operationBusy,
@@ -33,6 +36,8 @@ export function NativeEventDialog({
   onStateChange,
 }: {
   id: string;
+  confirmation?: Confirmation;
+  requestConfirmation: (value: Confirmation) => void;
   editing: boolean;
   message: string;
   operationBusy: boolean;
@@ -48,6 +53,14 @@ export function NativeEventDialog({
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [retry, setRetry] = useState(0);
+  const editorState = useRef({ dirty: false, busy: false });
+  const editorStateChange = useCallback(
+    (value: { dirty: boolean; busy: boolean }) => {
+      editorState.current = value;
+      onStateChange(value);
+    },
+    [onStateChange],
+  );
   const toast = useToast();
   useEffect(() => {
     const controller = new AbortController();
@@ -72,14 +85,9 @@ export function NativeEventDialog({
     };
   }, [busy, editing, onStateChange]);
   async function remove() {
-    if (
-      busy ||
-      !window.confirm(
-        "Delete this calendar event? This cannot be undone. Related academic records will be preserved.",
-      )
-    )
-      return;
+    if (busy || operationBusy) return;
     setBusy(true);
+    onStateChange({ dirty: editorState.current.dirty, busy: true });
     setError("");
     try {
       await calendarRequest(`/api/calendar/events/${id}`, { method: "DELETE" });
@@ -93,50 +101,72 @@ export function NativeEventDialog({
       toast.error("Unable to delete event");
     } finally {
       setBusy(false);
+      onStateChange({ dirty: editorState.current.dirty, busy: false });
     }
+  }
+  function requestDelete() {
+    requestConfirmation({
+      title: "Delete this event?",
+      description: `Delete '${event?.title}' from your calendar? This action cannot be undone.`,
+      confirmLabel: "Delete Event",
+      cancelLabel: "Keep Event",
+      onCancel: () => {},
+      onConfirm: () => void remove(),
+    });
   }
   return (
     <RecordModal
       key={id}
-      eyebrow="Calendar event"
+      className={editing ? "calendar-editor-modal" : ""}
+      eyebrow={editing ? "SCHEDULING" : "Calendar event"}
+      confirmation={confirmation}
       closeLabel="Close event details"
       titleId="calendar-event-heading"
       onRequestClose={onClose}
       onAfterClose={restore}
       message={message}
       footer={
-        <>
+        <div className="calendar-editor-footer">
           {editing && event && (
             <button
-              className="button"
-              form="calendar-event-form"
-              type="submit"
+              className="button button-secondary calendar-danger"
               disabled={busy || operationBusy}
+              onClick={requestDelete}
             >
-              Save event
+              Delete Event
             </button>
           )}
-          <button
-            className="button button-secondary"
-            disabled={busy}
-            onClick={onClose}
-          >
-            Close event
-          </button>
-        </>
+          <div className="calendar-footer-actions">
+            <button
+              className="button button-secondary"
+              disabled={busy || operationBusy}
+              onClick={onClose}
+            >
+              {editing ? "Cancel" : "Close event"}
+            </button>
+            {editing && event && (
+              <button
+                className="button"
+                form="calendar-event-form"
+                type="submit"
+                disabled={busy || operationBusy}
+              >
+                {busy || operationBusy ? "Saving…" : "Save Changes"}
+              </button>
+            )}
+          </div>
+        </div>
       }
     >
       <header className="record-detail-header">
         <div>
-          <p className="library-eyebrow">
-            {editing ? "Edit appointment" : "Event details"}
-          </p>
+          {!editing && <p className="library-eyebrow">Event details</p>}
           <h2
             className="record-title"
             id="calendar-event-heading"
             tabIndex={-1}
           >
-            {event?.title ?? "Calendar event"}
+            {editing ? "Edit Event" : (event?.title ?? "Calendar event")}
           </h2>
         </div>
         {event && !editing && (
@@ -147,7 +177,7 @@ export function NativeEventDialog({
             <button
               className="button button-secondary"
               disabled={busy}
-              onClick={() => void remove()}
+              onClick={requestDelete}
             >
               Delete event
             </button>
@@ -173,7 +203,7 @@ export function NativeEventDialog({
           <EventEditor
             event={event}
             day={event.startDate}
-            onStateChange={onStateChange}
+            onStateChange={editorStateChange}
             onSaved={onSaved}
           />
         ) : (
