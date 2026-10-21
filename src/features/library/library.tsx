@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { Pencil } from "lucide-react";
 import { TagPicker } from "@/features/tags/tag-picker";
 import type { TagLabel } from "@/schemas/tag";
 import { useToast } from "@/components/shared/toast-provider";
@@ -18,7 +19,7 @@ import {
   type AcademicRecord,
   type RecordPage,
 } from "@/schemas/record";
-import { RecordBadges, RecordContent } from "./record-detail";
+import { LocalTimestamp, RecordBadges, RecordContent } from "./record-detail";
 import { RecordForm } from "./record-form";
 import type { RecordCategory } from "./navigation";
 import type { LibrarySort } from "./query";
@@ -635,6 +636,27 @@ export function Library({
           onRequestClose={closeModal}
           onAfterClose={restoreFocus}
           message={modalMessage}
+          footer={
+            <>
+              {!editor && detail ? (
+                <div className="record-footer-timestamps">
+                  <span>
+                    Created: <LocalTimestamp value={detail.createdAt} compact />
+                  </span>
+                  <span>
+                    Updated: <LocalTimestamp value={detail.updatedAt} compact />
+                  </span>
+                </div>
+              ) : (
+                <span className="muted-text text-sm">
+                  Review your changes before closing.
+                </span>
+              )}
+              <button className="button button-secondary" onClick={closeModal}>
+                {editor ? "Close editor" : "Close record"}
+              </button>
+            </>
+          }
         >
           {editor ? (
             <RecordForm
@@ -651,15 +673,15 @@ export function Library({
                 className="record-modal-detail"
               >
                 <header className="record-detail-header">
-                  <div className="min-w-0">
-                    <RecordBadges record={detail} />
+                  <div className="record-title-group">
                     <h2
                       tabIndex={-1}
                       id="record-detail-heading"
-                      className="record-title ui-space-top-sm"
+                      className="record-title"
                     >
                       {detail.title}
                     </h2>
+                    <RecordBadges record={detail} />
                   </div>
                   <div className="record-detail-actions">
                     <button
@@ -672,7 +694,7 @@ export function Library({
                         setModalMessage("");
                       }}
                     >
-                      Edit record
+                      <Pencil size={19} aria-hidden="true" /> Edit record
                     </button>
                     <CopyReferenceLink
                       reference={{ type: "academicRecord", id: detail.id }}
@@ -692,12 +714,6 @@ export function Library({
                   targetId={targetAttachment}
                   onStateChange={onAttachmentState}
                 />
-                <button
-                  className="button button-secondary ui-space-top"
-                  onClick={closeModal}
-                >
-                  Close record
-                </button>
               </section>
             )
           )}

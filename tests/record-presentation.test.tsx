@@ -304,3 +304,35 @@ it("accepts dropped files, deduplicates them, gives drag feedback, and blocks dr
   expect(onChange).toHaveBeenCalledTimes(1);
   expect(screen.getByRole("alert")).toHaveTextContent("25 MB");
 });
+it("keeps registered, archived and legacy labels distinct in the compact view and leaves Details collapsed", () => {
+  render(
+    <RecordContent
+      record={{
+        ...record,
+        resolvedTags: [
+          { id: record.tags[0], name: "Research", status: "archived" },
+          record.resolvedTags![1],
+        ],
+        legacyTags: ["legacy research"],
+      }}
+    />,
+  );
+  expect(
+    within(screen.getByRole("region", { name: "Tags" })).getByText(
+      "Research (archived)",
+    ),
+  ).toBeInTheDocument();
+  expect(
+    within(
+      screen.getByRole("region", { name: "Legacy tag labels (not assigned)" }),
+    ).getByText("legacy research"),
+  ).toBeInTheDocument();
+  expect(
+    within(screen.getByRole("region", { name: "Tags" })).queryByText(
+      "legacy research",
+    ),
+  ).not.toBeInTheDocument();
+  expect(screen.getByText("Details").closest("details")).not.toHaveAttribute(
+    "open",
+  );
+});

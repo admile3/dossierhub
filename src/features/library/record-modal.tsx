@@ -9,12 +9,14 @@ export function RecordModal({
   onAfterClose,
   message,
   children,
+  footer,
 }: {
   titleId: string;
   onRequestClose: () => void;
   onAfterClose: () => void;
   message: string;
   children: ReactNode;
+  footer?: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const restore = useRef(onAfterClose);
@@ -74,7 +76,8 @@ export function RecordModal({
           {message}
         </p>
       )}
-      {children}
+      <div className="record-modal-body">{children}</div>
+      {footer && <footer className="record-modal-footer">{footer}</footer>}
     </dialog>
   );
 }

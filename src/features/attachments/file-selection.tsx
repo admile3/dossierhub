@@ -81,8 +81,10 @@ export function FileSelection({
           size={28}
           aria-hidden="true"
         />
-        <p className="font-semibold">Drag &amp; drop files here.</p>
-        <p className="muted-text text-sm">or choose files from your device</p>
+        <div className="file-dropzone-copy">
+          <p className="font-semibold">Drag &amp; drop files here.</p>
+          <p className="muted-text text-sm">or choose files from your device</p>
+        </div>
         <button
           className="button button-secondary"
           type="button"
@@ -110,7 +112,10 @@ export function FileSelection({
             event.target.value = "";
           }}
         />
-        <span id={`${id}-guidance`} className="muted-text text-sm">
+        <span
+          id={`${id}-guidance`}
+          className="file-type-guidance muted-text text-sm"
+        >
           PDF, DOCX, PPTX, PNG or JPEG · Up to 25 MB each
         </span>
       </div>

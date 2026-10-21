@@ -1,6 +1,13 @@
 "use client";
-import { FileText, Image as ImageIcon } from "lucide-react";
+import {
+  FileText,
+  Image as ImageIcon,
+  Paperclip,
+  Eye,
+  Download,
+} from "lucide-react";
 import { AttachmentMore } from "./attachment-more";
+import { LocalTimestamp } from "@/features/library/record-detail";
 import { FileSelection, fileSize } from "./file-selection";
 import { uploadEvidence } from "./upload-files";
 import { CopyReferenceLink } from "@/features/references/copy-reference-link";
@@ -179,16 +186,22 @@ export function Attachments({
   }
   return (
     <section
-      className="ui-section-divider border-t"
+      className="record-evidence ui-section-divider border-t"
       style={{ borderColor: "var(--border)" }}
       aria-labelledby="attachments-heading"
     >
-      <h3 id="attachments-heading" className="text-lg font-semibold">
-        Supporting documents and evidence
-      </h3>
-      <p className="muted-text ui-message text-sm">
-        Private files for this record. PDF, DOCX, PPTX, PNG, and JPEG; maximum
-        25 MB per file. Archiving a record preserves its attachments.
+      <div className="record-evidence-heading">
+        <h3 id="attachments-heading" className="text-lg font-semibold">
+          <Paperclip size={24} aria-hidden="true" /> Supporting documents and
+          evidence
+        </h3>
+        <p className="muted-text text-sm">
+          PDF, DOCX, PPTX, PNG, and JPEG; maximum 25 MB per file.
+        </p>
+      </div>
+      <p className="sr-only">
+        Private files for this record. Archiving a record preserves its
+        attachments.
       </p>
       <form onSubmit={upload}>
         <fieldset
@@ -200,7 +213,7 @@ export function Attachments({
             onChange={setFiles}
             disabled={busy || loading}
           />
-          <div>
+          <div className="evidence-upload-submit">
             <button className="button" type="submit">
               Upload files
             </button>
@@ -248,11 +261,19 @@ export function Attachments({
           >
             <div className="document-row-content">
               <div className="document-row-heading">
-                <span className="document-icon" aria-hidden="true">
+                <span
+                  className={`document-icon${item.mime === "application/pdf" ? " document-icon-pdf" : ""}`}
+                  aria-hidden="true"
+                >
                   {item.mime.startsWith("image/") ? (
                     <ImageIcon size={22} />
                   ) : (
-                    <FileText size={22} />
+                    <>
+                      <FileText size={28} />
+                      {item.mime === "application/pdf" && (
+                        <span className="document-format-label">PDF</span>
+                      )}
+                    </>
                   )}
                 </span>
                 <h4
@@ -272,9 +293,10 @@ export function Attachments({
                 <p className="muted-text text-sm">Linked supporting document</p>
               )}
               <p className="muted-text mt-1 text-sm break-words">
-                {item.filename} ·{" "}
+                {item.filename !== item.displayName && <>{item.filename} · </>}
                 {item.filename.split(".").at(-1)?.toUpperCase()} ·{" "}
-                {fileSize(item.size)}
+                {fileSize(item.size)} · Uploaded{" "}
+                <LocalTimestamp value={item.createdAt} compact />
               </p>
               {item.error && (
                 <p className="auth-error mt-2 text-sm">{item.error}</p>
@@ -339,7 +361,8 @@ export function Attachments({
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        View<span className="sr-only"> {item.displayName}</span>
+                        <Eye size={18} aria-hidden="true" /> View
+                        <span className="sr-only"> {item.displayName}</span>
                       </a>
                     )}
                     <a
@@ -348,7 +371,7 @@ export function Attachments({
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      Download
+                      <Download size={18} aria-hidden="true" /> Download
                       <span className="sr-only"> {item.displayName}</span>
                     </a>
                     <CopyReferenceLink

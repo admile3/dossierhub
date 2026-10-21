@@ -1,4 +1,12 @@
 "use client";
+import {
+  CalendarDays,
+  Building2,
+  Users,
+  Tag,
+  Tags,
+  ChevronRight,
+} from "lucide-react";
 import { useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
 import { recordCategories, type AcademicRecord } from "@/schemas/record";
@@ -51,7 +59,13 @@ export function RecordBadges({ record }: { record: AcademicRecord }) {
   );
 }
 const subscribe = () => () => {};
-export function LocalTimestamp({ value }: { value?: string | null }) {
+export function LocalTimestamp({
+  value,
+  compact = false,
+}: {
+  value?: string | null;
+  compact?: boolean;
+}) {
   const hydrated = useSyncExternalStore(
     subscribe,
     () => true,
@@ -65,11 +79,15 @@ export function LocalTimestamp({ value }: { value?: string | null }) {
       {hydrated
         ? new Intl.DateTimeFormat(undefined, {
             year: "numeric",
-            month: "long",
+            month: compact ? "short" : "long",
             day: "numeric",
-            hour: "numeric",
-            minute: "2-digit",
-            timeZoneName: "short",
+            ...(!compact
+              ? {
+                  hour: "numeric" as const,
+                  minute: "2-digit" as const,
+                  timeZoneName: "short" as const,
+                }
+              : {}),
           }).format(date)
         : "Loading local time…"}
     </time>
@@ -78,41 +96,33 @@ export function LocalTimestamp({ value }: { value?: string | null }) {
 export function RecordContent({ record }: { record: AcademicRecord }) {
   return (
     <>
-      <dl className="record-metadata ui-space-top">
+      <dl className="record-metadata record-overview">
+        {(
+          [
+            ["Accomplishment date", record.accomplishmentDate],
+            ["Start date", record.startDate],
+            ["End date", record.endDate],
+          ] as const
+        ).map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>
+              <CalendarDays size={20} aria-hidden="true" />
+              {value ? (
+                <time dateTime={value}>{readableDate(value)}</time>
+              ) : (
+                <span className="muted-text">Not provided</span>
+              )}
+            </dd>
+          </div>
+        ))}
         <div>
-          <dt>Accomplishment date</dt>
+          <dt>Organization / venue</dt>
           <dd>
-            <time dateTime={record.accomplishmentDate}>
-              {readableDate(record.accomplishmentDate)}
-            </time>
+            <Building2 size={20} aria-hidden="true" />
+            <span>{record.organization || "Not provided"}</span>
           </dd>
         </div>
-        {record.startDate && (
-          <div>
-            <dt>Start date</dt>
-            <dd>
-              <time dateTime={record.startDate}>
-                {readableDate(record.startDate)}
-              </time>
-            </dd>
-          </div>
-        )}
-        {record.endDate && (
-          <div>
-            <dt>End date</dt>
-            <dd>
-              <time dateTime={record.endDate}>
-                {readableDate(record.endDate)}
-              </time>
-            </dd>
-          </div>
-        )}
-        {record.organization && (
-          <div>
-            <dt>Organization / venue</dt>
-            <dd>{record.organization}</dd>
-          </div>
-        )}
       </dl>
       {record.description && (
         <section className="record-section" aria-label="Description">
@@ -122,37 +132,65 @@ export function RecordContent({ record }: { record: AcademicRecord }) {
           </p>
         </section>
       )}
-      {(
-        [
-          ["Contributors", record.collaborators],
-          [
-            "Tags",
-            (
-              record.resolvedTags ??
-              record.tags.map(() => ({
-                name: "Unavailable tag",
-                status: "unavailable",
-              }))
-            ).map(
-              (tag) =>
-                `${tag.name}${tag.status === "archived" ? " (archived)" : ""}`,
-            ),
-          ],
-          ["Legacy tag labels (not assigned)", record.legacyTags ?? []],
-        ] as const
-      ).map(
-        ([label, values]) =>
-          values.length > 0 && (
-            <section key={label} className="record-section" aria-label={label}>
-              <h3>{label}</h3>
-              <ul className="record-chips">
-                {values.map((value, index) => (
-                  <li key={`${index}-${value}`}>{value}</li>
-                ))}
-              </ul>
-            </section>
-          ),
-      )}
+      <div className="record-chip-columns">
+        <section className="record-chip-column" aria-label="Contributors">
+          <h3>
+            <Users size={21} aria-hidden="true" />
+            Contributors
+          </h3>
+          {record.collaborators.length ? (
+            <ul className="record-chips">
+              {record.collaborators.map((name, index) => (
+                <li key={`${index}-${name}`}>{name}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted-text text-sm">None added.</p>
+          )}
+        </section>
+        <section className="record-chip-column" aria-label="Tags">
+          <h3>
+            <Tag size={21} aria-hidden="true" />
+            Tags
+          </h3>
+          {record.tags.length ? (
+            <ul className="record-chips">
+              {(
+                record.resolvedTags ??
+                record.tags.map(() => ({
+                  name: "Unavailable tag",
+                  status: "unavailable",
+                }))
+              ).map((tag, index) => (
+                <li key={index}>
+                  {tag.name}
+                  {tag.status === "archived" ? " (archived)" : ""}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted-text text-sm">No tags assigned.</p>
+          )}
+        </section>
+        {!!record.legacyTags?.length && (
+          <section
+            className="record-chip-column legacy-labels"
+            aria-label="Legacy tag labels (not assigned)"
+          >
+            <h3>
+              <Tags size={21} aria-hidden="true" />
+              <span>
+                Legacy tag labels <small>(not assigned)</small>
+              </span>
+            </h3>
+            <ul className="record-chips">
+              {record.legacyTags.map((name, index) => (
+                <li key={`${index}-${name}`}>{name}</li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
       {record.externalUrl && (
         <section className="record-section" aria-label="External reference">
           <h3>External reference</h3>
@@ -172,7 +210,15 @@ export function RecordContent({ record }: { record: AcademicRecord }) {
         </p>
       )}
       <details className="record-technical">
-        <summary>Details</summary>
+        <summary>
+          <ChevronRight
+            className="record-details-chevron"
+            size={18}
+            aria-hidden="true"
+          />
+          <span>Details</span>
+          <span className="record-details-hint"> (click to expand)</span>
+        </summary>
         <dl className="record-metadata ui-space-top-sm">
           <div>
             <dt>Created (local time)</dt>

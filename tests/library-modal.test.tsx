@@ -190,3 +190,25 @@ it("cancels Back navigation without losing the draft, then allows a confirmed Ba
   );
   expect(location.search).toBe("");
 });
+it("keeps view/editor close controls outside the scrolling body and uses the same guarded dismissal", async () => {
+  mount();
+  fireEvent.click(screen.getByRole("button", { name: `View ${record.title}` }));
+  const dialog = await screen.findByRole("dialog", { name: record.title });
+  const footer = dialog.querySelector(".record-modal-footer")!;
+  expect(footer.closest(".record-modal-body")).toBeNull();
+  expect(
+    within(footer as HTMLElement).getByRole("button", { name: "Close record" }),
+  ).toBeInTheDocument();
+  expect(footer).toHaveTextContent("Created:");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Edit record" }));
+  expect(
+    within(dialog).getByRole("button", { name: "Close editor" }),
+  ).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Title (required)"), {
+    target: { value: "Unsaved" },
+  });
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  fireEvent.click(screen.getByRole("button", { name: "Close editor" }));
+  expect(confirm).toHaveBeenCalled();
+  expect(screen.getByLabelText("Title (required)")).toHaveValue("Unsaved");
+});
