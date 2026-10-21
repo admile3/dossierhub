@@ -15,22 +15,38 @@ export function readableDate(value: string) {
       }).format(date)
     : value;
 }
+export function RecordStatusBadge({
+  status,
+}: {
+  status: AcademicRecord["status"];
+}) {
+  return (
+    <span className={`record-badge record-status-${status}`}>
+      {status === "active" ? "Active" : "Archived"}
+    </span>
+  );
+}
+export function RecordCategoryBadge({
+  category,
+}: {
+  category: AcademicRecord["category"];
+}) {
+  return (
+    <span
+      className="record-badge record-category"
+      style={
+        { "--category-accent": `var(--category-${category})` } as CSSProperties
+      }
+    >
+      {recordCategories[category]}
+    </span>
+  );
+}
 export function RecordBadges({ record }: { record: AcademicRecord }) {
   return (
     <div className="record-badges">
-      <span className={`record-badge record-status-${record.status}`}>
-        {record.status === "active" ? "Active" : "Archived"}
-      </span>
-      <span
-        className="record-badge record-category"
-        style={
-          {
-            "--category-accent": `var(--category-${record.category})`,
-          } as CSSProperties
-        }
-      >
-        {recordCategories[record.category]}
-      </span>
+      <RecordStatusBadge status={record.status} />
+      <RecordCategoryBadge category={record.category} />
     </div>
   );
 }

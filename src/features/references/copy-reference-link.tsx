@@ -6,9 +6,13 @@ import { referenceHref, type ItemReference } from "@/schemas/reference";
 export function CopyReferenceLink({
   reference,
   title,
+  iconOnly = false,
+  disabled = false,
 }: {
   reference: ItemReference;
   title: string;
+  iconOnly?: boolean;
+  disabled?: boolean;
 }) {
   const [notice, setNotice] = useState("");
   const [fallback, setFallback] = useState("");
@@ -18,7 +22,9 @@ export function CopyReferenceLink({
     <div className="reference-copy">
       <button
         type="button"
-        className="button button-secondary reference-inline"
+        className={`button button-secondary reference-inline${iconOnly ? " directory-icon-button" : ""}`}
+        disabled={disabled}
+        title={`Copy link to ${title}`}
         aria-label={`Copy link to ${title}`}
         onClick={async () => {
           const url = new URL(referenceHref(reference), window.location.origin)
@@ -35,9 +41,9 @@ export function CopyReferenceLink({
       >
         {" "}
         <LinkIcon size={16} aria-hidden="true" />
-        Copy link
+        <span className={iconOnly ? "sr-only" : undefined}>Copy link</span>
       </button>
-      <span role="status" className="text-sm">
+      <span role="status" className={iconOnly ? "sr-only" : "text-sm"}>
         {notice}
       </span>
       {fallback && (

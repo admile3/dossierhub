@@ -1,4 +1,5 @@
 "use client";
+import { RecordDirectory } from "./record-directory";
 import { CopyReferenceLink } from "@/features/references/copy-reference-link";
 import { LibraryHeader } from "./library-header";
 import { LibrarySummaryCards, type LibrarySummary } from "./library-summary";
@@ -13,7 +14,7 @@ import {
   type AcademicRecord,
   type RecordPage,
 } from "@/schemas/record";
-import { RecordBadges, RecordContent, readableDate } from "./record-detail";
+import { RecordBadges, RecordContent } from "./record-detail";
 import { RecordForm } from "./record-form";
 import type { RecordCategory } from "./navigation";
 import type { LibrarySort } from "./query";
@@ -304,6 +305,9 @@ export function Library({
         throw new Error(result.error ?? "Unable to change record status.");
       setDetail(null);
       await load();
+      document
+        .getElementById("library-records-heading")
+        ?.focus({ preventScroll: true });
       void refreshSummary();
       setNotice(
         target === "archived"
@@ -542,54 +546,13 @@ export function Library({
             </p>
           </div>
         ) : (
-          <ul className="grid min-w-0 grid-cols-1 ui-grid">
-            {records.map((record) => (
-              <li key={record.id} className="library-record-row">
-                <div className="flex flex-wrap items-start justify-between ui-grid">
-                  <div className="min-w-0">
-                    <h3 className="text-lg font-semibold break-words">
-                      <button
-                        className="library-record-title"
-                        disabled={busy || !!editor}
-                        onClick={() => void view(record, false)}
-                      >
-                        {record.title}
-                      </button>
-                    </h3>
-                    <div className="muted-text mt-1 text-sm">
-                      <RecordBadges record={record} />
-                      <time dateTime={record.accomplishmentDate}>
-                        {readableDate(record.accomplishmentDate)}
-                      </time>
-                    </div>
-                    {record.organization && (
-                      <p className="mt-2 break-words">{record.organization}</p>
-                    )}
-                  </div>
-                  <div
-                    className="flex flex-wrap ui-tight"
-                    aria-label={`Actions for ${record.title}`}
-                  >
-                    <button
-                      className="button button-secondary"
-                      disabled={busy || !!editor}
-                      onClick={() => void view(record, true)}
-                    >
-                      Edit<span className="sr-only"> {record.title}</span>
-                    </button>
-                    <button
-                      className="button button-secondary"
-                      disabled={busy || !!editor}
-                      onClick={() => void changeStatus(record)}
-                    >
-                      {record.status === "active" ? "Archive" : "Restore"}
-                      <span className="sr-only"> {record.title}</span>
-                    </button>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <RecordDirectory
+            page={page}
+            disabled={busy || !!editor}
+            onView={(record) => void view(record, false)}
+            onEdit={(record) => void view(record, true)}
+            onStatus={(record) => void changeStatus(record)}
+          />
         )}
       </section>
       <nav className="flex flex-wrap ui-inline" aria-label="Record pages">

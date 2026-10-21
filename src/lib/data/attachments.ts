@@ -1,5 +1,4 @@
 import "server-only";
-import { z } from "zod";
 import { randomBytes } from "node:crypto";
 import { FieldPath, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { readAcademicRecord } from "./academic-records";
@@ -13,7 +12,7 @@ import {
 } from "@/lib/files/lifecycle";
 import {
   attachmentIdSchema,
-  attachmentNameSchema,
+  readyAttachmentReferenceSchema,
   uploadAttachmentSchema,
   renameAttachmentSchema,
   attachmentTypes,
@@ -99,23 +98,14 @@ export async function readAttachmentReference(
     )
   )
     return { record, attachment: null };
-  const fields = z
-    .object({
-      displayName: attachmentNameSchema,
-      filename: attachmentNameSchema,
-      size: z.number().int().min(1).max(MAX_ATTACHMENT_BYTES),
-      mime: z.enum(Object.values(attachmentTypes)),
-      state: z.literal("ready"),
-      version: z.literal(1),
-    })
-    .safeParse({
-      displayName: data.displayName,
-      filename: data.filename,
-      size: data.size,
-      mime: data.mime,
-      state: data.state,
-      version: data.version,
-    });
+  const fields = readyAttachmentReferenceSchema.safeParse({
+    displayName: data.displayName,
+    filename: data.filename,
+    size: data.size,
+    mime: data.mime,
+    state: data.state,
+    version: data.version,
+  });
   if (!fields.success)
     throw new Error("Stored attachment metadata is invalid.");
   const attachment: Attachment = {

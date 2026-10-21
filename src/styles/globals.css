@@ -1652,3 +1652,195 @@ body:has(.appearance-dialog[open]) {
 .library-status:empty {
   display: none;
 }
+
+/* Compact Library statistics and directory; module controls/modal styling stay unchanged. */
+.academic-shell .library-summary-card {
+  padding: var(--space-grid);
+  align-items: center;
+  gap: var(--space-inline);
+}
+.library-summary-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: var(--radius);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 9%, var(--surface));
+}
+.library-summary-card h2 {
+  font-family: var(--font-workspace);
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+.library-summary-number {
+  font-size: 1.65rem;
+  line-height: 1.2;
+  margin-block: 0.15rem;
+}
+.library-summary-card .muted-text {
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+.record-directory-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  text-align: left;
+}
+.record-directory-table th,
+.record-directory-table td {
+  padding: var(--space-inline) 0.5rem;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.record-directory-table thead th {
+  color: var(--muted);
+  font-family: var(--font-workspace);
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+}
+.record-directory-table thead th:nth-child(2) {
+  width: 18%;
+}
+.record-directory-table thead th:nth-child(3) {
+  width: 18%;
+}
+.record-directory-table thead th:nth-child(4) {
+  width: 100px;
+}
+.record-directory-table thead th:nth-child(5) {
+  width: 182px;
+}
+.record-directory-table tbody tr + tr {
+  border-top: 1px solid var(--border);
+}
+.record-directory-table tbody tr:focus-within {
+  background: var(--background);
+}
+.record-directory-table .library-record-title {
+  font: inherit;
+  font-weight: 600;
+  color: var(--primary);
+}
+.record-directory-table .library-record-title::after {
+  content: none;
+}
+.directory-record-name {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.directory-evidence {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--primary);
+}
+.directory-title-cell {
+  font-weight: 600;
+}
+.directory-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.25rem;
+}
+.academic-shell .directory-icon-button,
+.directory-actions .attachment-more summary {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0.4rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+}
+.directory-actions-heading {
+  text-align: right;
+}
+.directory-actions .reference-copy {
+  position: relative;
+}
+.directory-actions .reference-copy .form-field {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 25;
+  width: min(20rem, calc(100vw - 3rem));
+  padding: var(--space-inline);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+@media (hover: hover) {
+  .record-directory-table tbody tr:hover {
+    background: var(--background);
+  }
+}
+@media (max-width: 1100px) {
+  .record-directory-table,
+  .record-directory-table tbody {
+    display: block;
+  }
+  .record-directory-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .record-directory-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    padding-block: var(--space-tight);
+    gap: var(--space-tight);
+  }
+  .record-directory-table th,
+  .record-directory-table td {
+    display: block;
+    padding: 0.25rem;
+  }
+  .record-directory-table .directory-title-cell {
+    grid-column: 1 / -1;
+  }
+  .record-directory-table td[data-label="Actions"] {
+    grid-column: 1 / -1;
+  }
+  .record-directory-table td[data-label="Date"]::before {
+    content: "Date: ";
+    color: var(--muted);
+  }
+  .directory-actions {
+    justify-content: flex-start;
+  }
+  .academic-shell .directory-icon-button,
+  .directory-actions .attachment-more summary {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+  }
+  .directory-actions .reference-copy .form-field {
+    right: auto;
+    left: -6rem;
+  }
+}
+@media (min-width: 360px) and (max-width: 1100px) {
+  .record-directory-table tbody tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .record-directory-table td[data-label="Actions"] {
+    grid-column: 2;
+  }
+}
+
+.record-directory-table .record-status-active,
+.record-directory-table .record-status-archived {
+  white-space: nowrap;
+}

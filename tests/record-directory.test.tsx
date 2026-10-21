@@ -1,0 +1,124 @@
+// @vitest-environment jsdom
+import { afterEach, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import "@testing-library/jest-dom/vitest";
+import { RecordDirectory } from "@/features/library/record-directory";
+import type { AcademicRecord } from "@/schemas/record";
+const record = {
+  id: "A".repeat(20),
+  title: "Research paper",
+  category: "research",
+  status: "active",
+  accomplishmentDate: "2026-10-20",
+} as AcademicRecord;
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+it("has labeled columns, a verified evidence indicator, and independent accessible record actions", () => {
+  const onView = vi.fn(),
+    onEdit = vi.fn(),
+    onStatus = vi.fn();
+  render(
+    <RecordDirectory
+      page={{
+        records: [record],
+        nextCursor: null,
+        evidencePresence: { [record.id]: true },
+      }}
+      disabled={false}
+      onView={onView}
+      onEdit={onEdit}
+      onStatus={onStatus}
+    />,
+  );
+  expect(
+    screen.getAllByRole("columnheader").map((th) => th.textContent),
+  ).toEqual(["Record", "Category", "Date", "Status", "Actions"]);
+  expect(
+    screen.getByRole("img", { name: "Available supporting documents" }),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Research paper" }));
+  fireEvent.click(screen.getByRole("button", { name: "View Research paper" }));
+  fireEvent.click(screen.getByRole("button", { name: "Edit Research paper" }));
+  expect(onView).toHaveBeenCalledTimes(2);
+  expect(onEdit).toHaveBeenCalledWith(record);
+  fireEvent.click(screen.getByLabelText("More actions for Research paper"));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Archive Research paper" }),
+  );
+  expect(onStatus).toHaveBeenCalledWith(record);
+  expect(onView).toHaveBeenCalledTimes(2);
+  expect(
+    screen.getByRole("button", { name: "Copy link to Research paper" }),
+  ).toHaveAttribute("title", "Copy link to Research paper");
+  expect(
+    screen.queryByRole("button", { name: /Download/ }),
+  ).not.toBeInTheDocument();
+});
+it("keeps unknown presence honest and restores archived records through the same disclosure", () => {
+  const onStatus = vi.fn();
+  render(
+    <RecordDirectory
+      page={{
+        records: [{ ...record, status: "archived" }],
+        nextCursor: null,
+        evidencePresence: { [record.id]: null },
+      }}
+      disabled={false}
+      onView={vi.fn()}
+      onEdit={vi.fn()}
+      onStatus={onStatus}
+    />,
+  );
+  expect(
+    screen.queryByRole("img", { name: "Available supporting documents" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByText(/availability not checked or unavailable/),
+  ).toHaveClass("sr-only");
+  fireEvent.click(screen.getByLabelText("More actions for Research paper"));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Restore Research paper" }),
+  );
+  expect(onStatus).toHaveBeenCalled();
+});
+it("copies the stable record URL without opening the record", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  const descriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText },
+  });
+  try {
+    const onView = vi.fn();
+    render(
+      <RecordDirectory
+        page={{ records: [record], nextCursor: null }}
+        disabled={false}
+        onView={onView}
+        onEdit={vi.fn()}
+        onStatus={vi.fn()}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Copy link to Research paper" }),
+    );
+    expect(writeText).toHaveBeenCalledWith(
+      new URL(`/library?record=${record.id}`, location.origin).href,
+    );
+    expect(onView).not.toHaveBeenCalled();
+    expect(within(screen.getByRole("table")).getByRole("status")).toHaveClass(
+      "sr-only",
+    );
+  } finally {
+    if (descriptor) Object.defineProperty(navigator, "clipboard", descriptor);
+    else Reflect.deleteProperty(navigator, "clipboard");
+  }
+});

@@ -25,18 +25,24 @@ export function LibrarySummaryCards({
             label: "Supporting Documents",
             value: null,
             icon: Paperclip,
-            note: "Account-wide count not yet available",
+            note: "Count not yet available.",
           },
         ] as const
       ).map(({ label, value, icon: Icon, note }) => (
         <div className="surface-card library-summary-card" key={label}>
-          <Icon size={21} aria-hidden="true" />
+          <span className="library-summary-icon">
+            <Icon size={25} aria-hidden="true" />
+          </span>
           <div>
             <h2>{label}</h2>
             <p className="library-summary-number">
-              {value === null || value === undefined
-                ? "Unavailable"
-                : value.toLocaleString("en")}
+              {value === null || value === undefined ? (
+                <span role="img" aria-label="Count unavailable">
+                  —
+                </span>
+              ) : (
+                value.toLocaleString("en")
+              )}
             </p>
             <p className="muted-text text-sm">{note}</p>
           </div>

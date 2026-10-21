@@ -57,7 +57,7 @@ describe("academic library UI", () => {
     });
     expect(fetcher).not.toHaveBeenCalled();
     expect(
-      screen.getByRole("heading", { name: "Ocean paper" }),
+      screen.getByRole("button", { name: "Ocean paper" }),
     ).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Category"), {
       target: { value: "teaching" },
@@ -179,12 +179,12 @@ describe("academic library UI", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     expect(
-      await screen.findByRole("heading", { name: "Next record" }),
+      await screen.findByRole("button", { name: "Next record" }),
     ).toBeInTheDocument();
     expect(fetcher.mock.calls[0][0]).toContain(`cursor=${record.id}`);
     fireEvent.click(screen.getByRole("button", { name: "Previous page" }));
     expect(
-      await screen.findByRole("heading", { name: "Ocean paper" }),
+      await screen.findByRole("button", { name: "Ocean paper" }),
     ).toBeInTheDocument();
     expect(fetcher.mock.calls[1][0]).not.toContain("cursor");
   });
@@ -209,6 +209,7 @@ describe("academic library UI", () => {
     await screen.findByText(
       "Record archived. You can restore it in the archived view.",
     );
+    expect(screen.getByRole("heading", { name: "Your records" })).toHaveFocus();
     expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({
       status: "archived",
     });
@@ -255,7 +256,7 @@ describe("academic library UI", () => {
       "Please sign in",
     );
     expect(
-      screen.getByRole("heading", { name: "Ocean paper" }),
+      screen.getByRole("button", { name: "Ocean paper" }),
     ).toBeInTheDocument();
   });
   it("does not claim an empty search segment is a complete no-results response", async () => {
@@ -281,7 +282,7 @@ describe("academic library UI", () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Continue search" }));
     expect(
-      await screen.findByRole("heading", { name: "Ocean paper" }),
+      await screen.findByRole("button", { name: "Ocean paper" }),
     ).toBeInTheDocument();
     expect(fetcher.mock.calls[1][0]).toContain("cursor=continuation");
     expect(fetcher.mock.calls[1][0]).toContain("keyword=ocean");
@@ -375,7 +376,7 @@ describe("academic library UI", () => {
       target: { value: "ocean" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Search" }));
-    await screen.findByRole("heading", { name: "Ocean paper" });
+    await screen.findByRole("button", { name: "Ocean paper" });
     fireEvent.click(screen.getByRole("button", { name: "Continue search" }));
     expect(
       await screen.findByText("No matches in this search segment"),

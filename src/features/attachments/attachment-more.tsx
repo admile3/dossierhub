@@ -36,7 +36,10 @@ export function AttachmentMore({
   }, []);
   return (
     <details ref={ref} className="attachment-more">
-      <summary aria-label={`More actions for ${title}`}>
+      <summary
+        aria-label={`More actions for ${title}`}
+        title={`More actions for ${title}`}
+      >
         <MoreHorizontal size={20} aria-hidden="true" />
       </summary>
       <div className="attachment-more-actions">{children}</div>

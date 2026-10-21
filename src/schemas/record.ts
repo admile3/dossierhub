@@ -114,4 +114,6 @@ export type RecordPage = {
   records: AcademicRecord[];
   nextCursor: string | null;
   scanned?: number;
+  /** Read-only current-page metadata, never persisted on academic records. */
+  evidencePresence?: Record<string, boolean | null>;
 };

@@ -64,7 +64,9 @@ it("places Add in the module header, shows authorized global counts, and keeps t
   const summary = screen.getByRole("region", { name: "Library summary" });
   expect(within(summary).getByText("103")).toBeInTheDocument();
   expect(within(summary).getByText("82")).toBeInTheDocument();
-  expect(within(summary).getByText("Unavailable")).toBeInTheDocument();
+  expect(
+    within(summary).getByLabelText("Count unavailable"),
+  ).toBeInTheDocument();
   expect(
     screen.getByRole("button", { name: "Add Record" }).closest("header"),
   ).toHaveClass("library-module-header");

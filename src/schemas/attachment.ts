@@ -53,3 +53,13 @@ export type Attachment = {
   createdAt: string;
   error: string | null;
 };
+
+/** Existing ready metadata contract, shared by reference resolution and directory presence. */
+export const readyAttachmentReferenceSchema = z.object({
+  displayName: attachmentNameSchema,
+  filename: attachmentNameSchema,
+  size: z.number().int().min(1).max(MAX_ATTACHMENT_BYTES),
+  mime: z.enum(Object.values(attachmentTypes)),
+  state: z.literal("ready"),
+  version: z.literal(1),
+});

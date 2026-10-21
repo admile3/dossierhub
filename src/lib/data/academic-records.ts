@@ -1,4 +1,5 @@
 import "server-only";
+import { recordEvidencePresence } from "./record-evidence";
 import {
   FieldPath,
   FieldValue,
@@ -128,6 +129,9 @@ export async function listAcademicRecords(input: unknown) {
           )
         : null,
     ...(query.keyword ? { scanned: inspected } : {}),
+    ...(records.length
+      ? { evidencePresence: await recordEvidencePresence(uid, records) }
+      : {}),
   };
 }
 export async function readAcademicRecord(id: unknown) {
