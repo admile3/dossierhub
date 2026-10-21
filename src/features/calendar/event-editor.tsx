@@ -1,5 +1,5 @@
 "use client";
-import { FileText, X } from "lucide-react";
+import { FileText, Plus, X } from "lucide-react";
 import { TimeChoice, TimezoneChoice } from "./scheduling-controls";
 import { useEffect, useRef, useState } from "react";
 import { TagPicker } from "@/features/tags/tag-picker";
@@ -35,11 +35,17 @@ export function EventEditor({
   const [related, setRelated] = useState<
     (
       | AvailableReference
-      | { ref: { type: "academicRecord"; id: string }; title: string }
+      | {
+          ref: { type: "academicRecord"; id: string };
+          title: string;
+          status?: string;
+        }
     )[]
   >(
     (event?.relatedRecords ?? []).map((ref) => ({
       ref,
+      status: event?.resolvedRecords?.find((item) => item.ref.id === ref.id)
+        ?.status,
       title:
         event?.resolvedRecords?.find(
           (item) =>
@@ -56,6 +62,8 @@ export function EventEditor({
   const [workspaceId, setWorkspaceId] = useState(event?.workspaceId ?? "");
   const [tagBusy, setTagBusy] = useState(false);
   const [startDate, setStartDate] = useState(event?.startDate ?? day);
+  const [endDate, setEndDate] = useState(event?.endDate ?? "");
+  const dateRange = useRef<HTMLDetailsElement>(null);
   const organization = useRef<HTMLDetailsElement>(null),
     references = useRef<HTMLDetailsElement>(null);
   const [picking, setPicking] = useState(false);
@@ -77,6 +85,12 @@ export function EventEditor({
     });
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
+        if (
+          (issue.path[0] === "endDate" ||
+            (issue.path[0] === "startDate" && endDate)) &&
+          dateRange.current
+        )
+          dateRange.current.open = true;
         if (
           ["workspaceId", "tags"].includes(String(issue.path[0])) &&
           organization.current
@@ -128,6 +142,7 @@ export function EventEditor({
               name="title"
               required
               maxLength={300}
+              placeholder="e.g., Committee Meeting"
               defaultValue={event?.title ?? ""}
               autoFocus
             />
@@ -135,13 +150,26 @@ export function EventEditor({
           <label className="calendar-field-wide calendar-all-day">
             <input
               type="checkbox"
+              aria-label="All-day event"
               checked={allDay}
               onChange={(e) => setAllDay(e.target.checked)}
             />
-            All-day event
+            <span className="calendar-switch-track" aria-hidden="true" />
+            <span>
+              All-day event
+              <small className="muted-text">
+                {allDay
+                  ? "Lasts the entire day, without a specific time."
+                  : "Specify start and end times for this event."}
+              </small>
+            </span>
           </label>
-          <div className="form-field">
-            <label htmlFor="event-start">Start date (required)</label>
+          <div
+            className={allDay ? "form-field calendar-field-wide" : "form-field"}
+          >
+            <label htmlFor="event-start">
+              {allDay ? "Date (required)" : "Start date (required)"}
+            </label>
             <input
               id="event-start"
               name="startDate"
@@ -151,19 +179,47 @@ export function EventEditor({
               onChange={(e) => setStartDate(e.target.value)}
             />
           </div>
-          <div className="form-field">
-            <label htmlFor="event-end">
-              {allDay
-                ? "Last day (inclusive, optional)"
-                : "End date (optional)"}
-            </label>
-            <input
-              id="event-end"
-              name="endDate"
-              type="date"
-              defaultValue={event?.endDate ?? ""}
-            />
-          </div>
+          {allDay ? (
+            <details
+              className="calendar-field-wide calendar-date-range"
+              ref={dateRange}
+              open={!!event?.endDate}
+            >
+              <summary>End date (optional)</summary>{" "}
+              <div className="form-field">
+                <label htmlFor="event-end">
+                  {allDay
+                    ? "Last day (inclusive, optional)"
+                    : "End date (optional)"}
+                </label>
+                <input
+                  id="event-end"
+                  name="endDate"
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                />
+              </div>
+            </details>
+          ) : (
+            <>
+              {" "}
+              <div className="form-field">
+                <label htmlFor="event-end">
+                  {allDay
+                    ? "Last day (inclusive, optional)"
+                    : "End date (optional)"}
+                </label>
+                <input
+                  id="event-end"
+                  name="endDate"
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                />
+              </div>
+            </>
+          )}
           {!allDay && (
             <>
               <TimeChoice
@@ -176,7 +232,7 @@ export function EventEditor({
                 label="End time"
                 initial={event?.endTime || "10:00"}
               />
-              <div className="calendar-zone-field">
+              <div className="calendar-zone-field calendar-field-wide">
                 <TimezoneChoice
                   initial={
                     event?.timeZone ||
@@ -187,11 +243,12 @@ export function EventEditor({
               </div>
             </>
           )}
-          <div className="form-field">
+          <div className="form-field calendar-field-wide">
             <label htmlFor="event-location">Location</label>
             <input
               id="event-location"
               name="location"
+              placeholder="e.g., Main Campus, Room 302 or Zoom"
               maxLength={300}
               defaultValue={event?.location ?? ""}
             />
@@ -201,8 +258,9 @@ export function EventEditor({
             <textarea
               id="event-description"
               name="description"
+              placeholder="Add details, agenda items, or other notes (optional)."
               maxLength={10000}
-              rows={2}
+              rows={event ? 2 : 3}
               defaultValue={event?.description ?? ""}
             />
           </div>
@@ -215,8 +273,10 @@ export function EventEditor({
             <summary>
               Organization{" "}
               <span className="muted-text">
-                · {workspaceId ? "1 workspace" : "No workspace"} · {tags.length}{" "}
-                tags
+                · {workspaceId ? "1 workspace" : "No workspace"} ·{" "}
+                {tags.length
+                  ? `${tags.length} ${tags.length === 1 ? "tag" : "tags"}`
+                  : "No tags"}
               </span>
             </summary>
             <div className="ui-stack">
@@ -285,7 +345,12 @@ export function EventEditor({
           >
             <summary>
               Related Records{" "}
-              <span className="muted-text">· {related.length} linked</span>
+              <span className="muted-text">
+                ·{" "}
+                {related.length
+                  ? `${related.length} linked`
+                  : "No linked records"}
+              </span>
             </summary>
             <div className="ui-stack">
               <ul className="calendar-reference-list">
@@ -294,6 +359,15 @@ export function EventEditor({
                     <FileText size={18} aria-hidden="true" />
                     <span title={value.title}>
                       {value.title}
+                      {"status" in value && value.status && (
+                        <small className="muted-text">
+                          {value.status === "active"
+                            ? "Active"
+                            : value.status === "archived"
+                              ? "Archived"
+                              : "Unavailable record"}
+                        </small>
+                      )}
                       {"category" in value && (
                         <small className="muted-text">
                           {String(value.category)}
@@ -323,7 +397,7 @@ export function EventEditor({
                 disabled={related.length >= 20}
                 onClick={() => setPicking(!picking)}
               >
-                Link a Record
+                <Plus size={16} aria-hidden="true" /> Link a Record
               </button>
             </div>
           </details>

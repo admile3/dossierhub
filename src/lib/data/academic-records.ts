@@ -48,7 +48,10 @@ async function ownedCollection() {
     ),
   };
 }
-function serialize(snapshot: DocumentSnapshot, uid: string): AcademicRecord {
+export function serializeAcademicRecord(
+  snapshot: DocumentSnapshot,
+  uid: string,
+): AcademicRecord {
   const data = snapshot.data();
   if (!data) throw new RecordAccessError(404, "Record not found.");
   if (data.ownerUid !== uid || data.id !== snapshot.id)
@@ -136,7 +139,7 @@ export async function listAcademicRecords(
     let consumed = 0;
     const serialized = snapshot.docs
       .slice(0, batchSize)
-      .map((doc) => serialize(doc, uid));
+      .map((doc) => serializeAcademicRecord(doc, uid));
     const candidates =
       options.includeTags === false
         ? serialized
@@ -179,7 +182,7 @@ export async function listAcademicRecords(
 }
 export async function readAcademicRecord(id: unknown) {
   const { uid, collection } = await ownedCollection();
-  const record = serialize(
+  const record = serializeAcademicRecord(
     await collection.doc(recordIdSchema.parse(id)).get(),
     uid,
   );
@@ -212,7 +215,7 @@ async function changeRecord(id: unknown, input: unknown, statusOnly: boolean) {
   const ref = collection.doc(recordIdSchema.parse(id));
   await adminServices().db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(ref);
-    const previous = serialize(snapshot, uid); // Enforce existence and ownership.
+    const previous = serializeAcademicRecord(snapshot, uid); // Enforce existence and ownership.
     if (!statusOnly)
       await validateTagAssignments(
         transaction,

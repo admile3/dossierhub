@@ -128,3 +128,12 @@ Use compact, labeled application-styled time and searchable timezone controls wh
 Reuse registry tags with consistent removable chips and typed references with compact icon/title/remove rows. Keep helper text user-oriented. Explicit registry creation persists independently of the containing draft; explain this before users cancel.
 
 Separate destructive actions from the save group in the stable footer. Prefer in-app confirmations for ordinary deletion and draft dismissal; reuse the shared confirmation content inside the owning modal, preserving the mounted draft and a single active focus trap. Default focus to the safe action; Escape cancels confirmation only and returns focus. Preserve dirty/in-flight guards, Back/Forward and reliable native unload protection. Apply these conventions when implementing future modules.
+
+## Calendar-refined reusable conventions
+
+- **Modal footers:** place the primary action on the right. New-item Cancel and detail Close belong on the left; Edit places Delete left with Cancel/Save grouped right. Keep actions vertically aligned and the footer outside the body scroller; wrap intentionally on mobile.
+- **Expandable sections:** keep consistent heading/chevron alignment, separators and section padding. Leave deliberate space between selected-item rows and their Add/Link control; collapsing must preserve values and clear association summaries.
+- **Detail lists:** use one compact bordered whole-row target, full-height semantic accent, source icon, subdued type label, aligned title/badges and trailing chevron. Do not force source-specific badges onto unrelated sources. Wrap long content without pushing actions offscreen; retain focus/hover boundaries in both themes.
+- **Loading:** use concise, actionable status near the module toolbar. Show ready only after all relevant retrieval completes, preserve valid content on failure and offer Retry. Avoid persistent technical banners inside every detail modal or definitive empty-state claims while loading is incomplete.
+
+Apply these conventions when implementing future modules, using actual data and existing authorization rather than copying mockup examples.

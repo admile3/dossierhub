@@ -184,6 +184,11 @@ export function NativeEventDialog({
           </div>
         )}
       </header>
+      {editing && (
+        <p className="calendar-editor-description muted-text">
+          Update your event details, organization, or related records.
+        </p>
+      )}
       {!event && !error && <p role="status">Loading event details…</p>}
       {error && (
         <div className="auth-error" role="alert">

@@ -9,6 +9,7 @@ import {
 } from "react";
 import {
   CalendarDays,
+  FileText,
   ChevronLeft,
   ChevronRight,
   Plus,
@@ -340,14 +341,10 @@ export function Calendar() {
     setMutation((value) => value + 1);
     navigate({ new: null, edit: null, event: id }, true);
   }
-  const recordPage = records.pages.at(-1),
-    nativePage = natives.pages.at(-1);
   const recordIncomplete =
-    source !== "native" &&
-    (!recordPage || !!recordPage.nextCursor || !!records.error);
+    source !== "native" && (!records.complete || !!records.error);
   const nativeIncomplete =
-    source !== "records" &&
-    (!nativePage || !!nativePage.nextCursor || !!natives.error);
+    source !== "records" && (!natives.complete || !!natives.error);
   if (!today || !url) return <p role="status">Loading calendar…</p>;
   if (!valid)
     return (
@@ -571,53 +568,32 @@ export function Calendar() {
           </details>
         </div>
         <div className="calendar-coverage" aria-live="polite" role="status">
-          {source !== "native" && (
-            <p>
-              {records.loading
-                ? "Checking academic records…"
-                : recordIncomplete
-                  ? "Record coverage incomplete. Load more records to check for additional dates."
-                  : "All matching academic records checked."}{" "}
-              {records.progress}
-            </p>
-          )}
-          {source !== "records" && (
-            <p>
-              {natives.loading
-                ? "Loading appointments…"
-                : nativeIncomplete
-                  ? "Appointment coverage incomplete."
-                  : "All matching appointments loaded."}{" "}
-              {natives.progress}
-            </p>
+          {records.error || natives.error
+            ? "Some calendar entries couldn’t be loaded."
+            : recordIncomplete ||
+                nativeIncomplete ||
+                records.loading ||
+                natives.loading
+              ? "Finishing calendar loading…"
+              : "Calendar is up to date."}
+          {(records.error || natives.error) && (
+            <button
+              className="text-link"
+              onClick={() => {
+                if (records.error)
+                  void records.load(
+                    records.pages.at(-1)?.nextCursor ?? undefined,
+                  );
+                if (natives.error)
+                  void natives.load(
+                    natives.pages.at(-1)?.nextCursor ?? undefined,
+                  );
+              }}
+            >
+              Retry
+            </button>
           )}
         </div>
-        {records.error && (
-          <p className="auth-error" role="alert">
-            {records.error}{" "}
-            <button
-              className="text-link"
-              onClick={() =>
-                void records.load(recordPage?.nextCursor ?? undefined)
-              }
-            >
-              Retry records
-            </button>
-          </p>
-        )}
-        {natives.error && (
-          <p className="auth-error" role="alert">
-            {natives.error}{" "}
-            <button
-              className="text-link"
-              onClick={() =>
-                void natives.load(nativePage?.nextCursor ?? undefined)
-              }
-            >
-              Retry appointments
-            </button>
-          </p>
-        )}
         <CalendarGrid
           month={month}
           label={monthLabel(month)}
@@ -628,37 +604,6 @@ export function Calendar() {
           onDay={openDay}
           onEntry={openEntry}
         />
-        <div className="flex flex-wrap ui-inline">
-          {recordPage?.nextCursor && (
-            <button
-              className="button button-secondary"
-              disabled={records.loading}
-              onClick={() => void records.load(recordPage.nextCursor!)}
-            >
-              {records.loading ? "Checking records…" : "Load more records"}
-            </button>
-          )}
-          {nativePage?.nextCursor && (
-            <button
-              className="button button-secondary"
-              disabled={natives.loading}
-              onClick={() => void natives.load(nativePage.nextCursor!)}
-            >
-              {natives.loading
-                ? "Loading appointments…"
-                : "Load more appointments"}
-            </button>
-          )}
-        </div>
-        <details className="calendar-retrieval-details">
-          <summary>Calendar coverage</summary>
-          <p>
-            {records.pages.reduce((sum, page) => sum + page.scanned, 0)}{" "}
-            academic records checked. Record traversal and appointment
-            pagination are independent. Cached months are snapshots; Refresh
-            after source edits or changes made elsewhere.
-          </p>
-        </details>
       </section>
       {!recordId && creating && (
         <RecordModal
@@ -671,7 +616,7 @@ export function Calendar() {
           onAfterClose={restore}
           message={message}
           footer={
-            <div className="calendar-footer-actions">
+            <div className="calendar-editor-footer">
               <button className="button button-secondary" onClick={close}>
                 Cancel
               </button>
@@ -693,6 +638,9 @@ export function Calendar() {
           >
             New Event
           </h2>
+          <p className="calendar-editor-description muted-text">
+            Add an appointment, meeting, or academic activity.
+          </p>
           <EventEditor
             day={selected || today}
             onSaved={saved}
@@ -734,26 +682,26 @@ export function Calendar() {
       )}
       {!recordId && !creating && !eventId && selected && (
         <RecordModal
-          eyebrow="Calendar · Day details"
+          className="calendar-day-modal"
+          eyebrow="DAY DETAILS"
           closeLabel="Close day details"
           titleId="calendar-day-heading"
           onRequestClose={close}
           onAfterClose={restore}
           message=""
           footer={
-            <>
+            <div className="calendar-editor-footer">
+              <button className="button button-secondary" onClick={close}>
+                Close
+              </button>
               <button className="button" onClick={() => addEvent(true)}>
                 <Plus size={17} aria-hidden="true" />
                 Add Event
               </button>
-              <button className="button button-secondary" onClick={close}>
-                Close day
-              </button>
-            </>
+            </div>
           }
         >
           <header className="calendar-day-heading">
-            <CalendarDays aria-hidden="true" />
             <div>
               <h2
                 className="record-title"
@@ -763,27 +711,44 @@ export function Calendar() {
                 {dayLabel(selected)}
               </h2>
               <p className="muted-text">
-                {(byDay.get(selected) ?? []).length} currently loaded events
+                {(byDay.get(selected) ?? []).length
+                  ? `${byDay.get(selected)!.length} ${byDay.get(selected)!.length === 1 ? "event" : "events"}`
+                  : recordIncomplete || nativeIncomplete
+                    ? "Checking this date…"
+                    : "No events"}
+                {(byDay.get(selected) ?? []).length > 0 &&
+                (recordIncomplete || nativeIncomplete)
+                  ? " so far"
+                  : ""}
               </p>
             </div>
           </header>
-          {recordIncomplete || nativeIncomplete ? (
-            <p className="calendar-day-coverage">
-              Coverage is incomplete. Additional events may not yet be loaded.
-            </p>
-          ) : null}
           {(byDay.get(selected) ?? []).length ? (
             <ul className="calendar-day-list">
               {byDay.get(selected)!.map((entry) => (
                 <li key={entry.id}>
-                  <button onClick={() => openEntry(entry)}>
-                    <span
-                      className={`calendar-entry-mark calendar-event-${entry.kind}`}
-                      aria-hidden="true"
-                    />
+                  <button
+                    className={`calendar-day-row calendar-row-${entry.kind}`}
+                    aria-label={`${entry.label} · ${entry.title}`}
+                    onClick={() => openEntry(entry)}
+                  >
+                    <span className="calendar-day-icon" aria-hidden="true">
+                      {entry.recordId ? (
+                        <FileText size={21} />
+                      ) : (
+                        <CalendarDays size={21} />
+                      )}
+                    </span>
                     <span>
-                      <small>{entry.label}</small>
+                      <small>
+                        {entry.recordId ? entry.label : "Calendar event"}
+                      </small>
                       <strong>{entry.title}</strong>
+                      {entry.eventId && (
+                        <span className="muted-text text-sm">
+                          {entry.label.replace("Calendar appointment · ", "")}
+                        </span>
+                      )}
                       {entry.category && entry.status && (
                         <span className="record-badges">
                           <RecordCategoryBadge category={entry.category} />
@@ -797,9 +762,21 @@ export function Calendar() {
               ))}
             </ul>
           ) : (
-            <p className="muted-text">
-              No events are currently loaded for this date.
-            </p>
+            <div className="calendar-day-empty">
+              <span className="calendar-day-icon" aria-hidden="true">
+                <CalendarDays size={32} />
+              </span>
+              <h3>
+                {recordIncomplete || nativeIncomplete
+                  ? "No events to show yet"
+                  : "No events for this date"}
+              </h3>
+              <p className="muted-text">
+                {recordIncomplete || nativeIncomplete
+                  ? "Calendar loading is not finished. Close this view to check the month’s status or retry."
+                  : "Add an appointment, meeting, or academic activity to keep track of important dates."}
+              </p>
+            </div>
           )}
         </RecordModal>
       )}

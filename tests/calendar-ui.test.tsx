@@ -128,8 +128,7 @@ afterEach(() => {
 const dayButton = () =>
   screen.getByRole("button", { name: /Wednesday, October 21, 2026;/ });
 async function ready() {
-  await screen.findByText("All matching academic records checked.");
-  await screen.findByText("All matching appointments loaded.");
+  await screen.findByText("Calendar is up to date.");
 }
 it("opens the chosen empty or nonempty day immediately without requests, avoiding the Next internal-history bypass", async () => {
   const fetcher = fetches(),
@@ -141,9 +140,7 @@ it("opens the chosen empty or nonempty day immediately without requests, avoidin
   let modal = screen.getByRole("dialog", {
     name: "Wednesday, October 21, 2026",
   });
-  expect(
-    within(modal).getByText("4 currently loaded events"),
-  ).toBeInTheDocument();
+  expect(within(modal).getByText("4 events")).toBeInTheDocument();
   expect(push.mock.calls.at(-1)![0]).not.toHaveProperty("__NA");
   fireEvent(modal, new Event("cancel", { cancelable: true }));
   fireEvent.click(
@@ -151,7 +148,7 @@ it("opens the chosen empty or nonempty day immediately without requests, avoidin
   );
   modal = screen.getByRole("dialog", { name: "Thursday, October 22, 2026" });
   expect(
-    within(modal).getByText("No events are currently loaded for this date."),
+    within(modal).getByText("No events for this date"),
   ).toBeInTheDocument();
   expect(fetcher).toHaveBeenCalledTimes(2);
 });
@@ -169,7 +166,7 @@ it("opens all loaded overflow events for the correct day", async () => {
   });
   expect(within(modal).getAllByRole("listitem")).toHaveLength(4);
 });
-it("continues records with immediate disabled feedback, honest no-new-date progress, deduplication and independent native events", async () => {
+it("automatically follows both sources independently, preserving loaded entries until the month is complete", async () => {
   let release!: (value: ReturnType<typeof response>) => void;
   const fetcher = fetches();
   fetcher.mockImplementation(async (url: string) => {
@@ -177,7 +174,7 @@ it("continues records with immediate disabled feedback, honest no-new-date progr
       return response({
         events: [appointment],
         inspected: 1,
-        nextCursor: null,
+        nextCursor: url.includes("cursor=") ? null : "native-more",
       });
     if (url.includes("cursor=second"))
       return response({ ...page, entries: [entries[0], entries[0]] });
@@ -185,31 +182,32 @@ it("continues records with immediate disabled feedback, honest no-new-date progr
       return new Promise((resolve) => {
         release = resolve;
       });
-    return response({ entries: [], scanned: 200, nextCursor: "more" });
+    return response({ entries: [], scanned: 100, nextCursor: "more" });
   });
   render(<Calendar />);
-  await screen.findByText("All matching appointments loaded.");
+  await waitFor(() => expect(release).toBeDefined());
+  expect(screen.getByText("Finishing calendar loading…")).toBeInTheDocument();
   expect(
     screen.getByRole("button", {
       name: /Calendar appointment.*Committee meeting/,
     }),
   ).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Load more records" }));
   expect(
-    screen.getByRole("button", { name: "Checking records…" }),
-  ).toBeDisabled();
+    screen.queryByRole("button", { name: /Load more/ }),
+  ).not.toBeInTheDocument();
   await act(async () =>
-    release(response({ entries: [], scanned: 200, nextCursor: "second" })),
+    release(response({ entries: [], scanned: 100, nextCursor: "second" })),
   );
-  expect(screen.getByText(/no additional dates found/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Load more records" }));
-  await screen.findByText(/All matching academic records checked/);
+  await ready();
   fireEvent.click(dayButton());
   expect(
-    within(screen.getByRole("dialog")).getByText("2 currently loaded events"),
+    within(screen.getByRole("dialog")).getByText("2 events"),
   ).toBeInTheDocument();
+  expect(
+    fetcher.mock.calls.filter(([url]) => url.includes("cursor=native-more")),
+  ).toHaveLength(1);
 });
-it("retains successful pages after continuation errors and retries the same cursor", async () => {
+it("retains successful pages after automatic continuation errors and retries the same cursor", async () => {
   const fetcher = fetches();
   let calls = 0;
   fetcher.mockImplementation(async (url: string) =>
@@ -222,13 +220,18 @@ it("retains successful pages after continuation errors and retries the same curs
           : response(page),
   );
   render(<Calendar />);
-  await screen.findByRole("button", { name: "Load more records" });
-  fireEvent.click(screen.getByRole("button", { name: "Load more records" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Temporary failure",
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Retry records" }));
-  await screen.findByText(/All matching academic records checked/);
+  await screen.findByRole("button", { name: "Retry" });
+  expect(
+    screen.getByText(/Some calendar entries couldn’t be loaded/),
+  ).toBeInTheDocument();
+  fireEvent.click(dayButton());
+  expect(
+    within(screen.getByRole("dialog")).getByText("3 events so far"),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/Coverage is incomplete/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  await ready();
   expect(fetcher.mock.calls.at(-1)![0]).toContain("cursor=more");
 });
 it("revisits cached months immediately and commits filters without refetching on day selection", async () => {
@@ -280,7 +283,7 @@ it("transitions Day → Event → Record → Event → Day with exactly one acti
   expect(
     screen.getByRole("dialog", { name: "Wednesday, October 21, 2026" }),
   ).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Close day" }));
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
   expect(opener).toHaveFocus();
 });
 it("supports direct record links and browser Back/Forward while keeping loaded month data", async () => {
@@ -316,9 +319,9 @@ it("creates with the selected date, preserves failed drafts, guards unsaved chan
       name: "Add Event",
     }),
   );
-  expect(screen.getByLabelText("Start date (required)")).toHaveValue(
-    "2026-10-21",
-  );
+  expect(
+    screen.getByLabelText(/^(?:Start date|Date) \(required\)$/),
+  ).toHaveValue("2026-10-21");
   fireEvent.change(screen.getByLabelText("Title (required)"), {
     target: { value: "New meeting" },
   });
@@ -423,7 +426,7 @@ it("keeps a newly saved appointment visible even when native range loading faile
       response({ error: "Appointments temporarily unavailable" }, false),
     );
   render(<Calendar />);
-  await screen.findByText("Appointments temporarily unavailable");
+  await screen.findByText(/Some calendar entries couldn’t be loaded/);
   fireEvent.click(screen.getByRole("button", { name: "Add Event" }));
   fireEvent.change(screen.getByLabelText("Title (required)"), {
     target: { value: "Durable appointment" },
@@ -437,7 +440,7 @@ it("keeps a newly saved appointment visible even when native range loading faile
     }),
   ).toBeInTheDocument();
   expect(
-    screen.getByText("Appointment coverage incomplete."),
+    screen.getByText(/Some calendar entries couldn’t be loaded/),
   ).toBeInTheDocument();
   appointment = { ...appointment, title: "Updated externally" };
   fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
@@ -666,4 +669,36 @@ it("deduplicates linked records and removes references without mutating their re
         options.method !== "GET",
     ),
   ).toBe(false);
+});
+
+it("keeps optional all-day end dates through timed toggles and reveals invalid collapsed ranges", async () => {
+  fetches();
+  render(<Calendar />);
+  await ready();
+  fireEvent.click(screen.getByRole("button", { name: "Add Event" }));
+  fireEvent.click(screen.getByText("End date (optional)"));
+  fireEvent.change(screen.getByLabelText("Last day (inclusive, optional)"), {
+    target: { value: "2026-10-23" },
+  });
+  fireEvent.click(screen.getByRole("checkbox", { name: "All-day event" }));
+  expect(screen.getByLabelText("End date (optional)")).toHaveValue(
+    "2026-10-23",
+  );
+  fireEvent.click(screen.getByRole("checkbox", { name: "All-day event" }));
+  expect(screen.getByLabelText("Last day (inclusive, optional)")).toHaveValue(
+    "2026-10-23",
+  );
+  const currentRange = screen
+    .getByLabelText("Last day (inclusive, optional)")
+    .closest("details")!;
+  fireEvent.change(screen.getByLabelText("Last day (inclusive, optional)"), {
+    target: { value: "2026-10-01" },
+  });
+  currentRange.open = false;
+  fireEvent.change(screen.getByLabelText("Title (required)"), {
+    target: { value: "Date validation" },
+  });
+  fireEvent.submit(document.getElementById("calendar-event-form")!);
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  expect(currentRange.open).toBe(true);
 });

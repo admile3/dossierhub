@@ -106,7 +106,13 @@ vi.mock("@/lib/firebase/admin", () => {
                           (value as string[]).some((day) =>
                             (entry[1][field] as string[]).includes(day),
                           )
-                        : entry[1][field] === value,
+                        : operator === ">="
+                          ? typeof entry[1][field] === "string" &&
+                            entry[1][field] >= String(value)
+                          : operator === "<="
+                            ? typeof entry[1][field] === "string" &&
+                              entry[1][field] <= String(value)
+                            : entry[1][field] === value,
                     ) &&
                     (!cursor || compare(values(entry), cursor) > 0),
                 )
@@ -719,8 +725,21 @@ describe("library-wide querying and continuation", () => {
 });
 
 describe("calendar projection", () => {
-  it("uses actual owner-scoped Library queries, status/category filters and all three source dates", async () => {
+  async function allPages(input: Record<string, unknown>) {
     const { listCalendarEntries } = await import("@/lib/data/calendar");
+    const pages = [];
+    let cursor: string | null = null;
+    do {
+      const page = await listCalendarEntries({
+        ...input,
+        ...(cursor ? { cursor } : {}),
+      });
+      pages.push(page);
+      cursor = page.nextCursor;
+    } while (cursor);
+    return pages;
+  }
+  it("queries owner-specific date ranges for all three fields and filters without scanning unrelated historical records", async () => {
     seed(recordId, uid, {
       accomplishmentDate: "2025-01-01",
       startDate: "2026-10-01",
@@ -728,97 +747,92 @@ describe("calendar projection", () => {
     });
     seed("B".repeat(20), uid, { category: "research" });
     seed("C".repeat(20), "other", { title: "Private other account" });
-    const result = await listCalendarEntries({
+    const pages = await allPages({
       month: "2026-10",
       status: "active",
       category: "publication",
     });
-    expect(result.entries.map((entry) => entry.dateField)).toEqual([
-      "startDate",
-      "endDate",
-    ]);
-    expect(result.entries.every((entry) => entry.sourceId === recordId)).toBe(
-      true,
-    );
-    expect(result.nextCursor).toBeNull();
+    expect(
+      pages.flatMap((page) => page.entries).map((entry) => entry.dateField),
+    ).toEqual(["startDate", "endDate"]);
     expect(state.paths.every((path) => path.startsWith(`users/${uid}/`))).toBe(
       true,
     );
-    expect(state.paths.some((path) => path.includes("attachments"))).toBe(
-      false,
-    );
-    expect(state.queries).toContainEqual(["category", "==", "publication"]);
+    for (const field of ["accomplishmentDate", "startDate", "endDate"]) {
+      expect(state.queries).toContainEqual([field, ">=", "2026-09-27"]);
+      expect(state.queries).toContainEqual([field, "<=", "2026-10-31"]);
+    }
     expect(
-      (
-        await listCalendarEntries({
-          month: "2026-10",
-          status: "active",
-          dateType: "accomplishmentDate",
-          category: "publication",
-        })
-      ).entries,
-    ).toEqual([]);
+      state.queries.some(
+        (query) => query[0] === "status" || query[0] === "category",
+      ),
+    ).toBe(false);
   });
-  it("bounds sparse retrieval at 200 records and eventually finds a late start date with no collection cap", async () => {
-    const { listCalendarEntries } = await import("@/lib/data/calendar");
+  it("finds a late start date without reading hundreds of unrelated records", async () => {
     for (let i = 0; i < 230; i++)
       seed(`R${String(i).padStart(19, "0")}`, uid, {
         accomplishmentDate: "2025-01-01",
         startDate: i === 229 ? "2026-10-21" : "",
       });
-    const first = await listCalendarEntries({
-      month: "2026-10",
-      status: "active",
-    });
-    expect(first.entries).toEqual([]);
-    expect(first.scanned).toBe(200);
-    expect(first.nextCursor).toBeTruthy();
+    const pages = await allPages({ month: "2026-10", status: "active" });
+    expect(
+      pages.flatMap((page) => page.entries).map((entry) => entry.dateField),
+    ).toEqual(["startDate"]);
+    expect(pages.reduce((sum, page) => sum + page.scanned, 0)).toBe(1);
     expect(
       state.queries
         .filter((query) => query[0] === "limit")
-        .every((query) => Number(query[1]) <= 26),
+        .every((query) => query[1] === 101),
     ).toBe(true);
-    const second = await listCalendarEntries({
-      month: "2026-10",
-      status: "active",
-      cursor: first.nextCursor,
-    });
-    expect(second.entries.map((entry) => entry.dateField)).toEqual([
-      "startDate",
-    ]);
-    expect(second.scanned).toBe(30);
-    expect(second.nextCursor).toBeNull();
   });
-  it("paginates more than 25 matching records without duplicates and traverses archived records explicitly", async () => {
-    const { listCalendarEntries } = await import("@/lib/data/calendar");
-    for (let i = 0; i < 27; i++)
+  it("paginates more than 100 identical date values per field with stable identities, archived results and no skipped rows", async () => {
+    for (let i = 0; i < 205; i++)
       seed(`R${String(i).padStart(19, "0")}`, uid, {
+        accomplishmentDate: "2026-10-19",
         startDate: "2026-10-19",
         endDate: "2026-10-19",
       });
-    seed("Z".repeat(20), uid, { status: "archived" });
-    const first = await listCalendarEntries({ month: "2026-10" });
-    expect(first.entries).toHaveLength(75);
-    const second = await listCalendarEntries({
-      month: "2026-10",
-      cursor: first.nextCursor,
+    seed("Z".repeat(20), uid, {
+      status: "archived",
+      startDate: "",
+      endDate: "",
     });
-    expect(second.entries).toHaveLength(6);
-    expect(second.nextCursor).toBeTruthy();
-    const third = await listCalendarEntries({
-      month: "2026-10",
-      cursor: second.nextCursor,
+    const pages = await allPages({ month: "2026-10" }),
+      entries = pages.flatMap((page) => page.entries);
+    expect(entries).toHaveLength(616);
+    expect(new Set(entries.map((entry) => entry.id)).size).toBe(616);
+    expect(entries.filter((entry) => entry.status === "archived")).toHaveLength(
+      1,
+    );
+    expect(pages.every((page) => page.scanned <= 100)).toBe(true);
+  });
+  it("respects visible-grid boundaries, missing optional dates, individual date types and corrupt ownership", async () => {
+    seed(recordId, uid, {
+      accomplishmentDate: "2026-09-26",
+      startDate: "2026-09-27",
+      endDate: "2026-10-31",
     });
-    expect(third.entries).toHaveLength(1);
-    expect(third.entries[0].status).toBe("archived");
-    expect(third.nextCursor).toBeNull();
-    expect(
-      new Set(
-        [...first.entries, ...second.entries, ...third.entries].map(
-          (entry) => entry.id,
-        ),
-      ).size,
-    ).toBe(82);
+    seed("B".repeat(20), uid, {
+      accomplishmentDate: "2026-11-01",
+      startDate: "",
+      endDate: "",
+    });
+    const entries = (await allPages({ month: "2026-10" })).flatMap(
+      (page) => page.entries,
+    );
+    expect(entries.map((entry) => entry.date)).toEqual([
+      "2026-09-27",
+      "2026-10-31",
+    ]);
+    const end = (
+      await allPages({ month: "2026-10", dateType: "endDate" })
+    ).flatMap((page) => page.entries);
+    expect(end).toHaveLength(1);
+    state.store.get(`users/${uid}/academicRecords/${recordId}`)!.ownerUid =
+      "other";
+    await expect(
+      allPages({ month: "2026-10", dateType: "startDate" }),
+    ).rejects.toMatchObject({ status: 404 });
   });
   it("reauthorizes requests, blocks inactive accounts and scopes/ages continuations", async () => {
     const { listCalendarEntries } = await import("@/lib/data/calendar");

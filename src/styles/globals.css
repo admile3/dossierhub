@@ -3338,3 +3338,228 @@ body:has(.appearance-dialog[open]) {
     grid-column: span 2;
   }
 }
+
+/* Approved Stage 3J-D Calendar modal hierarchy. */
+.calendar-editor-modal {
+  width: min(38rem, calc(100vw - 2rem));
+}
+.calendar-editor-modal .calendar-event-fields,
+.calendar-editor-modal .calendar-event-fields:has([name="startTime"]) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-grid);
+}
+.calendar-editor-modal .calendar-event-fields > .form-field,
+.calendar-editor-modal
+  .calendar-event-fields:has([name="startTime"])
+  > .form-field {
+  grid-column: auto;
+}
+.calendar-editor-modal .calendar-event-fields > .calendar-field-wide,
+.calendar-editor-modal
+  .calendar-event-fields:has([name="startTime"])
+  > .calendar-field-wide {
+  grid-column: 1 / -1;
+}
+.calendar-editor-description {
+  margin-top: var(--space-tight);
+  font-size: 0.875rem;
+}
+.calendar-all-day {
+  position: relative;
+}
+.calendar-all-day input {
+  position: absolute;
+  opacity: 0;
+  width: 42px;
+  height: 44px;
+  margin: 0;
+}
+.calendar-all-day input:focus-visible + .calendar-switch-track {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.calendar-switch-track {
+  width: 42px;
+  height: 24px;
+  border-radius: 99px;
+  background: var(--muted);
+  position: relative;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+.calendar-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  background: var(--surface);
+  border-radius: 50%;
+}
+.calendar-all-day input:checked + .calendar-switch-track {
+  background: var(--primary);
+}
+.calendar-all-day input:checked + .calendar-switch-track::after {
+  transform: translateX(18px);
+}
+.calendar-all-day small {
+  display: block;
+  font-weight: 400;
+  margin-top: var(--space-tight);
+}
+.calendar-editor-disclosure summary {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-tight);
+}
+.calendar-editor-disclosure summary::-webkit-details-marker {
+  display: none;
+}
+.calendar-editor-disclosure summary::before {
+  content: "\25B8";
+}
+.calendar-editor-disclosure[open] summary::before {
+  content: "\25BE";
+}
+.calendar-editor-disclosure summary::after {
+  content: "\203A";
+  margin-left: auto;
+  color: var(--primary);
+}
+.calendar-reference-list + .button {
+  margin-top: var(--space-grid);
+}
+.calendar-date-range summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.calendar-date-range[open] > .form-field {
+  margin-top: var(--space-tight);
+}
+.calendar-day-modal {
+  width: min(40rem, calc(100vw - 2rem));
+}
+.calendar-day-modal .record-modal-bar > span {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--primary);
+}
+.calendar-day-modal .calendar-day-heading {
+  margin-bottom: var(--space-grid);
+}
+.calendar-day-modal .record-title {
+  font-size: clamp(1.4rem, 3vw, 1.9rem);
+}
+.calendar-day-list .calendar-day-row {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-grid);
+  gap: var(--space-inline);
+  background: var(--surface);
+}
+.calendar-day-row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  background: var(--primary);
+}
+.calendar-day-row.calendar-row-startDate::before {
+  background: var(--success);
+}
+.calendar-day-row.calendar-row-endDate::before {
+  background: var(--warning);
+}
+.calendar-day-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--secondary-surface);
+  color: var(--muted);
+  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+}
+.calendar-day-list .calendar-day-row > span:nth-child(2) {
+  min-width: 0;
+  flex: 1;
+}
+.calendar-day-row small {
+  text-transform: uppercase;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.025em;
+}
+.calendar-day-row .record-badges {
+  margin-top: var(--space-tight);
+}
+.calendar-day-row strong {
+  overflow-wrap: anywhere;
+}
+.calendar-day-list .calendar-day-row:hover {
+  border-color: var(--hover-border);
+  box-shadow: var(--control-hover-shadow);
+}
+.calendar-day-empty {
+  padding: var(--space-section) var(--space-grid);
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-grid);
+}
+.calendar-day-empty .calendar-day-icon {
+  width: 76px;
+  height: 76px;
+}
+.calendar-day-empty h3 {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+}
+.calendar-day-empty p {
+  max-width: 24rem;
+}
+@media (max-width: 520px) {
+  .calendar-editor-modal .calendar-event-fields,
+  .calendar-editor-modal .calendar-event-fields:has([name="startTime"]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .calendar-day-list .calendar-day-row {
+    gap: var(--space-tight);
+  }
+}
+.calendar-day-modal .calendar-day-list li {
+  border-top: 0;
+}
+
+.record-modal-footer .calendar-editor-footer .button {
+  margin-left: 0;
+}
+.calendar-day-modal .calendar-day-list {
+  display: grid;
+  gap: var(--space-tight);
+}
+.calendar-editor-modal .record-detail-header {
+  margin-bottom: var(--space-tight);
+}
+.calendar-editor-disclosure > .ui-stack {
+  display: grid;
+  gap: var(--space-tight);
+}
+.calendar-day-empty h3 {
+  font-weight: 700;
+}
+
+.calendar-editor-disclosure > .ui-stack > .button {
+  justify-self: start;
+}
