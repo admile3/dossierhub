@@ -64,3 +64,7 @@ Evidence is the critical dependency when a workflow begins to rely on retained a
 7. First domain workflow and export scope. Recommend choosing one small PhD or Tenure workflow after workspace/reference foundations rather than implementing both paths broadly at once.
 
 These decisions are staged gates before their relevant implementation, not blockers requiring all decisions now. Stage 3D delivers workspace management and selection without record associations or a generic reference engine. Stage 3E adds typed read-only references and deep links without association persistence. Workspace-to-record associations and a first academic workflow remain separately approved future slices; no record duplication, unrelated modules or infrastructure is implied.
+
+## Future account access and portability integration
+
+[Stage 3G monetization and account lifecycle](monetization-and-account-lifecycle.md) proposes an account-level policy layer, trial/paid/grace access, quota reservations and universal data export. None is implemented. Future module mutations should reuse its central server capability checks; premium feature loss must not change canonical ownership or turn data portability into a premium feature. Workspace instances are not billing principals. Provider setup, policy/backfill, quota settlement, exports and eventual account deletion each require their own approval; this architecture does not block unrelated module development or authorize infrastructure.
