@@ -40,6 +40,12 @@ export function useModalHistory(
     index: 0,
   });
   const reverting = useRef(false);
+  // Keep the listener stable: a routing-driven render during popstate must not
+  // remove it before that same event reaches the modal controller.
+  const callbacks = useRef({ onNavigate, canLeave });
+  useEffect(() => {
+    callbacks.current = { onNavigate, canLeave };
+  });
   useEffect(() => {
     const state = {
       ...window.history.state,
@@ -59,7 +65,7 @@ export function useModalHistory(
         event.stopImmediatePropagation();
         return;
       }
-      if (!canLeave()) {
+      if (!callbacks.current.canLeave()) {
         event.stopImmediatePropagation();
         const nextIndex = event.state?.dossierhubLibraryIndex;
         if (
@@ -81,11 +87,11 @@ export function useModalHistory(
         state: event.state,
         index: event.state?.dossierhubLibraryIndex ?? 0,
       };
-      onNavigate(navigationFromURL(window.location.href));
+      callbacks.current.onNavigate(navigationFromURL(window.location.href));
     }
     window.addEventListener("popstate", pop, true);
     return () => window.removeEventListener("popstate", pop, true);
-  }, [onNavigate, canLeave]);
+  }, []);
   return useCallback(
     (
       target: ItemReference | "create" | null,

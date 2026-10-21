@@ -9,11 +9,18 @@ import { CopyReferenceLink } from "@/features/references/copy-reference-link";
 import { LibraryHeader } from "./library-header";
 import { LibrarySummaryCards, type LibrarySummary } from "./library-summary";
 import { RecordModal } from "./record-modal";
-import { useModalHistory } from "./modal-history";
+import { useModalHistory, navigationFromURL } from "./modal-history";
 import type { LibraryNavigation } from "./navigation";
 import type { LibraryReferenceTarget } from "@/schemas/reference";
 import { Attachments } from "@/features/attachments/attachments";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+} from "react";
 import {
   recordCategories,
   type AcademicRecord,
@@ -24,6 +31,11 @@ import { RecordForm } from "./record-form";
 import type { RecordCategory } from "./navigation";
 import type { LibrarySort } from "./query";
 
+export type RecordPreviewHandle = {
+  open: (id: string) => void;
+  restoreFromURL: () => void;
+};
+
 export function Library({
   initialPage,
   initialSummary = null,
@@ -31,6 +43,8 @@ export function Library({
   initialCreate = false,
   initialTarget = null,
   invalidTarget = false,
+  previewOnly = false,
+  previewRef,
 }: {
   initialPage: RecordPage;
   initialSummary?: LibrarySummary | null;
@@ -38,6 +52,8 @@ export function Library({
   initialCreate?: boolean;
   initialTarget?: LibraryReferenceTarget | null;
   invalidTarget?: boolean;
+  previewOnly?: boolean;
+  previewRef?: Ref<RecordPreviewHandle>;
 }) {
   const toast = useToast();
   const [summary, setSummary] = useState(initialSummary);
@@ -50,6 +66,7 @@ export function Library({
   const formState = useRef({ dirty: false, busy: false });
   const attachmentState = useRef({ dirty: false, busy: false });
   const returnFocus = useRef<HTMLElement | null>(null);
+  const previewScroll = useRef(0);
   const request = useRef<AbortController | null>(null);
   const onFormState = useCallback(
     (state: { dirty: boolean; busy: boolean }) => {
@@ -126,12 +143,20 @@ export function Library({
   const [notice, setNotice] = useState("");
   const restoreFocus = useCallback(() => {
     const target = returnFocus.current;
-    if (target?.isConnected && !target.hasAttribute("disabled")) target.focus();
+    if (target?.isConnected && !target.hasAttribute("disabled"))
+      target.focus({ preventScroll: previewOnly });
     else
       document
         .querySelector<HTMLElement>(".library-module-header button")
         ?.focus();
-  }, []);
+    if (previewOnly) {
+      if (!target?.isConnected)
+        document
+          .querySelector<HTMLInputElement>(".search-input-row input")
+          ?.focus({ preventScroll: true });
+      window.scrollTo({ top: previewScroll.current, behavior: "instant" });
+    }
+  }, [previewOnly]);
   async function historyNavigation(navigation: LibraryNavigation) {
     request.current?.abort();
     setEditor(null);
@@ -144,7 +169,7 @@ export function Library({
         ? "This item link is invalid. Open a record from the directory instead."
         : "",
     );
-    if (navigation.create) setEditor("new");
+    if (navigation.create && !previewOnly) setEditor("new");
     else if (navigation.target)
       await view(
         {
@@ -161,6 +186,18 @@ export function Library({
       );
   }
   const writeModalURL = useModalHistory(historyNavigation, canLeave);
+  useImperativeHandle(previewRef, () => ({
+    open(id) {
+      if (!canLeave()) return;
+      previewScroll.current = window.scrollY;
+      void view({ id }, false);
+    },
+    restoreFromURL() {
+      if (!canLeave()) return;
+      previewScroll.current = window.scrollY;
+      void historyNavigation(navigationFromURL(window.location.href));
+    },
+  }));
   function closeModal() {
     if (!canLeave()) return;
     request.current?.abort();
@@ -169,6 +206,10 @@ export function Library({
     setDetail(null);
     setTargetAttachment(undefined);
     setModalMessage("");
+    if (previewOnly) {
+      setError("");
+      setTargetMessage("");
+    }
     writeModalURL(null, "replace");
   }
   useEffect(() => {
@@ -352,9 +393,13 @@ export function Library({
     const targetStatus = editor === "new" ? "active" : status;
     setBusy(true);
     setError("");
-    setNotice("Record saved. Refreshing your library…");
+    setNotice(
+      previewOnly
+        ? "Record saved. Refreshing details…"
+        : "Record saved. Refreshing your library…",
+    );
     try {
-      await load(targetStatus, null);
+      if (!previewOnly) await load(targetStatus, null);
       setStatus(targetStatus);
       setCursor(null);
       setHistory([]);
@@ -364,272 +409,333 @@ export function Library({
       });
       if (!response.ok) throw new Error("Unable to refresh record details.");
       const record = await response.json();
-      setNotice("Record saved. Your library has been refreshed.");
+      setNotice(
+        previewOnly
+          ? "Record saved. Search again to refresh result summaries."
+          : "Record saved. Your library has been refreshed.",
+      );
       setEditor(null);
       setDetail(record);
       setTargetAttachment(undefined);
       writeModalURL({ type: "academicRecord", id }, "replace");
-      void refreshSummary();
+      if (!previewOnly) void refreshSummary();
     } catch {
-      toast.error("Record saved, but library refresh failed");
+      toast.error(
+        previewOnly
+          ? "Record saved, but details could not refresh"
+          : "Record saved, but library refresh failed",
+      );
       setNotice("");
       setModalMessage(
-        "Your record was saved, but the library could not refresh. Use Open saved record below or reload the library.",
+        previewOnly
+          ? "Your record was saved, but details could not refresh. Use Open saved record below or reload the page."
+          : "Your record was saved, but the library could not refresh. Use Open saved record below or reload the library.",
       );
       setError(
-        "Your record was saved, but the list could not refresh. Reload the page to try again.",
+        previewOnly
+          ? "Your record was saved, but details could not refresh. Reload the page to try again."
+          : "Your record was saved, but the list could not refresh. Reload the page to try again.",
       );
     } finally {
       setBusy(false);
     }
   }
+  const previewRecordId =
+    detail?.id ?? (editor && editor !== "new" ? editor.id : null);
   const records = page.records;
   return (
-    <div className="ui-section grid min-w-0 grid-cols-1 ui-stack">
+    <div
+      className={
+        previewOnly
+          ? "record-preview-host"
+          : "ui-section grid min-w-0 grid-cols-1 ui-stack"
+      }
+    >
+      {previewOnly && (
+        <>
+          {busy && !detail && !editor && (
+            <p role="status" className="muted-text">
+              Opening record…
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="auth-error">
+              {error}
+            </p>
+          )}
+          {notice && !detail && !editor && (
+            <p role="status" className="muted-text text-sm">
+              {notice}
+            </p>
+          )}
+          {(error || targetMessage) && !detail && !editor && (
+            <button className="button button-secondary" onClick={closeModal}>
+              Dismiss record message
+            </button>
+          )}
+        </>
+      )}
       {targetMessage && !detail && !editor && (
         <p role="status" className="surface-card muted-text">
           {targetMessage}
         </p>
       )}
-      <LibraryHeader
-        disabled={busy}
-        onCreate={() => {
-          returnFocus.current = document.activeElement as HTMLElement;
-          setEditor("new");
-          setDetail(null);
-          setError("");
-          setNotice("");
-          setModalMessage("");
-          writeModalURL("create");
-        }}
-      />
-      <LibrarySummaryCards summary={summary} />
-      <form
-        className="surface-card library-filter-card"
-        aria-label="Library search"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void navigate(status, null, [], {
-            category,
-            tag: tagFilter[0]?.id ?? "",
-            keyword: keyword.trim(),
-            sort,
-          });
-        }}
-      >
-        <fieldset
-          disabled={busy || !!editor}
-          className="grid min-w-0 grid-cols-1 ui-grid sm:grid-cols-2 lg:grid-cols-4"
-        >
-          <legend className="sr-only">Library search and filters</legend>
-          <div className="form-field">
-            <label htmlFor="library-status">View</label>
-            <select
-              id="library-status"
-              value={status}
-              onChange={(event) =>
-                void navigate(event.target.value as typeof status, null, [], {
-                  category,
-                  tag: tagFilter[0]?.id ?? "",
-                  keyword: keyword.trim(),
-                  sort,
-                })
-              }
-            >
-              <option value="active">Active records</option>
-              <option value="archived">Archived records</option>
-            </select>
-          </div>
-          <div className="form-field">
-            <label htmlFor="library-search">Search your library</label>
-            <input
-              id="library-search"
-              type="search"
-              value={keyword}
-              maxLength={300}
-              onChange={(event) => setKeyword(event.target.value)}
-            />
-          </div>
-          <div className="form-field">
-            <label htmlFor="library-category">Category</label>
-            <select
-              id="library-category"
-              value={category}
-              onChange={(event) => {
-                setCategory(event.target.value);
-                void navigate(status, null, [], {
-                  category: event.target.value,
-                  tag: tagFilter[0]?.id ?? "",
-                  keyword: keyword.trim(),
-                  sort,
-                });
-              }}
-            >
-              <option value="">All categories</option>
-              {Object.entries(recordCategories).map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="form-field">
-            <label htmlFor="library-sort">Sort records</label>
-            <select
-              id="library-sort"
-              value={sort}
-              onChange={(event) => {
-                const next = event.target.value as LibrarySort;
-                setSort(next);
-                void navigate(status, null, [], {
-                  category,
-                  tag: tagFilter[0]?.id ?? "",
-                  keyword: keyword.trim(),
-                  sort: next,
-                });
-              }}
-            >
-              <option value="date-desc">Date: newest first</option>
-              <option value="date-asc">Date: oldest first</option>
-              <option value="title">Title: A–Z</option>
-            </select>
-          </div>
-          <TagPicker
-            disabled={busy || !!editor}
-            label="Filter by tag"
-            value={tagFilter}
-            allowCreate={false}
-            includeArchived
-            multiple={false}
-            onChange={(tags) => {
-              setTagFilter(tags);
-              void navigate(status, null, [], {
-                category,
-                keyword: keyword.trim(),
-                sort,
-                tag: tags[0]?.id ?? "",
-              });
+      {!previewOnly && (
+        <>
+          <LibraryHeader
+            disabled={busy}
+            onCreate={() => {
+              returnFocus.current = document.activeElement as HTMLElement;
+              setEditor("new");
+              setDetail(null);
+              setError("");
+              setNotice("");
+              setModalMessage("");
+              writeModalURL("create");
             }}
           />
-          <div className="flex flex-wrap ui-inline sm:col-span-2 lg:col-span-4">
-            <button className="button" type="submit">
-              Search
+          <LibrarySummaryCards summary={summary} />
+          <form
+            className="surface-card library-filter-card"
+            aria-label="Library search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void navigate(status, null, [], {
+                category,
+                tag: tagFilter[0]?.id ?? "",
+                keyword: keyword.trim(),
+                sort,
+              });
+            }}
+          >
+            <fieldset
+              disabled={busy || !!editor}
+              className="grid min-w-0 grid-cols-1 ui-grid sm:grid-cols-2 lg:grid-cols-4"
+            >
+              <legend className="sr-only">Library search and filters</legend>
+              <div className="form-field">
+                <label htmlFor="library-status">View</label>
+                <select
+                  id="library-status"
+                  value={status}
+                  onChange={(event) =>
+                    void navigate(
+                      event.target.value as typeof status,
+                      null,
+                      [],
+                      {
+                        category,
+                        tag: tagFilter[0]?.id ?? "",
+                        keyword: keyword.trim(),
+                        sort,
+                      },
+                    )
+                  }
+                >
+                  <option value="active">Active records</option>
+                  <option value="archived">Archived records</option>
+                </select>
+              </div>
+              <div className="form-field">
+                <label htmlFor="library-search">Search your library</label>
+                <input
+                  id="library-search"
+                  type="search"
+                  value={keyword}
+                  maxLength={300}
+                  onChange={(event) => setKeyword(event.target.value)}
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="library-category">Category</label>
+                <select
+                  id="library-category"
+                  value={category}
+                  onChange={(event) => {
+                    setCategory(event.target.value);
+                    void navigate(status, null, [], {
+                      category: event.target.value,
+                      tag: tagFilter[0]?.id ?? "",
+                      keyword: keyword.trim(),
+                      sort,
+                    });
+                  }}
+                >
+                  <option value="">All categories</option>
+                  {Object.entries(recordCategories).map(([id, label]) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-field">
+                <label htmlFor="library-sort">Sort records</label>
+                <select
+                  id="library-sort"
+                  value={sort}
+                  onChange={(event) => {
+                    const next = event.target.value as LibrarySort;
+                    setSort(next);
+                    void navigate(status, null, [], {
+                      category,
+                      tag: tagFilter[0]?.id ?? "",
+                      keyword: keyword.trim(),
+                      sort: next,
+                    });
+                  }}
+                >
+                  <option value="date-desc">Date: newest first</option>
+                  <option value="date-asc">Date: oldest first</option>
+                  <option value="title">Title: A–Z</option>
+                </select>
+              </div>
+              <TagPicker
+                disabled={busy || !!editor}
+                label="Filter by tag"
+                value={tagFilter}
+                allowCreate={false}
+                includeArchived
+                multiple={false}
+                onChange={(tags) => {
+                  setTagFilter(tags);
+                  void navigate(status, null, [], {
+                    category,
+                    keyword: keyword.trim(),
+                    sort,
+                    tag: tags[0]?.id ?? "",
+                  });
+                }}
+              />
+              <div className="flex flex-wrap ui-inline sm:col-span-2 lg:col-span-4">
+                <button className="button" type="submit">
+                  Search
+                </button>
+                <button
+                  className="button button-secondary"
+                  type="button"
+                  onClick={() => {
+                    setTagFilter([]);
+                    setKeyword("");
+                    setCategory("");
+                    setSort("date-desc");
+                    void navigate(status, null, [], {
+                      keyword: "",
+                      tag: "",
+                      category: "",
+                      sort: "date-desc",
+                    });
+                  }}
+                >
+                  Clear filters
+                </button>
+                <Link href="/library/tags" className="button button-secondary">
+                  Manage tags
+                </Link>
+              </div>
+            </fieldset>
+          </form>
+          <p
+            id="library-scope"
+            className="muted-text text-sm"
+            aria-live="polite"
+          >
+            {applied.keyword
+              ? `Search segment ${history.length + 1} · ${records.length} matches · ${page.scanned ?? 0} candidates checked. ${page.nextCursor ? "More records remain to search." : "End of traversal; earlier segments may contain other matches."}`
+              : `Page ${history.length + 1} · ${records.length} records${page.nextCursor ? " · More records available" : " · End of results"}`}
+            {applied.sort === "title" && " · Case-sensitive title order"}
+          </p>
+          <div
+            role="status"
+            aria-live="polite"
+            className="text-sm library-status"
+          >
+            {busy ? "Updating your library…" : notice}
+          </div>
+          {error && (
+            <div role="alert" className="auth-error">
+              <p>{error}</p>
+              <button
+                className="button button-secondary mt-2"
+                disabled={busy}
+                onClick={() => void navigate(status, cursor, history)}
+              >
+                Retry loading records
+              </button>
+            </div>
+          )}
+          <section
+            className="surface-card library-directory"
+            aria-label="Academic records"
+            aria-busy={busy}
+            aria-describedby="library-scope"
+          >
+            <h2
+              id="library-records-heading"
+              className="library-directory-heading"
+              tabIndex={-1}
+            >
+              Your records
+            </h2>
+            {records.length === 0 ? (
+              <div className="surface-card">
+                <h3 className="font-semibold">
+                  {applied.keyword && (page.nextCursor || history.length > 0)
+                    ? "No matches in this search segment"
+                    : applied.keyword || applied.category
+                      ? "No matching records"
+                      : !cursor
+                        ? status === "active"
+                          ? "No active records yet"
+                          : "No archived records"
+                        : "No more records"}
+                </h3>
+                <p className="muted-text mt-2">
+                  {page.nextCursor && applied.keyword
+                    ? "More records remain. Choose Continue search to keep searching your library."
+                    : applied.keyword || applied.category
+                      ? "Try a different search or category. Earlier search segments may contain matches."
+                      : !cursor && status === "active"
+                        ? "Add your first academic accomplishment to begin your library."
+                        : "Try another view or return to a previous page."}
+                </p>
+              </div>
+            ) : (
+              <RecordDirectory
+                page={page}
+                disabled={busy || !!editor}
+                onView={(record) => void view(record, false)}
+                onEdit={(record) => void view(record, true)}
+                onStatus={(record) => void changeStatus(record)}
+              />
+            )}
+          </section>
+          <nav className="flex flex-wrap ui-inline" aria-label="Record pages">
+            <button
+              className="button button-secondary"
+              disabled={busy || !!editor || !history.length}
+              onClick={() =>
+                void navigate(
+                  status,
+                  history[history.length - 1],
+                  history.slice(0, -1),
+                )
+              }
+            >
+              {applied.keyword ? "Previous search segment" : "Previous page"}
             </button>
             <button
               className="button button-secondary"
-              type="button"
-              onClick={() => {
-                setTagFilter([]);
-                setKeyword("");
-                setCategory("");
-                setSort("date-desc");
-                void navigate(status, null, [], {
-                  keyword: "",
-                  tag: "",
-                  category: "",
-                  sort: "date-desc",
-                });
-              }}
+              disabled={busy || !!editor || !page.nextCursor}
+              onClick={() =>
+                void navigate(status, page.nextCursor, [...history, cursor])
+              }
             >
-              Clear filters
+              {applied.keyword ? "Continue search" : "Next page"}
             </button>
-            <Link href="/library/tags" className="button button-secondary">
-              Manage tags
-            </Link>
-          </div>
-        </fieldset>
-      </form>
-      <p id="library-scope" className="muted-text text-sm" aria-live="polite">
-        {applied.keyword
-          ? `Search segment ${history.length + 1} · ${records.length} matches · ${page.scanned ?? 0} candidates checked. ${page.nextCursor ? "More records remain to search." : "End of traversal; earlier segments may contain other matches."}`
-          : `Page ${history.length + 1} · ${records.length} records${page.nextCursor ? " · More records available" : " · End of results"}`}
-        {applied.sort === "title" && " · Case-sensitive title order"}
-      </p>
-      <div role="status" aria-live="polite" className="text-sm library-status">
-        {busy ? "Updating your library…" : notice}
-      </div>
-      {error && (
-        <div role="alert" className="auth-error">
-          <p>{error}</p>
-          <button
-            className="button button-secondary mt-2"
-            disabled={busy}
-            onClick={() => void navigate(status, cursor, history)}
-          >
-            Retry loading records
-          </button>
-        </div>
+          </nav>
+        </>
       )}
-      <section
-        className="surface-card library-directory"
-        aria-label="Academic records"
-        aria-busy={busy}
-        aria-describedby="library-scope"
-      >
-        <h2
-          id="library-records-heading"
-          className="library-directory-heading"
-          tabIndex={-1}
-        >
-          Your records
-        </h2>
-        {records.length === 0 ? (
-          <div className="surface-card">
-            <h3 className="font-semibold">
-              {applied.keyword && (page.nextCursor || history.length > 0)
-                ? "No matches in this search segment"
-                : applied.keyword || applied.category
-                  ? "No matching records"
-                  : !cursor
-                    ? status === "active"
-                      ? "No active records yet"
-                      : "No archived records"
-                    : "No more records"}
-            </h3>
-            <p className="muted-text mt-2">
-              {page.nextCursor && applied.keyword
-                ? "More records remain. Choose Continue search to keep searching your library."
-                : applied.keyword || applied.category
-                  ? "Try a different search or category. Earlier search segments may contain matches."
-                  : !cursor && status === "active"
-                    ? "Add your first academic accomplishment to begin your library."
-                    : "Try another view or return to a previous page."}
-            </p>
-          </div>
-        ) : (
-          <RecordDirectory
-            page={page}
-            disabled={busy || !!editor}
-            onView={(record) => void view(record, false)}
-            onEdit={(record) => void view(record, true)}
-            onStatus={(record) => void changeStatus(record)}
-          />
-        )}
-      </section>
-      <nav className="flex flex-wrap ui-inline" aria-label="Record pages">
-        <button
-          className="button button-secondary"
-          disabled={busy || !!editor || !history.length}
-          onClick={() =>
-            void navigate(
-              status,
-              history[history.length - 1],
-              history.slice(0, -1),
-            )
-          }
-        >
-          {applied.keyword ? "Previous search segment" : "Previous page"}
-        </button>
-        <button
-          className="button button-secondary"
-          disabled={busy || !!editor || !page.nextCursor}
-          onClick={() =>
-            void navigate(status, page.nextCursor, [...history, cursor])
-          }
-        >
-          {applied.keyword ? "Continue search" : "Next page"}
-        </button>
-      </nav>
       {(editor || detail) && (
         <RecordModal
           titleId={editor ? "record-form-heading" : "record-detail-heading"}
@@ -651,6 +757,17 @@ export function Library({
                 <span className="muted-text text-sm">
                   Review your changes before closing.
                 </span>
+              )}
+              {previewOnly && previewRecordId && (
+                <Link
+                  className="button button-secondary"
+                  href={`/library?record=${previewRecordId}`}
+                  onClick={(event) => {
+                    if (!canLeave()) event.preventDefault();
+                  }}
+                >
+                  Open in Record Library
+                </Link>
               )}
               <button className="button button-secondary" onClick={closeModal}>
                 {editor ? "Close editor" : "Close record"}

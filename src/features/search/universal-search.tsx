@@ -1,18 +1,20 @@
 "use client";
-import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, BookOpen, ArrowRight, Hash } from "lucide-react";
-import { recordCategories, type AcademicRecord } from "@/schemas/record";
+import { Search, Eye, Hash } from "lucide-react";
+import { recordCategories } from "@/schemas/record";
 import {
   RecordCategoryBadge,
   RecordStatusBadge,
 } from "@/features/library/record-detail";
 import { tagSearchToken, type SearchPage } from "@/schemas/search";
 import type { GlobalTag } from "@/schemas/tag";
+import { Library, type RecordPreviewHandle } from "@/features/library/library";
 
 export function UniversalSearch() {
-  const parameters = useSearchParams();
+  const url = useSearchParams();
+  const parameters = new URLSearchParams(url.toString());
+  for (const key of ["record", "attachment", "action"]) parameters.delete(key);
   return (
     <SearchPanel
       key={parameters.toString()}
@@ -25,6 +27,10 @@ function SearchPanel({ parameters }: { parameters: string }) {
     initial = new URLSearchParams(parameters),
     input = useRef<HTMLInputElement>(null),
     id = useId();
+  const preview = useRef<RecordPreviewHandle>(null);
+  useEffect(() => {
+    preview.current?.restoreFromURL();
+  }, []);
   const [q, setQ] = useState(initial.get("q") ?? ""),
     [category, setCategory] = useState(initial.get("category") ?? ""),
     [status, setStatus] = useState(initial.get("status") ?? "active");
@@ -145,16 +151,13 @@ function SearchPanel({ parameters }: { parameters: string }) {
   }, [activeId]);
   return (
     <div className="universal-search ui-stack">
-      <header className="search-module-header">
-        <div className="search-heading-icon">
-          <Search size={26} aria-hidden="true" />
-        </div>
+      <header className="surface-card library-module-header">
         <div>
-          <p className="muted-text text-sm">Your academic account</p>
-          <h1>Search</h1>
+          <p className="library-eyebrow">Academic discovery</p>
+          <h1>Universal Search</h1>
           <p className="muted-text">
-            Find records across your library, independent of your selected
-            workspace.
+            Search your account-wide academic records by text and registered
+            tags.
           </p>
         </div>
       </header>
@@ -260,8 +263,8 @@ function SearchPanel({ parameters }: { parameters: string }) {
             </div>
           )}
           <p id={`${id}-help`} className="muted-text text-sm">
-            Use #Psych102 or #&quot;Public Engagement&quot;. Multiple tags
-            require every tag; other text matches a phrase.
+            Search by title, contributor, organization, or #tag. Add multiple
+            tags to narrow results.
           </p>
         </div>
         <div className="search-filters">
@@ -300,6 +303,22 @@ function SearchPanel({ parameters }: { parameters: string }) {
               <option value="all">All · active first</option>
             </select>
           </div>
+          {(q || category || status !== "active") && (
+            <button
+              className="button button-secondary search-reset"
+              type="button"
+              disabled={loading}
+              onClick={() => {
+                setQ("");
+                setCategory("");
+                setStatus("active");
+                setSuggestOpen(false);
+                if (parameters) router.push("/search");
+              }}
+            >
+              Clear search
+            </button>
+          )}
         </div>
       </form>
       <section
@@ -308,9 +327,7 @@ function SearchPanel({ parameters }: { parameters: string }) {
         aria-busy={loading}
       >
         <h2 id="search-results-heading">
-          {initial.get("q")?.trim()
-            ? "Search results"
-            : "Explore your Record Library"}
+          {initial.get("q")?.trim() ? "Search results" : "Ready to search"}
         </h2>
         <p role="status" className="muted-text text-sm">
           {loading
@@ -318,7 +335,7 @@ function SearchPanel({ parameters }: { parameters: string }) {
             : latest?.unresolvedTags.length
               ? "No records were searched because a registered tag could not be resolved."
               : pages.length
-                ? `${count} result${count === 1 ? "" : "s"} loaded · ${scanned} candidate records checked. ${latest?.nextCursor ? "More records remain to search." : "End of traversal for these filters."}`
+                ? `${count} result${count === 1 ? "" : "s"} shown. ${latest?.nextCursor ? "More records remain — continue searching to see additional matches." : "Search complete for the selected filters."}`
                 : ""}
         </p>
         {error && (
@@ -345,17 +362,11 @@ function SearchPanel({ parameters }: { parameters: string }) {
             </p>
           </div>
         ) : !initial.get("q")?.trim() ? (
-          <div className="surface-card search-empty">
-            <BookOpen aria-hidden="true" />
-            <h3>Your work, easier to find</h3>
+          <div className="search-ready">
+            <Search size={23} aria-hidden="true" />
             <p>
-              Search record titles, descriptions, contributors, venues,
-              categories, dates and tag names. Start with a phrase or a
-              registered #tag.
+              Search existing academic records by a phrase or registered tag.
             </p>
-            <Link className="text-link" href="/library">
-              Open Record Library
-            </Link>
           </div>
         ) : (
           !loading &&
@@ -372,61 +383,102 @@ function SearchPanel({ parameters }: { parameters: string }) {
             </div>
           )
         )}
-        {pages.map(
-          (page, index) =>
-            page.results.length > 0 && (
-              <div key={index} className="search-result-batch">
-                <p className="muted-text text-sm">
-                  Batch {index + 1} ·{" "}
-                  {page.phase === "active" ? "Active" : "Archived"} records
-                </p>
-                <ul>
-                  {page.results.map((result) => (
-                    <li key={`${result.type}-${result.id}`}>
-                      <Link className="search-result-row" href={result.href}>
-                        <BookOpen size={22} aria-hidden="true" />
-                        <div className="search-result-content">
-                          <div className="search-result-title">
-                            <h3>{result.title}</h3>
-                            <RecordCategoryBadge category={result.category} />
-                            <RecordStatusBadge
-                              status={result.status as AcademicRecord["status"]}
-                            />
-                          </div>
-                          {result.context && (
-                            <p className="muted-text text-sm">
-                              {result.context}
-                            </p>
-                          )}
-                          {result.tags.length > 0 && (
-                            <ul
-                              className="record-chips"
-                              aria-label="Registered tags"
-                            >
-                              {result.tags.map((tag) => (
-                                <li key={tag.id}>
-                                  {tag.name}
-                                  {tag.status === "archived"
-                                    ? " (archived)"
-                                    : ""}
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </div>
-                        <ArrowRight size={18} aria-hidden="true" />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ),
-        )}
         {!!count && (
-          <p className="muted-text text-sm">
-            Matches are prioritized within each loaded batch, not ranked across
-            your entire account.
-          </p>
+          <div className="surface-card search-directory">
+            <table className="record-directory-table search-directory-table">
+              <caption className="sr-only">Search results</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Record</th>
+                  <th scope="col">Category</th>
+                  <th scope="col">Tags</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pages
+                  .flatMap((page) => page.results)
+                  .map((result) => (
+                    <tr key={`${result.type}-${result.id}`}>
+                      <th scope="row" className="search-record-cell">
+                        <a
+                          className="library-record-title"
+                          href={result.href}
+                          onClick={(event) => {
+                            if (
+                              event.button !== 0 ||
+                              event.metaKey ||
+                              event.ctrlKey ||
+                              event.shiftKey ||
+                              event.altKey
+                            )
+                              return;
+                            event.preventDefault();
+                            preview.current?.open(result.id);
+                          }}
+                        >
+                          {result.title}
+                        </a>
+                        {result.context && (
+                          <p className="muted-text text-sm">{result.context}</p>
+                        )}
+                      </th>
+                      <td data-label="Category">
+                        <RecordCategoryBadge category={result.category} />
+                      </td>
+                      <td data-label="Tags">
+                        {result.tags.length ? (
+                          <ul
+                            className="record-chips"
+                            aria-label="Registered tags"
+                          >
+                            {result.tags.map((tag) => (
+                              <li key={tag.id}>
+                                {tag.name}
+                                {tag.status === "archived" ? " (archived)" : ""}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <span className="muted-text text-sm">
+                            None assigned
+                          </span>
+                        )}
+                      </td>
+                      <td data-label="Status">
+                        <RecordStatusBadge status={result.status} />
+                      </td>
+                      <td data-label="Action">
+                        <button
+                          className="button button-secondary directory-icon-button"
+                          aria-label={`View ${result.title}`}
+                          title={`View ${result.title}`}
+                          onClick={(event) => {
+                            event.currentTarget.focus({ preventScroll: true });
+                            preview.current?.open(result.id);
+                          }}
+                        >
+                          <Eye size={18} aria-hidden="true" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {!!pages.length && !latest?.unresolvedTags.length && (
+          <details className="search-coverage">
+            <summary>Search coverage</summary>
+            <p>
+              {scanned} candidate records checked. Matches are prioritized
+              within each retrieved segment, not globally ranked.{" "}
+              {latest?.nextCursor
+                ? "Additional records remain unchecked."
+                : "The selected filters have been fully traversed."}
+            </p>
+          </details>
         )}
         {latest?.nextCursor && (
           <button
@@ -438,6 +490,11 @@ function SearchPanel({ parameters }: { parameters: string }) {
           </button>
         )}
       </section>
+      <Library
+        initialPage={{ records: [], nextCursor: null }}
+        previewOnly
+        previewRef={preview}
+      />
     </div>
   );
 }

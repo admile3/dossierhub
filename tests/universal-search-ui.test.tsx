@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
+import "./helpers/native-dialog";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 const state = vi.hoisted(() => ({ parameters: "", push: vi.fn() }));
@@ -33,6 +36,8 @@ const page = {
 };
 const response = (data: unknown, ok = true) => ({ ok, json: async () => data });
 beforeEach(() => {
+  window.history.replaceState({}, "", "/search");
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   state.parameters = "";
   state.push.mockReset();
 });
@@ -49,7 +54,7 @@ it.each(["", "q=+++"])(
     vi.stubGlobal("fetch", fetcher);
     render(<UniversalSearch />);
     expect(
-      screen.getByRole("heading", { name: "Your work, easier to find" }),
+      screen.getByRole("heading", { name: "Universal Search" }),
     ).toBeInTheDocument();
     expect(fetcher).not.toHaveBeenCalled();
   },
@@ -133,9 +138,7 @@ it("keeps incomplete empty segments honest and appends continuation results", as
   ).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Continue search" }));
   await screen.findByRole("link", { name: /Research result/ });
-  expect(
-    screen.getByText(/not ranked across your entire account/),
-  ).toBeInTheDocument();
+  expect(screen.getByText(/not globally ranked/)).toBeInTheDocument();
 });
 it("shows unresolved tags and recoverable failures without claiming successful empty data", async () => {
   state.parameters = "q=%23unknown";
@@ -161,4 +164,254 @@ it("shows unresolved tags and recoverable failures without claiming successful e
   );
   fireEvent.click(screen.getByRole("button", { name: "Retry search" }));
   await screen.findByRole("heading", { name: "Registered tag not found" });
+});
+
+const record = {
+  ...row,
+  ownerUid: "owner",
+  schemaVersion: 1,
+  description: "Study",
+  organization: "University",
+  accomplishmentDate: "2026-10-20",
+  startDate: "",
+  endDate: "",
+  collaborators: [],
+  externalUrl: "",
+  createdAt: "2026-10-20T10:00:00Z",
+  updatedAt: "2026-10-20T10:00:00Z",
+};
+function previewFetch() {
+  let searches = 0;
+  const fetcher = vi.fn(async (url: string) => {
+    if (url.startsWith("/api/search?")) {
+      searches++;
+      return response(
+        searches === 1
+          ? { ...page, nextCursor: "next" }
+          : {
+              ...page,
+              results: [{ ...row, id: "S".repeat(20), title: "Second result" }],
+            },
+      );
+    }
+    if (url.includes("/attachments"))
+      return response({ attachments: [], nextCursor: null });
+    return response(record);
+  });
+  vi.stubGlobal("fetch", fetcher);
+  return fetcher;
+}
+it("opens the shared modal, retains filters and continuation results after close, and restores focus and scroll", async () => {
+  state.parameters = "q=research&category=publication&status=all";
+  window.history.replaceState({}, "", `/search?${state.parameters}`);
+  const fetcher = previewFetch();
+  render(<UniversalSearch />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Continue search" }),
+  );
+  await screen.findByRole("link", { name: "Second result" });
+  const opener = screen.getByRole("button", { name: "View Research result" });
+  vi.spyOn(window, "scrollY", "get").mockReturnValue(350);
+  fireEvent.click(opener);
+  const modal = await screen.findByRole("dialog", { name: "Research result" });
+  expect(
+    within(modal).getByRole("heading", {
+      name: "Supporting documents and evidence",
+    }),
+  ).toBeInTheDocument();
+  expect(
+    within(modal).getByRole("link", { name: "Open in Record Library" }),
+  ).toHaveAttribute("href", row.href);
+  expect(location.pathname).toBe("/search");
+  expect(new URLSearchParams(location.search).get("record")).toBe(row.id);
+  fireEvent.click(within(modal).getByRole("button", { name: "Close record" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: "Second result" }),
+  ).toBeInTheDocument();
+  expect(location.search).toBe("?" + state.parameters);
+  expect(opener).toHaveFocus();
+  expect(window.scrollTo).toHaveBeenCalledWith({
+    top: 350,
+    behavior: "instant",
+  });
+  expect(
+    fetcher.mock.calls.filter(([url]) => url.startsWith("/api/search?")),
+  ).toHaveLength(2);
+});
+it("restores direct preview URLs and Back/Forward without restarting the mounted search", async () => {
+  state.parameters = `q=research&record=${row.id}`;
+  window.history.replaceState({}, "", `/search?${state.parameters}`);
+  const fetcher = previewFetch();
+  const view = render(<UniversalSearch />);
+  await screen.findByRole("dialog", { name: "Research result" });
+  const navigate = async (parameters: string, index: number) => {
+    await act(async () => {
+      state.parameters = parameters;
+      window.history.replaceState(
+        { dossierhubLibraryIndex: index },
+        "",
+        `/search?${parameters}`,
+      );
+      window.dispatchEvent(
+        new PopStateEvent("popstate", { state: window.history.state }),
+      );
+    });
+    view.rerender(<UniversalSearch />);
+  };
+  await navigate("q=research", 0);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await navigate(`q=research&record=${row.id}`, 1);
+  await screen.findByRole("dialog", { name: "Research result" });
+  const calls = fetcher.mock.calls.filter(([url]) =>
+    url.startsWith("/api/search?"),
+  );
+  expect(calls).toHaveLength(1);
+  expect(calls[0][0]).not.toContain("record=");
+});
+it.each(["Sign in to continue", "Record unavailable"])(
+  "handles protected preview failure: %s",
+  async (message) => {
+    state.parameters = `q=research&record=${row.id}`;
+    window.history.replaceState({}, "", `/search?${state.parameters}`);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url.startsWith("/api/search?")
+          ? response(page)
+          : response({ error: message }, false),
+      ),
+    );
+    render(<UniversalSearch />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Dismiss record message" }),
+    );
+    expect(location.search).toBe("?q=research");
+    expect(
+      screen.getByRole("link", { name: "Research result" }),
+    ).toBeInTheDocument();
+  },
+);
+it("rejects a malformed preview URL without requesting a record", async () => {
+  state.parameters = "q=research&record=bad";
+  window.history.replaceState({}, "", `/search?${state.parameters}`);
+  const fetcher = previewFetch();
+  render(<UniversalSearch />);
+  await screen.findByText(/This item link is invalid/);
+  expect(
+    fetcher.mock.calls.every(([url]) => url.startsWith("/api/search?")),
+  ).toBe(true);
+});
+it("preserves dirty-edit dismissal safeguards in Search and guards the Library destination", async () => {
+  state.parameters = "q=research";
+  window.history.replaceState({}, "", "/search?q=research");
+  previewFetch();
+  render(<UniversalSearch />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "View Research result" }),
+  );
+  const modal = await screen.findByRole("dialog", { name: "Research result" });
+  fireEvent.click(within(modal).getByRole("button", { name: "Edit record" }));
+  fireEvent.change(screen.getByLabelText("Title (required)"), {
+    target: { value: "Unsaved title" },
+  });
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  fireEvent(
+    screen.getByRole("dialog"),
+    new Event("cancel", { cancelable: true }),
+  );
+  expect(screen.getByLabelText("Title (required)")).toHaveValue(
+    "Unsaved title",
+  );
+  const destination = screen.getByRole("link", {
+    name: "Open in Record Library",
+  });
+  expect(fireEvent.click(destination)).toBe(false);
+  expect(confirm).toHaveBeenCalledTimes(2);
+  confirm.mockReturnValue(true);
+  fireEvent.click(screen.getByRole("button", { name: "Close record dialog" }));
+  expect(location.search).toBe("?q=research");
+});
+
+it("keeps its modal history listener registered across routing-driven renders", async () => {
+  state.parameters = "q=research";
+  window.history.replaceState({}, "", "/search?q=research");
+  const add = vi.spyOn(window, "addEventListener");
+  const remove = vi.spyOn(window, "removeEventListener");
+  previewFetch();
+  const view = render(<UniversalSearch />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "View Research result" }),
+  );
+  await screen.findByRole("dialog", { name: "Research result" });
+  state.parameters += `&record=${row.id}`;
+  view.rerender(<UniversalSearch />);
+  const registrations = add.mock.calls.filter(
+    ([event]) => event === "popstate",
+  );
+  expect(registrations).toHaveLength(1);
+  expect(
+    remove.mock.calls.filter(([event]) => event === "popstate"),
+  ).toHaveLength(0);
+  view.unmount();
+  expect(remove).toHaveBeenCalledWith("popstate", registrations[0][1], true);
+});
+it("clears an unsubmitted draft without querying or requiring a route remount", () => {
+  vi.stubGlobal("fetch", vi.fn());
+  render(<UniversalSearch />);
+  const input = screen.getByRole("combobox", {
+    name: "Search records or use #tag",
+  });
+  fireEvent.change(input, { target: { value: "Draft" } });
+  fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+  expect(input).toHaveValue("");
+  expect(fetch).not.toHaveBeenCalled();
+});
+it("guards pending saves and refreshes the selected record without refetching Search or the Library directory", async () => {
+  state.parameters = "q=research";
+  window.history.replaceState({}, "", "/search?q=research");
+  const fetcher = previewFetch();
+  render(<UniversalSearch />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "View Research result" }),
+  );
+  const modal = await screen.findByRole("dialog", { name: "Research result" });
+  fireEvent.click(within(modal).getByRole("button", { name: "Edit record" }));
+  fireEvent.change(screen.getByLabelText("Title (required)"), {
+    target: { value: "Updated title" },
+  });
+  let release!: (result: ReturnType<typeof response>) => void;
+  fetcher.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Save record" }));
+  await waitFor(() => expect(release).toBeDefined());
+  fireEvent.click(screen.getByRole("button", { name: "Close record dialog" }));
+  expect(
+    screen.getByText(/Please wait for the current save/),
+  ).toBeInTheDocument();
+  expect(
+    fireEvent.click(
+      screen.getByRole("link", { name: "Open in Record Library" }),
+    ),
+  ).toBe(false);
+  await act(async () => release(response({ id: row.id })));
+  await screen.findByRole("dialog", { name: "Research result" });
+  fireEvent.click(screen.getByRole("button", { name: "Close record" }));
+  expect(
+    screen.getByText(/Search again to refresh result summaries/),
+  ).toBeInTheDocument();
+  expect(
+    fetcher.mock.calls.filter(([url]) => url.startsWith("/api/search?")),
+  ).toHaveLength(1);
+  expect(
+    fetcher.mock.calls.some(([url]) =>
+      url.startsWith("/api/academic-records?"),
+    ),
+  ).toBe(false);
 });
