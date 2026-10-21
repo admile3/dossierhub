@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
   inactive: false,
   sequence: 0,
   getAll: 0,
+  evidenceReads: 0,
   queries: [] as unknown[][],
   paths: [] as string[],
 }));
@@ -46,6 +47,7 @@ vi.mock("@/lib/firebase/admin", () => {
       return refs.map((r) => snap(r.path));
     },
     collectionGroup: () => {
+      state.evidenceReads++;
       const q = {
         where: () => q,
         limit: () => q,
@@ -168,6 +170,7 @@ beforeEach(() => {
   state.inactive = false;
   state.sequence = 0;
   state.getAll = 0;
+  state.evidenceReads = 0;
   state.queries = [];
   state.paths = [];
 });
@@ -401,4 +404,149 @@ it("declares every tag/category/sort composite index without duplicates", async 
       { fieldPath: "__name__", order: "ASCENDING" },
     ],
   });
+});
+it("Universal Search resolves stable renamed/archived tags with AND semantics and existing deep links", async () => {
+  const { universalSearch } = await import("@/lib/data/universal-search");
+  const a = await createTag({ name: "Psych102" }),
+    b = await createTag({ name: "Public Engagement" });
+  const record = await createAcademicRecord({
+    ...input,
+    category: "publication",
+    tags: [a.id, b.id],
+  });
+  await createAcademicRecord({
+    ...input,
+    category: "publication",
+    tags: [a.id],
+  });
+  await changeTag(b.id, { status: "archived" });
+  const result = await universalSearch({
+    q: '#Psych102 #"Public Engagement" publications',
+  });
+  expect(result.results.map((item) => item.id)).toEqual([record.id]);
+  expect(result.results[0].href).toBe(`/library?record=${record.id}`);
+  expect(result.results[0].tags.some((tag) => tag.status === "archived")).toBe(
+    true,
+  );
+  await changeTag(a.id, { name: "Renamed" });
+  expect((await universalSearch({ q: "#Psych102" })).unresolvedTags).toEqual([
+    "Psych102",
+  ]);
+  expect((await universalSearch({ q: "#Renamed" })).results).toHaveLength(2);
+});
+it("Universal Search traverses bounded empty segments, scans active before archived and protects continuation scope", async () => {
+  const { universalSearch } = await import("@/lib/data/universal-search");
+  for (let i = 0; i < 201; i++)
+    await createAcademicRecord({
+      ...input,
+      title: i === 200 ? "Rare match" : "Other",
+    });
+  const archive = await createAcademicRecord({
+    ...input,
+    title: "Rare archived",
+  });
+  state.store.get(`users/owner/academicRecords/${archive.id}`)!.status =
+    "archived";
+  const first = await universalSearch({ q: "Rare", status: "all" });
+  expect(first.scanned).toBe(200);
+  expect(first.results).toHaveLength(0);
+  expect(first.nextCursor).toBeTruthy();
+  const second = await universalSearch({
+    q: "Rare",
+    status: "all",
+    cursor: first.nextCursor,
+  });
+  expect(second.results).toHaveLength(1);
+  expect(second.phase).toBe("active");
+  expect(second.nextCursor).toBeTruthy();
+  const third = await universalSearch({
+    q: "Rare",
+    status: "all",
+    cursor: second.nextCursor,
+  });
+  expect(third.phase).toBe("archived");
+  expect(third.results[0].id).toBe(archive.id);
+  expect(third.nextCursor).toBeNull();
+  await expect(
+    universalSearch({ q: "Changed", status: "all", cursor: first.nextCursor }),
+  ).rejects.toMatchObject({ status: 400 });
+  state.uid = "other";
+  await expect(
+    universalSearch({ q: "Rare", status: "all", cursor: second.nextCursor }),
+  ).rejects.toMatchObject({ status: 400 });
+  expect((await universalSearch({ q: "Rare", status: "all" })).results).toEqual(
+    [],
+  );
+  state.uid = null;
+  await expect(universalSearch({ q: "#Unknown" })).rejects.toMatchObject({
+    status: 401,
+  });
+});
+it("Universal Search does not resolve legacy labels as tags, ranks titles deterministically and never depends on attachment lookup", async () => {
+  const { universalSearch } = await import("@/lib/data/universal-search");
+  await createAcademicRecord({
+    ...input,
+    title: "Other",
+    description: "needle",
+  });
+  const exact = await createAcademicRecord({ ...input, title: "needle" });
+  const prefix = await createAcademicRecord({
+    ...input,
+    title: "Needle prefix",
+  });
+  const legacy = await createAcademicRecord({ ...input });
+  const data = state.store.get(`users/owner/academicRecords/${legacy.id}`)!;
+  delete data.tagEncoding;
+  data.tags = ["Old Label"];
+  const page = await universalSearch({ q: "needle" });
+  expect(state.evidenceReads).toBe(0);
+  expect(page.results[0].id).toBe(exact.id);
+  expect(page.results[1].id).toBe(prefix.id);
+  expect((await universalSearch({ q: '#"Old Label"' })).unresolvedTags).toEqual(
+    ["Old Label"],
+  );
+  await expect(
+    universalSearch({ q: "needle", cursor: "invalid" }),
+  ).rejects.toMatchObject({ status: 400 });
+});
+it("Universal Search API uses authenticated no-store responses and rejects repeated query parameters", async () => {
+  const { GET } = await import("@/app/api/search/route");
+  const response = await GET(
+    new Request("http://localhost:3000/api/search?q=term"),
+  );
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(
+    (await GET(new Request("http://localhost:3000/api/search?q=a&q=b"))).status,
+  ).toBe(400);
+  state.inactive = true;
+  expect(
+    (await GET(new Request("http://localhost:3000/api/search?q=term"))).status,
+  ).toBe(403);
+});
+
+it("Universal Search continuation keeps all equal-date matches without duplicates and rejects expired cursors", async () => {
+  const { universalSearch } = await import("@/lib/data/universal-search");
+  for (let i = 0; i < 30; i++)
+    await createAcademicRecord({ ...input, title: "Matching title" });
+  const first = await universalSearch({ q: "matching" });
+  expect(first.results).toHaveLength(25);
+  const second = await universalSearch({
+    q: "matching",
+    cursor: first.nextCursor,
+  });
+  expect(second.results).toHaveLength(5);
+  expect(
+    new Set([...first.results, ...second.results].map((row) => row.id)).size,
+  ).toBe(30);
+  const expired = JSON.parse(
+    Buffer.from(first.nextCursor!, "base64url").toString("utf8"),
+  );
+  expired.issuedAt = Date.now() - 3600001;
+  await expect(
+    universalSearch({
+      q: "matching",
+      cursor: Buffer.from(JSON.stringify(expired)).toString("base64url"),
+    }),
+  ).rejects.toMatchObject({ status: 400 });
 });

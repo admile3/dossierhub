@@ -87,7 +87,14 @@ function serialize(snapshot: DocumentSnapshot, uid: string): AcademicRecord {
     updatedAt: data.updatedAt.toDate().toISOString(),
   };
 }
-export async function listAcademicRecords(input: unknown) {
+/** Optional matching/evidence controls are server-only, never part of the public query schema. */
+export async function listAcademicRecords(
+  input: unknown,
+  options: {
+    matches?: (record: AcademicRecord) => boolean;
+    includeEvidence?: boolean;
+  } = {},
+) {
   const { uid, collection } = await ownedCollection();
   const query = recordListSchema.parse(input);
   const field = query.sort === "title" ? "title" : "accomplishmentDate";
@@ -115,7 +122,8 @@ export async function listAcademicRecords(input: unknown) {
   if (cursor) selection = selection.startAfter(cursor.value, cursor.id);
   // Firestore cannot search arbitrary substrings. Search walks every matching
   // candidate, in global sort order, over explicitly bounded continuation requests.
-  const budget = query.keyword ? RECORD_SEARCH_SCAN_SIZE : RECORD_PAGE_SIZE;
+  const searching = !!query.keyword || !!options.matches;
+  const budget = searching ? RECORD_SEARCH_SCAN_SIZE : RECORD_PAGE_SIZE;
   const records: AcademicRecord[] = [];
   const tagCache = new Map<string, TagLabel>();
   let inspected = 0;
@@ -134,7 +142,12 @@ export async function listAcademicRecords(input: unknown) {
       inspected++;
       consumed++;
       last = record;
-      if (matchesKeyword(record, query.keyword)) records.push(record);
+      if (
+        options.matches
+          ? options.matches(record)
+          : matchesKeyword(record, query.keyword)
+      )
+        records.push(record);
       if (records.length === RECORD_PAGE_SIZE) break;
     }
     more = snapshot.docs.length > consumed;
@@ -155,8 +168,8 @@ export async function listAcademicRecords(input: unknown) {
             last.id,
           )
         : null,
-    ...(query.keyword ? { scanned: inspected } : {}),
-    ...(records.length
+    ...(searching ? { scanned: inspected } : {}),
+    ...(records.length && options.includeEvidence !== false
       ? { evidencePresence: await recordEvidencePresence(uid, records) }
       : {}),
   };

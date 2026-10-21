@@ -2497,3 +2497,148 @@ body:has(.appearance-dialog[open]) {
     flex-shrink: 1;
   }
 }
+
+/* Universal Search follows the compact academic module hierarchy. */
+.universal-search {
+  display: grid;
+  min-width: 0;
+}
+.search-module-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-grid);
+}
+.search-module-header h1 {
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  font-weight: 600;
+}
+.search-heading-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: var(--radius);
+  background: var(--navigation-active);
+  color: var(--primary);
+}
+.search-query-panel {
+  display: grid;
+  gap: var(--space-grid);
+}
+.search-input-row {
+  display: flex;
+  gap: var(--space-inline);
+}
+.search-input-row input {
+  flex: 1;
+}
+.search-input-row .button {
+  flex-shrink: 0;
+  gap: 0.5rem;
+}
+.search-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-grid);
+}
+.search-filters .form-field {
+  flex: 0 1 16rem;
+}
+.search-results {
+  min-width: 0;
+  display: grid;
+  gap: var(--space-grid);
+}
+.search-results > h2 {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.search-empty {
+  display: grid;
+  gap: var(--space-tight);
+  background: var(--secondary-surface);
+}
+.search-empty > svg {
+  color: var(--primary);
+}
+.search-empty h3 {
+  font-size: 1.125rem;
+}
+.search-result-batch > ul {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-tight) 0 0;
+  display: grid;
+  gap: var(--space-inline);
+}
+.search-result-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-grid);
+  padding: var(--space-grid);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition:
+    border-color var(--interaction-duration),
+    box-shadow var(--interaction-duration);
+  text-decoration: none;
+}
+.search-result-row > svg {
+  color: var(--primary);
+  flex-shrink: 0;
+}
+.search-result-content {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.search-result-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-tight);
+}
+.search-result-title h3 {
+  font-family: var(--font-workspace);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.search-result-content .record-chips {
+  margin-top: var(--space-tight);
+}
+.search-result-content .record-chips li {
+  font-size: 0.8125rem;
+  padding: 0.15rem 0.6rem;
+}
+@media (hover: hover) {
+  .search-result-row:hover {
+    border-color: var(--hover-border);
+    box-shadow: var(--control-hover-shadow);
+  }
+}
+@media (max-width: 640px) {
+  .search-input-row {
+    flex-wrap: wrap;
+  }
+  .search-input-row input {
+    flex-basis: 100%;
+  }
+  .search-filters .form-field {
+    flex: 1 1 10rem;
+  }
+  .search-result-row {
+    align-items: flex-start;
+  }
+  .search-module-header {
+    align-items: flex-start;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .search-result-row {
+    transition: none;
+  }
+}

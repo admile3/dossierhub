@@ -230,3 +230,37 @@ export async function resolveRecordTags(
 export async function authorizeTagFilter(uid: string, id: string) {
   serialize(await tagRef(uid, id).get(), uid);
 }
+
+/** Exact account-scoped registry lookup; archived tags remain resolvable. */
+export async function resolveSearchTagNames(names: string[]) {
+  const uid = await owned();
+  const normalized = names.map((name) =>
+    normalizeTagName(tagNameSchema.parse(name)),
+  );
+  if (normalized.length > 5)
+    throw new TagAccessError(400, "Use at most five tag references.");
+  if (!normalized.length)
+    return { uid, tags: [] as GlobalTag[], unresolved: [] as string[] };
+  const claims = await adminServices().db.getAll(
+    ...normalized.map((name) => nameRef(uid, name)),
+  );
+  const refs = claims.flatMap((claim, index) => {
+    const data = claim.data();
+    if (!data) return [];
+    if (data.normalizedName !== normalized[index])
+      throw new TagAccessError(409, "Tag name requires attention.");
+    return [tagRef(uid, data.tagId)];
+  });
+  const docs = refs.length ? await adminServices().db.getAll(...refs) : [];
+  const tags = docs.map((doc) => serialize(doc, uid));
+  if (tags.some((tag) => !normalized.includes(tag.normalizedName)))
+    throw new TagAccessError(409, "Tag name requires attention.");
+  return {
+    uid,
+    tags,
+    unresolved: names.filter(
+      (_, index) =>
+        !tags.some((tag) => tag.normalizedName === normalized[index]),
+    ),
+  };
+}

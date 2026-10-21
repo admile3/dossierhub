@@ -1,4 +1,9 @@
-import { BookOpen, LayoutDashboard, BriefcaseBusiness } from "lucide-react";
+import {
+  BookOpen,
+  LayoutDashboard,
+  BriefcaseBusiness,
+  Search,
+} from "lucide-react";
 
 // Shared by the sidebar and Dashboard. Only actual modules receive workspace cards.
 export const destinations = [
@@ -8,6 +13,7 @@ export const destinations = [
     label: "Dashboard",
     icon: LayoutDashboard,
   },
+  { id: "search", href: "/search", label: "Search", icon: Search },
   {
     id: "library",
     href: "/library",
