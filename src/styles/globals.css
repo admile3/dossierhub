@@ -2068,3 +2068,17 @@ body:has(.appearance-dialog[open]) {
 .tag-management-list > li > div:first-child {
   min-width: 0;
 }
+
+/* Inline tag rename: reuse form-field styling without changing creation controls. */
+.tag-rename-controls {
+  align-items: center;
+  flex: 1 1 26rem;
+  min-width: 0;
+}
+.tag-rename-controls .form-field {
+  flex: 1 1 12rem;
+}
+.tag-rename-controls .button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}

@@ -239,3 +239,41 @@ it("management appends a bounded page and resets it for prefix/status changes", 
     ).toBe(true),
   );
 });
+
+it("rename focuses/selects the current name, Escape cancels without saving and submission preserves collision errors", async () => {
+  const fetcher = vi
+    .fn()
+    .mockImplementation(async (_url: string, options?: RequestInit) =>
+      options?.method === "PATCH"
+        ? result({ error: "A tag already uses that name." }, false)
+        : result({ tags: [tag], nextCursor: null }),
+    );
+  vi.stubGlobal("fetch", fetcher);
+  render(<TagManager />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Rename Science" }),
+  );
+  const input = screen.getByLabelText("Rename tag") as HTMLInputElement;
+  expect(input).toHaveFocus();
+  expect(input.selectionStart).toBe(0);
+  expect(input.selectionEnd).toBe(tag.name.length);
+  fireEvent.change(input, { target: { value: "Draft" } });
+  expect(input).toHaveValue("Draft");
+  fireEvent.keyDown(input, { key: "Escape" });
+  expect(screen.queryByLabelText("Rename tag")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Rename Science" })).toHaveFocus();
+  expect(
+    fetcher.mock.calls.some(([, options]) => options?.method === "PATCH"),
+  ).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Rename Science" }));
+  fireEvent.change(screen.getByLabelText("Rename tag"), {
+    target: { value: "Collision" },
+  });
+  fireEvent.submit(
+    screen.getByRole("button", { name: "Save name" }).closest("form")!,
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent("already uses");
+  expect(screen.getByLabelText("Rename tag")).toHaveValue("Collision");
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.getByRole("button", { name: "Rename Science" })).toHaveFocus();
+});

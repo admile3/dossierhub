@@ -1,10 +1,15 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useToast } from "@/components/shared/toast-provider";
 import { tagNameSchema, type GlobalTag, type TagPage } from "@/schemas/tag";
 export function TagManager() {
   const toast = useToast();
+  const focusAfterCancel = useRef<string | null>(null);
+  const focusRenameInput = useCallback((input: HTMLInputElement | null) => {
+    input?.focus();
+    input?.select();
+  }, []);
   const [q, setQ] = useState(""),
     [search, setSearch] = useState("");
   const [status, setStatus] = useState("all"),
@@ -15,6 +20,11 @@ export function TagManager() {
     [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<GlobalTag | null>(null),
     [rename, setRename] = useState("");
+  function cancelRename() {
+    if (busy) return;
+    focusAfterCancel.current = editing?.id ?? null;
+    setEditing(null);
+  }
   const load = useCallback(
     async (cursor?: string, signal?: AbortSignal) => {
       const params = new URLSearchParams({ q: search, status });
@@ -192,7 +202,14 @@ export function TagManager() {
               </div>
               {editing?.id === tag.id ? (
                 <form
-                  className="tag-management-controls"
+                  className="tag-management-controls tag-rename-controls"
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape" && !busy) {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      cancelRename();
+                    }
+                  }}
                   onSubmit={(event) => {
                     event.preventDefault();
                     const parsed = tagNameSchema.safeParse(rename);
@@ -203,17 +220,20 @@ export function TagManager() {
                     void mutate({ name: parsed.data }, tag);
                   }}
                 >
-                  <label className="sr-only" htmlFor="rename-tag">
-                    Rename tag
-                  </label>
-                  <input
-                    id="rename-tag"
-                    value={rename}
-                    maxLength={64}
-                    required
-                    disabled={busy}
-                    onChange={(event) => setRename(event.target.value)}
-                  />
+                  <div className="form-field">
+                    <label className="sr-only" htmlFor="rename-tag">
+                      Rename tag
+                    </label>
+                    <input
+                      id="rename-tag"
+                      ref={focusRenameInput}
+                      value={rename}
+                      maxLength={64}
+                      required
+                      disabled={busy}
+                      onChange={(event) => setRename(event.target.value)}
+                    />
+                  </div>
                   <button className="button" disabled={busy}>
                     Save name
                   </button>
@@ -221,7 +241,7 @@ export function TagManager() {
                     className="button button-secondary"
                     type="button"
                     disabled={busy}
-                    onClick={() => setEditing(null)}
+                    onClick={cancelRename}
                   >
                     Cancel
                   </button>
@@ -231,6 +251,12 @@ export function TagManager() {
                   <button
                     className="button button-secondary"
                     disabled={busy || loading}
+                    ref={(button) => {
+                      if (button && focusAfterCancel.current === tag.id) {
+                        button.focus();
+                        focusAfterCancel.current = null;
+                      }
+                    }}
                     onClick={() => {
                       setEditing(tag);
                       setRename(tag.name);
