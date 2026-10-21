@@ -41,3 +41,15 @@ The module header, account summary, search controls and directory remain behind 
 See [Record Library module UI](record-library-ui.md) for summary semantics, modal safety, History behavior and Preview acceptance checks.
 
 `RecordDirectory` presents semantic table columns with compact responsive rows, independent icon actions and ready-evidence presence indicators. The summary cards use tinted icon tiles and a neutral, accessible dash for unknown counts. See [the Library module documentation](record-library-ui.md#current-page-evidence-indicators) for the bounded owner-authorized lookup, conservative unknown states and required collection-group index.
+
+### Global notifications
+
+The root layout mounts one `ToastProvider`. Client components call `const toast = useToast()` from `@/components/shared/toast-provider`, then `toast.success(message, description?)`, `toast.info(...)` or `toast.error(...)`. No notification dependency or environment configuration is required. Standalone component previews without the application provider render normally but have no notification host.
+
+One top-center card is shown at a time. Identical active messages are deduplicated; different messages replace the slot and its timer. Success/information last about two seconds, errors five seconds, followed by a 150 ms exit. Focus/hover interaction pauses expiry, and error notifications provide a labeled dismiss control. Reduced-motion preferences disable animation. Notifications announce politely (success/information) or assertively (error), never autofocus, and return focus only when dismissing a focused toast control.
+
+A manual native popover renders above modal backdrops. The host follows the active dialog so error controls remain outside background inertness; it returns to the academic shell when no dialog is open. Browsers without the Popover API use fixed positioning inside that same dialog/shell. Escape on a focused error toast dismisses the toast rather than the record dialog. Timers, animation frames and the dialog-observing MutationObserver are cleaned up.
+
+Initial integrations cover record/document Copy Link, confirmed record create/update/archive/restore and workspace create/rename/archive/restore. Save/mutation success is reported after the API confirms it, independently of later list refreshes; refresh failures say the saved operation succeeded but refreshing failed. Clipboard success waits for the clipboard promise; failure keeps the manual-copy field. Inline validation, upload progress, detailed failures and recovery instructions remain authoritative. No upload-success toast duplicates the existing file progress UI. Confirmation dialogs are unchanged.
+
+Validation for this UI addition uses focused notification/action tests and two local synthetic browser profiles (desktop Light and mobile Dark/reduced motion). No full test suite or production build is required for the change; real Preview/device review remains separate.

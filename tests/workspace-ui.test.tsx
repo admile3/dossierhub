@@ -10,6 +10,7 @@ import {
   within,
 } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
+import { ToastProvider } from "@/components/shared/toast-provider";
 import { AcademicWorkspaceProvider } from "@/features/workspaces/workspace-context";
 import { WorkspaceSwitcher } from "@/features/workspaces/workspace-switcher";
 import { WorkspaceManager } from "@/features/workspaces/workspace-manager";
@@ -153,10 +154,12 @@ afterEach(() => {
 });
 function mount(focusCreate = false) {
   return render(
-    <AcademicWorkspaceProvider>
-      <WorkspaceSwitcher sidebar />
-      <WorkspaceManager focusCreate={focusCreate} />
-    </AcademicWorkspaceProvider>,
+    <ToastProvider>
+      <AcademicWorkspaceProvider>
+        <WorkspaceSwitcher sidebar />
+        <WorkspaceManager focusCreate={focusCreate} />
+      </AcademicWorkspaceProvider>
+    </ToastProvider>,
   );
 }
 const choosePath = (name = "PhD Defense") =>
@@ -182,6 +185,9 @@ it("starts with All and reveals an editable suggested name only after a path is 
   );
   fireEvent.click(screen.getByRole("button", { name: "Create workspace" }));
   await screen.findByRole("heading", { name: "My academic path" });
+  expect(
+    screen.getByRole("region", { name: "success notification" }),
+  ).toHaveTextContent("Workspace created");
   expect(rows[0]).toMatchObject({
     name: "My academic path",
     type: "phd_defense",
@@ -304,6 +310,9 @@ it("renames, falls back on archive, clears when none remain, and restores withou
   });
   fireEvent.click(screen.getByRole("button", { name: "Save name" }));
   await screen.findByRole("heading", { name: "Renamed defense" });
+  expect(
+    screen.getByRole("region", { name: "success notification" }),
+  ).toHaveTextContent("Workspace saved");
   await waitFor(() =>
     expect(
       screen.getByRole("button", { name: "Archive Renamed defense" }),
@@ -316,15 +325,24 @@ it("renames, falls back on archive, clears when none remain, and restores withou
     name: "Academic workspace: Second defense",
   });
   await screen.findByRole("button", { name: "Restore Renamed defense" });
+  expect(
+    screen.getByRole("region", { name: "success notification" }),
+  ).toHaveTextContent("Workspace archived");
   fireEvent.click(
     screen.getByRole("button", { name: "Restore Renamed defense" }),
   );
   await screen.findByRole("button", { name: "Archive Renamed defense" });
   expect(selectedId).toBe(otherId);
+  expect(
+    screen.getByRole("region", { name: "success notification" }),
+  ).toHaveTextContent("Workspace restored");
   fireEvent.click(
     screen.getByRole("button", { name: "Archive Renamed defense" }),
   );
   await screen.findByRole("button", { name: "Restore Renamed defense" });
+  expect(
+    screen.getByRole("region", { name: "success notification" }),
+  ).toHaveTextContent("Workspace archived");
   fireEvent.click(
     screen.getByRole("button", { name: "Archive Second defense" }),
   );

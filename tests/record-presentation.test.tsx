@@ -15,6 +15,7 @@ import {
   RecordBadges,
   readableDate,
 } from "@/features/library/record-detail";
+import { ToastProvider } from "@/components/shared/toast-provider";
 import { RecordForm } from "@/features/library/record-form";
 import { FileSelection } from "@/features/attachments/file-selection";
 import { useState } from "react";
@@ -194,7 +195,11 @@ it("supports creating without evidence and editing without changing stored tags 
   const onSaved = vi.fn().mockResolvedValue(undefined);
   const fetcher = vi.fn().mockResolvedValue(response({ id: record.id }));
   vi.stubGlobal("fetch", fetcher);
-  render(<RecordForm record={record} onSaved={onSaved} onCancel={vi.fn()} />);
+  render(
+    <ToastProvider>
+      <RecordForm record={record} onSaved={onSaved} onCancel={vi.fn()} />
+    </ToastProvider>,
+  );
   expect(
     screen.queryByRole("button", { name: "Browse Files" }),
   ).not.toBeInTheDocument();
@@ -205,6 +210,9 @@ it("supports creating without evidence and editing without changing stored tags 
     collaborators: record.collaborators,
   });
   expect(fetcher.mock.calls[0][1].method).toBe("PUT");
+  expect(
+    screen.getByRole("region", { name: "success notification" }),
+  ).toHaveTextContent("Record saved");
 });
 it.each([false, true])(
   "creates with optional evidence=%s and opens details only after verification",

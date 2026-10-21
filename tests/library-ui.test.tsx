@@ -9,6 +9,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
+import { ToastProvider } from "@/components/shared/toast-provider";
 import { Library } from "@/features/library/library";
 import { RecordForm } from "@/features/library/record-form";
 import type { AcademicRecord } from "@/schemas/record";
@@ -202,13 +203,20 @@ describe("academic library UI", () => {
       .mockResolvedValueOnce(response({ id: record.id }))
       .mockResolvedValueOnce(response({ records: [], nextCursor: null }));
     vi.stubGlobal("fetch", fetcher);
-    render(<Library initialPage={{ records: [record], nextCursor: null }} />);
+    render(
+      <ToastProvider>
+        <Library initialPage={{ records: [record], nextCursor: null }} />
+      </ToastProvider>,
+    );
     fireEvent.click(
       screen.getByRole("button", { name: "Archive Ocean paper" }),
     );
     await screen.findByText(
       "Record archived. You can restore it in the archived view.",
     );
+    expect(
+      screen.getByRole("region", { name: "success notification" }),
+    ).toHaveTextContent("Record archived");
     expect(screen.getByRole("heading", { name: "Your records" })).toHaveFocus();
     expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({
       status: "archived",
@@ -220,6 +228,9 @@ describe("academic library UI", () => {
       await screen.findByRole("button", { name: "Restore Ocean paper" }),
     );
     await screen.findByText("Record restored to the active library.");
+    expect(
+      screen.getByRole("region", { name: "success notification" }),
+    ).toHaveTextContent("Record restored");
     expect(JSON.parse(fetcher.mock.calls[3][1].body)).toEqual({
       status: "active",
     });

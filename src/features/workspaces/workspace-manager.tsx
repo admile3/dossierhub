@@ -1,4 +1,5 @@
 "use client";
+import { useToast } from "@/components/shared/toast-provider";
 import { useEffect, useRef, useState } from "react";
 import {
   workspaceTypes,
@@ -18,6 +19,7 @@ export function WorkspaceManager({
 }: {
   focusCreate?: boolean;
 }) {
+  const toast = useToast();
   const context = useAcademicWorkspaces();
   const [status, setStatus] = useState<"all" | "active" | "archived">("all");
   const [page, setPage] = useState<WorkspacePage | null>(null);
@@ -88,17 +90,30 @@ export function WorkspaceManager({
   }
   if (!context) return null;
   const disabled = busy || context.busy;
-  async function change(operation: () => Promise<unknown>, message: string) {
+  async function change(
+    operation: () => Promise<unknown>,
+    message: string,
+    notification?: string,
+  ) {
     setBusy(true);
     setError("");
     setNotice("");
+    let saved = false;
     try {
       await operation();
+      saved = true;
+      if (notification) toast.success(notification);
       setEditing(null);
       await context!.refresh();
       await loadPage();
       setNotice(message);
     } catch (error) {
+      if (notification)
+        toast.error(
+          saved
+            ? `${notification}, but refresh failed`
+            : "Unable to save workspace",
+        );
       setError(
         `${error instanceof Error ? error.message : "Unable to save workspace."} If a save was submitted, reload to confirm its result before retrying.`,
       );
@@ -123,6 +138,7 @@ export function WorkspaceManager({
                 workspaceMutation(input, "POST"),
               ),
             "Workspace created. Your selection has been updated if needed.",
+            "Workspace created",
           );
         }}
       />
@@ -221,6 +237,7 @@ export function WorkspaceManager({
                           workspaceMutation({ name: result.data }),
                         ),
                       "Workspace renamed.",
+                      "Workspace saved",
                     ).catch(() => {});
                   }}
                 >
@@ -299,6 +316,9 @@ export function WorkspaceManager({
                         item.status === "active"
                           ? "Workspace archived. Another active workspace has been selected if available."
                           : "Workspace restored. An existing active selection has been preserved.",
+                        item.status === "active"
+                          ? "Workspace archived"
+                          : "Workspace restored",
                       ).catch(() => {})
                     }
                   >

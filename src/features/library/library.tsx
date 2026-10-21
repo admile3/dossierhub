@@ -1,4 +1,5 @@
 "use client";
+import { useToast } from "@/components/shared/toast-provider";
 import { RecordDirectory } from "./record-directory";
 import { CopyReferenceLink } from "@/features/references/copy-reference-link";
 import { LibraryHeader } from "./library-header";
@@ -34,6 +35,7 @@ export function Library({
   initialTarget?: LibraryReferenceTarget | null;
   invalidTarget?: boolean;
 }) {
+  const toast = useToast();
   const [summary, setSummary] = useState(initialSummary);
   const [targetAttachment, setTargetAttachment] = useState(
     initialTarget?.resolution.ref.type === "supportingDocument"
@@ -289,11 +291,12 @@ export function Library({
     }
   }
   async function changeStatus(record: AcademicRecord) {
+    let changed = false;
+    const target = record.status === "active" ? "archived" : "active";
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      const target = record.status === "active" ? "archived" : "active";
       const response = await fetch(`/api/academic-records/${record.id}`, {
         method: "PATCH",
         credentials: "same-origin",
@@ -303,6 +306,10 @@ export function Library({
       const result = await response.json();
       if (!response.ok)
         throw new Error(result.error ?? "Unable to change record status.");
+      changed = true;
+      toast.success(
+        target === "archived" ? "Record archived" : "Record restored",
+      );
       setDetail(null);
       await load();
       document
@@ -315,6 +322,15 @@ export function Library({
           : "Record restored to the active library.",
       );
     } catch (error) {
+      toast.error(
+        changed
+          ? target === "archived"
+            ? "Record archived, but refresh failed"
+            : "Record restored, but refresh failed"
+          : target === "archived"
+            ? "Unable to archive record"
+            : "Unable to restore record",
+      );
       setError(
         error instanceof Error
           ? error.message
@@ -347,6 +363,7 @@ export function Library({
       writeModalURL({ type: "academicRecord", id }, "replace");
       void refreshSummary();
     } catch {
+      toast.error("Record saved, but library refresh failed");
       setNotice("");
       setModalMessage(
         "Your record was saved, but the library could not refresh. Use Open saved record below or reload the library.",

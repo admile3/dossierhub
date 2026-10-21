@@ -10,6 +10,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
+import { ToastProvider } from "@/components/shared/toast-provider";
 import { ReferenceLink } from "@/features/references/reference-link";
 import { ReferencePicker } from "@/features/references/reference-picker";
 import { CopyReferenceLink } from "@/features/references/copy-reference-link";
@@ -137,11 +138,15 @@ describe("reference link and copy controls", () => {
     });
     const fetcher = vi.fn();
     vi.stubGlobal("fetch", fetcher);
-    render(<CopyReferenceLink reference={ref} title="Evidence" />);
+    render(
+      <ToastProvider>
+        <CopyReferenceLink reference={ref} title="Evidence" />
+      </ToastProvider>,
+    );
     fireEvent.click(
       screen.getByRole("button", { name: "Copy link to Evidence" }),
     );
-    await screen.findByText(/Item link copied/);
+    await screen.findByRole("region", { name: "success notification" });
     expect(writeText).toHaveBeenCalledWith(
       new URL(referenceHref(ref), window.location.origin).href,
     );
@@ -152,7 +157,11 @@ describe("reference link and copy controls", () => {
       configurable: true,
       value: { writeText: vi.fn().mockRejectedValue(Error("blocked")) },
     });
-    render(<CopyReferenceLink reference={ref} title="Evidence" />);
+    render(
+      <ToastProvider>
+        <CopyReferenceLink reference={ref} title="Evidence" />
+      </ToastProvider>,
+    );
     fireEvent.click(
       screen.getByRole("button", { name: "Copy link to Evidence" }),
     );

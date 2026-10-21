@@ -1,4 +1,5 @@
 "use client";
+import { useToast } from "@/components/shared/toast-provider";
 import { useId, useRef, useState } from "react";
 import { Link as LinkIcon } from "lucide-react";
 import { referenceHref, type ItemReference } from "@/schemas/reference";
@@ -14,6 +15,7 @@ export function CopyReferenceLink({
   iconOnly?: boolean;
   disabled?: boolean;
 }) {
+  const toast = useToast();
   const [notice, setNotice] = useState("");
   const [fallback, setFallback] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -32,8 +34,13 @@ export function CopyReferenceLink({
           try {
             await navigator.clipboard.writeText(url);
             setFallback("");
-            setNotice("Item link copied. Sign-in is required to open it.");
+            setNotice("");
+            toast.success("Link copied");
           } catch {
+            toast.error(
+              "Unable to copy link",
+              "Select and copy the link below.",
+            );
             setFallback(url);
             setNotice("Select and copy the item link below.");
           }

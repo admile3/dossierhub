@@ -1,4 +1,5 @@
 "use client";
+import { useToast } from "@/components/shared/toast-provider";
 import { FileSelection } from "@/features/attachments/file-selection";
 import { uploadEvidence } from "@/features/attachments/upload-files";
 import { useEffect, useState } from "react";
@@ -21,6 +22,7 @@ export function RecordForm({
   onCancel,
   onStateChange,
 }: Props) {
+  const toast = useToast();
   const [dirty, setDirty] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [savedId, setSavedId] = useState<string | null>(null);
@@ -70,6 +72,7 @@ export function RecordForm({
       );
       const result = await response.json();
       if (!response.ok) {
+        toast.error("Unable to save record");
         setError(result.error ?? "Unable to save the record.");
         setFields(result.fields ?? {});
         return;
@@ -77,10 +80,15 @@ export function RecordForm({
       // The record is durable before files are reserved; never resubmit its POST.
       persistedId = result.id;
       setSavedId(result.id);
+      toast.success(record ? "Record saved" : "Record created");
       if (!record && files.length) {
         const outcome = await uploadEvidence(result.id, files, setProgress);
         setFiles([]);
         if (outcome.failures.length) {
+          toast.error(
+            "Some supporting documents could not upload",
+            "Your record is saved. Review the recovery instructions below.",
+          );
           setProgress("");
           setError(
             `Record saved. ${outcome.uploaded.length} files uploaded and verified; ${outcome.failures.length} failed. ${outcome.failures.map((failure) => failure.message).join(" ")}`,
@@ -90,6 +98,11 @@ export function RecordForm({
       }
       await onSaved(result.id);
     } catch {
+      toast.error(
+        persistedId
+          ? "Record saved, but the operation could not finish"
+          : "Unable to save record",
+      );
       setError(
         persistedId
           ? "Your record was saved, but the operation could not finish. Open the saved record below to review its attachments."
