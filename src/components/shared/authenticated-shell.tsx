@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   GraduationCap,
+  LogOut,
   Menu,
   X,
 } from "lucide-react";
@@ -54,10 +55,25 @@ function toggleSidebar() {
 }
 const expandedOnServer = () => false;
 
-function Brand() {
+type ShellDemonstration = {
+  pathname: string;
+  onNavigate: (href: string) => void;
+  workspaceControl: React.ReactNode;
+  onSignOut: () => void;
+};
+function Brand({ demonstration }: { demonstration?: ShellDemonstration }) {
   return (
     <Link
-      href="/dashboard"
+      href={demonstration ? "#workspace" : "/dashboard"}
+      prefetch={demonstration ? false : undefined}
+      onClick={
+        demonstration
+          ? (event) => {
+              event.preventDefault();
+              demonstration.onNavigate("/dashboard");
+            }
+          : undefined
+      }
       className="workspace-brand"
       title="DossierHub — Dashboard"
     >
@@ -67,13 +83,16 @@ function Brand() {
   );
 }
 
-/** Mounted by the shared layout only after session and active-account verification. */
+/** Application usage is session-verified by its layout. The isolated UI kit supplies local demo actions only. */
 export function AuthenticatedShell({
   children,
+  demonstration,
 }: {
+  demonstration?: ShellDemonstration;
   children: React.ReactNode;
 }) {
-  const pathname = usePathname();
+  const actualPathname = usePathname();
+  const pathname = demonstration?.pathname ?? actualPathname;
   const collapsed = useSyncExternalStore(
     subscribeSidebar,
     sidebarSnapshot,
@@ -107,22 +126,36 @@ export function AuthenticatedShell({
     return (
       <>
         <div className="workspace-sidebar-brand">
-          <Brand />
+          <Brand demonstration={demonstration} />
         </div>
-        <WorkspaceSwitcher sidebar={sidebar} onNavigate={closeForNavigation} />
+        {demonstration ? (
+          demonstration.workspaceControl
+        ) : (
+          <WorkspaceSwitcher
+            sidebar={sidebar}
+            onNavigate={closeForNavigation}
+          />
+        )}
         <nav aria-label="Main navigation" className="workspace-navigation">
           <div className="workspace-navigation-items">
             {destinations.map(({ id, href, label, icon: Icon }) => (
               <Link
                 key={id}
-                href={href}
+                href={demonstration ? "#workspace" : href}
+                prefetch={demonstration ? false : undefined}
                 title={label}
                 aria-current={
                   pathname === href || pathname.startsWith(`${href}/`)
                     ? "page"
                     : undefined
                 }
-                onClick={closeForNavigation}
+                onClick={(event) => {
+                  if (demonstration) {
+                    event.preventDefault();
+                    demonstration.onNavigate(href);
+                  }
+                  closeForNavigation();
+                }}
               >
                 <Icon aria-hidden="true" size={20} />
                 <span className="workspace-label">{label}</span>
@@ -132,7 +165,21 @@ export function AuthenticatedShell({
         </nav>
         <div className="workspace-account">
           <AppearanceControl sidebar={sidebar} />
-          <SignOut sidebar={sidebar} />
+          {demonstration ? (
+            <button
+              type="button"
+              className="button"
+              title="Sample sign out"
+              onClick={demonstration.onSignOut}
+            >
+              <LogOut size={20} aria-hidden="true" />
+              <span className={sidebar ? "workspace-label" : undefined}>
+                Sample sign out
+              </span>
+            </button>
+          ) : (
+            <SignOut sidebar={sidebar} />
+          )}
         </div>
       </>
     );
@@ -168,7 +215,7 @@ export function AuthenticatedShell({
         </span>
       </button>
       <header className="workspace-mobile-header">
-        <Brand />
+        <Brand demonstration={demonstration} />
         <button
           ref={menuButton}
           type="button"

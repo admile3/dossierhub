@@ -1,0 +1,201 @@
+// @vitest-environment jsdom
+import "./helpers/native-dialog";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import "@testing-library/jest-dom/vitest";
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/dev/design-system",
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+vi.mock("next/link", () => ({
+  default: ({
+    prefetch,
+    ...props
+  }: React.ComponentProps<"a"> & { prefetch?: boolean }) => (
+    <a {...props} data-prefetch={String(prefetch)} />
+  ),
+}));
+import { DesignSystem } from "@/features/design-system/design-system";
+import { ToastProvider } from "@/components/shared/toast-provider";
+import { ProgressIndicator } from "@/components/shared/visual";
+const network = vi.fn(() => {
+  throw Error("Playground must not make requests");
+});
+beforeEach(() => {
+  vi.stubGlobal("fetch", network);
+  network.mockClear();
+  localStorage.clear();
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+});
+afterEach(() => {
+  expect(network).not.toHaveBeenCalled();
+  cleanup();
+  vi.unstubAllGlobals();
+});
+function setup() {
+  return render(
+    <ToastProvider>
+      <DesignSystem />
+    </ToastProvider>,
+  );
+}
+it("uses local button feedback, pending state and disabled controls", () => {
+  setup();
+  fireEvent.click(screen.getByRole("button", { name: "Primary action" }));
+  expect(screen.getAllByText("Sample primary action 1").length).toBeGreaterThan(
+    0,
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Simulate pending action" }),
+  );
+  expect(
+    screen.getByRole("button", { name: "Sample operation pending…" }),
+  ).toBeDisabled();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Finish sample operation" }),
+  );
+  expect(
+    screen.getByRole("button", { name: "Simulate pending action" }),
+  ).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Disabled" })).toBeDisabled();
+});
+it("validates forms and updates inputs, checkboxes, switches and native radios", () => {
+  setup();
+  fireEvent.click(screen.getByRole("button", { name: "Submit sample form" }));
+  expect(screen.getByRole("alert")).toHaveTextContent("Enter a sample title");
+  fireEvent.change(screen.getByLabelText("Sample title"), {
+    target: { value: "Dissertation committee" },
+  });
+  fireEvent.change(screen.getByLabelText("Sample priority"), {
+    target: { value: "high" },
+  });
+  fireEvent.click(screen.getByLabelText("Sample task complete"));
+  expect(screen.getByLabelText("Sample task complete")).toBeChecked();
+  fireEvent.click(screen.getByRole("switch"));
+  expect(screen.getByRole("switch")).not.toBeChecked();
+  fireEvent.click(screen.getByRole("radio", { name: "PhD Defense" }));
+  expect(screen.getByRole("radio", { name: "PhD Defense" })).toBeChecked();
+  fireEvent.click(screen.getByRole("button", { name: "Submit sample form" }));
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+it("switches keyboard tabs and segmented filters and shows a real empty state", () => {
+  setup();
+  const overview = screen.getByRole("tab", { name: "Overview" });
+  fireEvent.keyDown(overview, { key: "End" });
+  expect(screen.getByRole("tab", { name: "Layout" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  fireEvent.keyDown(screen.getByRole("radio", { name: "All" }), { key: "End" });
+  expect(screen.getByRole("radio", { name: "Archived" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  const directory = document.getElementById("kit-lists")!;
+  expect(
+    within(directory).queryByRole("button", {
+      name: /Sample published article/,
+    }),
+  ).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Search sample records"), {
+    target: { value: "no matching title" },
+  });
+  expect(
+    within(directory).getByText("No matching sample records"),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Reset filters" }));
+  expect(
+    within(directory).getByRole("button", { name: /Sample published article/ }),
+  ).toBeVisible();
+  const disclosure = within(directory)
+    .getByText("Sample academic records")
+    .closest("details")!;
+  fireEvent.click(within(disclosure).getByText("Sample academic records"));
+  expect(disclosure).not.toHaveAttribute("open");
+});
+it("reuses native modal isolation and guards unsaved sample changes with safe confirmation", () => {
+  setup();
+  const trigger = screen.getByRole("button", { name: "Open sample modal" });
+  trigger.focus();
+  fireEvent.click(trigger);
+  const dialog = screen.getByRole("dialog", { name: "Sample academic record" });
+  fireEvent.change(within(dialog).getByLabelText("Sample notes"), {
+    target: { value: "Keep these notes" },
+  });
+  fireEvent(dialog, new Event("cancel", { bubbles: true, cancelable: true }));
+  expect(
+    screen.getByRole("dialog", { name: "Discard sample changes?" }),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Keep Editing" }));
+  expect(screen.getByLabelText("Sample notes")).toHaveValue("Keep these notes");
+  fireEvent.click(screen.getByRole("button", { name: "Save sample notes" }));
+  expect(
+    screen.queryByRole("dialog", { name: "Sample academic record" }),
+  ).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
+});
+it("opens a nonmodal working panel, preserves selection, scrolls its body and restores focus", () => {
+  setup();
+  const trigger = screen.getByRole("button", {
+    name: "Open selected working panel",
+  });
+  trigger.focus();
+  fireEvent.click(trigger);
+  const panel = screen.getByRole("complementary", {
+    name: "Sample published article",
+  });
+  expect(
+    within(panel).getByRole("heading", { name: "Sample published article" }),
+  ).toHaveFocus();
+  expect(within(panel).getAllByText(/Sample section/)).toHaveLength(10);
+  expect(panel.querySelector(".working-panel-body")).not.toBeNull();
+  fireEvent.click(
+    within(panel).getByRole("button", { name: "Close working panel" }),
+  );
+  expect(
+    screen.queryByRole("complementary", { name: "Sample published article" }),
+  ).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
+});
+it("updates real appearance preferences and keeps shell navigation, workspace and sign out simulated", () => {
+  setup();
+  fireEvent.change(
+    screen.getByLabelText("Color theme", { selector: "select" }),
+    { target: { value: "dark" } },
+  );
+  fireEvent.change(
+    screen.getByLabelText("Display density", { selector: "select" }),
+    { target: { value: "compact" } },
+  );
+  expect(document.documentElement).toHaveAttribute("data-theme", "dark");
+  expect(document.documentElement).toHaveAttribute("data-density", "compact");
+  const sidebar = within(
+    screen.getByRole("complementary", { name: "Workspace sidebar" }),
+  );
+  const link = sidebar.getByRole("link", { name: "Record Library" });
+  expect(link).toHaveAttribute("href", "#workspace");
+  expect(link).toHaveAttribute("data-prefetch", "false");
+  fireEvent.click(link);
+  expect(link).toHaveAttribute("aria-current", "page");
+  fireEvent.click(sidebar.getByRole("button", { name: "Sample Tenure" }));
+  expect(
+    sidebar.getByRole("button", { name: "Sample PhD Defense" }),
+  ).toBeVisible();
+  fireEvent.click(sidebar.getByRole("button", { name: "Sample sign out" }));
+  expect(network).not.toHaveBeenCalled();
+});
+it("never fabricates progress for invalid values", () => {
+  render(<ProgressIndicator value={120} label="Invalid sample" />);
+  expect(screen.getByText("Invalid sample: unavailable")).toBeVisible();
+  expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+});
