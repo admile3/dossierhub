@@ -1,6 +1,12 @@
 # DossierHub official design standard
 
-**Approved baseline:** Record Library modal, commit `d7723426a591762abcb00565ba7542c3041ebdf0`, reviewed and approved by the owner in live Preview. The implemented interface is authoritative; the earlier mockup and Replit prototype provide context, not competing specifications. This document establishes a shared design language, not an identical template for every module.
+## Authority and implementation status
+
+**Approved V2 direction (Stage V2-A, not implemented):** The owner-approved Requirements & Tasks mockup supplied with Stage 4A is now the authoritative visual reference for the application's next-generation shell, fluid workspace, compact hierarchy and top-aligned contextual working panels. Follow the [V2 visual foundation specification and staged plan](dossierhub-v2-visual-foundation.md). Proposed measurements and component names there are not claims about current code. This stage changes documentation only.
+
+**Current implemented baseline:** The Record Library modal (original approval at commit `d7723426a591762abcb00565ba7542c3041ebdf0`) and subsequent shared-component refinements remain the implementation reference for existing components, accessible interactions and behavioral safeguards. The sections below retain that baseline and reusable conventions; they do not mean the application already implements V2. Where visual layout guidance differs, the V2 direction governs future approved implementation. Preserve existing functionality, authorization, attachment lifecycle, appearance and modal safety throughout migration. The older Replit prototype remains contextual reference.
+
+V2 calls for a fluid authenticated workspace and a full-height working panel beside the main column. It does not remove local readability limits or existing bounded record dialogs, and does not require every module to use a panel. A nonmodal working panel and an in-place record modal serve different purposes; do not place the working panel below the entire directory or replace modal safeguards with layout styling.
 
 ## Visual identity
 
