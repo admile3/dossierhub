@@ -128,11 +128,20 @@ beforeEach(() => {
       return response({ id: rid });
     }
     if (options?.method === "POST" && !url.includes("resolve")) {
+      const submitted = JSON.parse(options.body as string);
       item = {
         ...item,
-        ...JSON.parse(options.body as string),
-        tasks: [],
-        relatedRecords: [],
+        ...requirementInputSchema.parse(
+          Object.fromEntries(
+            Object.keys(requirementInputSchema.shape)
+              .filter((key) => key in submitted)
+              .map((key) => [key, submitted[key]]),
+          ),
+        ),
+        tasks: (submitted.initialTasks ?? []).map((task: object) => ({
+          ...task,
+          id: "N".repeat(20),
+        })),
       };
       return response({ id: rid });
     }
@@ -189,6 +198,9 @@ it("creates tasks and confirms deletion without losing the requirement", async (
   const task = screen
     .getByText("Submit article", { exact: true })
     .closest("li")!;
+  fireEvent.click(
+    within(task).getByLabelText("More actions for Submit article"),
+  );
   fireEvent.click(within(task).getByRole("button", { name: "Delete" }));
   expect(item.tasks).toHaveLength(2);
   fireEvent.click(screen.getByRole("button", { name: "Delete Task" }));
@@ -201,6 +213,7 @@ it("archives with confirmation, filters archived items, and restores the require
   fireEvent.click(screen.getByRole("button", { name: "Archive" }));
   await screen.findByRole("button", { name: "Restore requirement" });
   expect(screen.getByRole("button", { name: "Add Task" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("tab", { name: "Requirements" }));
   fireEvent.change(screen.getByLabelText("Visibility"), {
     target: { value: "archived" },
   });
@@ -256,6 +269,7 @@ it("filters loaded requirements, exposes honest continuation and keyboard tabs",
   expect(
     screen.getByText(/Summaries and filters cover loaded requirements only/),
   ).toBeVisible();
+  fireEvent.click(screen.getByRole("tab", { name: "Requirements" }));
   fireEvent.change(screen.getByLabelText("Search requirements and tasks"), {
     target: { value: "nothing matches" },
   });
@@ -296,7 +310,9 @@ it("does not fetch requirements without an active workspace and resets data on s
   expect(
     screen.queryByRole("button", { name: /Publish three articles/ }),
   ).not.toBeInTheDocument();
-  await screen.findByText("No matching requirements");
+  await screen.findByText(
+    "Create a requirement to start tracking academic progress.",
+  );
 });
 it("guards editor dismissal, preserves failed drafts, and keeps the actual tag labels", async () => {
   const save = vi.fn().mockRejectedValue(Error("Try again")),
@@ -321,7 +337,7 @@ it("guards editor dismissal, preserves failed drafts, and keeps the actual tag l
       onClose={close}
     />,
   );
-  fireEvent.click(screen.getByText("Organization · 1 tags"));
+  fireEvent.click(screen.getByText("Global Tags · 1 tags"));
   expect(screen.getByText("Research plan")).toBeVisible();
   fireEvent.change(screen.getByLabelText("Title"), {
     target: { value: "Changed" },
@@ -638,3 +654,136 @@ it("reports an acknowledged creation with failed refresh as saved and closes the
     fetcher.mock.calls.filter(([, options]) => options?.method === "POST"),
   ).toHaveLength(1);
 });
+
+it("keeps Overview distinct from management filters and opens summary requirements", async () => {
+  render(<WorkspaceRequirements workspaceId={wid} workspaceType="tenure" />);
+  expect(
+    await screen.findByRole("heading", {
+      name: "Upcoming requirement deadlines",
+    }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("heading", { name: "Progress by academic area" }),
+  ).toBeVisible();
+  expect(
+    screen.getByText("No attention items in loaded requirements."),
+  ).toBeVisible();
+  expect(
+    screen.queryByLabelText("Search requirements and tasks"),
+  ).not.toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole("button", { name: /Publish three articles/ }),
+  );
+  await screen.findByRole("complementary", { name: item.title });
+  fireEvent.click(screen.getByRole("tab", { name: "Requirements" }));
+  expect(screen.getByLabelText("Search requirements and tasks")).toBeVisible();
+  expect(
+    screen.queryByRole("heading", { name: "Progress by academic area" }),
+  ).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Priority"), {
+    target: { value: "high" },
+  });
+  expect(
+    screen.queryByRole("button", { name: /Publish three articles/ }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("tab", { name: "Overview" }));
+  expect(
+    screen.getByRole("button", { name: /Publish three articles/ }),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole("tab", { name: "Requirements" }));
+  expect(screen.getByLabelText("Priority")).toHaveValue("high");
+});
+
+it("renders saved tasks consistently and edits through the compact disclosure", async () => {
+  await setup();
+  const row = screen.getByText("Draft article", { exact: true }).closest("li")!;
+  expect(within(row).getByText("Write the manuscript")).toBeVisible();
+  expect(within(row).getByText(/Due December 1, 2026/)).toBeVisible();
+  expect(
+    within(row).getByText("Complete", { selector: ".record-badge" }),
+  ).toBeVisible();
+  expect(
+    within(row)
+      .getByLabelText("More actions for Draft article")
+      .closest("details"),
+  ).not.toHaveAttribute("open");
+  fireEvent.click(within(row).getByLabelText("More actions for Draft article"));
+  fireEvent.click(within(row).getByRole("button", { name: "Edit task" }));
+  const dialog = screen.getByRole("dialog");
+  expect(within(dialog).getByLabelText("Description")).toHaveValue(
+    "Write the manuscript",
+  );
+  fireEvent.change(within(dialog).getByLabelText("Title"), {
+    target: { value: "Revised manuscript" },
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+  await screen.findByText("Revised manuscript", { exact: true });
+  expect(item.tasks[0]).toMatchObject({
+    id: tid,
+    title: "Revised manuscript",
+    description: "Write the manuscript",
+    dueDate: "2026-12-01",
+  });
+});
+
+it.each(["staged", "subsequent"])(
+  "renders %s task creation with the same persisted fields and layout",
+  async (source) => {
+    await setup();
+    if (source === "staged") {
+      fireEvent.click(screen.getByRole("button", { name: "Add Requirement" }));
+      fireEvent.change(screen.getByLabelText("Title"), {
+        target: { value: "New academic objective" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Add staged task" }));
+      fireEvent.change(screen.getByLabelText("Task 1 title"), {
+        target: { value: "Prepare evidence" },
+      });
+      fireEvent.change(screen.getByLabelText("Task 1 description"), {
+        target: { value: "Review manuscript notes" },
+      });
+      fireEvent.change(screen.getByLabelText("Task 1 due date"), {
+        target: { value: "2026-12-15" },
+      });
+      fireEvent.click(
+        screen.getByRole("button", { name: "Create Requirement" }),
+      );
+    } else {
+      fireEvent.click(screen.getByRole("button", { name: "Add Task" }));
+      const dialog = screen.getByRole("dialog");
+      fireEvent.change(within(dialog).getByLabelText("Title"), {
+        target: { value: "Prepare evidence" },
+      });
+      fireEvent.change(within(dialog).getByLabelText("Description"), {
+        target: { value: "Review manuscript notes" },
+      });
+      fireEvent.change(within(dialog).getByLabelText("Due date (optional)"), {
+        target: { value: "2026-12-15" },
+      });
+      fireEvent.click(
+        within(dialog).getByRole("button", { name: "Save changes" }),
+      );
+    }
+    const title = await screen.findByText("Prepare evidence", { exact: true });
+    const row = title.closest(".shared-task-row")!;
+    expect(
+      within(row as HTMLElement).getByText("Review manuscript notes"),
+    ).toBeVisible();
+    expect(
+      within(row as HTMLElement).getByText(/Due December 15, 2026/),
+    ).toBeVisible();
+    expect(
+      within(row as HTMLElement).getByText("Not started", {
+        selector: ".record-badge",
+      }),
+    ).toBeVisible();
+    expect(
+      item.tasks.find((task) => task.title === "Prepare evidence"),
+    ).toMatchObject({
+      description: "Review manuscript notes",
+      dueDate: "2026-12-15",
+      status: "not_started",
+      priority: "normal",
+    });
+  },
+);

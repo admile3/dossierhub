@@ -236,7 +236,7 @@ export function RequirementEditor({
         )}
         {"tags" in draft && (
           <details>
-            <summary>Organization · {draft.tags.length} tags</summary>
+            <summary>Global Tags · {draft.tags.length} tags</summary>
             <TagPicker
               value={tags}
               allowCreate={false}
