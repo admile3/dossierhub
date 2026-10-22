@@ -164,6 +164,7 @@ export function SearchField({
 }
 export function SelectableRow({
   title,
+  disabled = false,
   description,
   icon,
   selected,
@@ -171,6 +172,7 @@ export function SelectableRow({
   children,
 }: {
   title: string;
+  disabled?: boolean;
   description?: string;
   icon?: ReactNode;
   selected: boolean;
@@ -183,6 +185,7 @@ export function SelectableRow({
       className="ui-selectable-row"
       aria-pressed={selected}
       onClick={onSelect}
+      disabled={disabled}
     >
       {icon && (
         <span className="ui-icon-disc" aria-hidden="true">
@@ -200,20 +203,30 @@ export function SelectableRow({
 }
 export function ExpandableGroup({
   title,
+  icon,
+  summaryContent,
   description,
   children,
 }: {
   title: string;
+  icon?: ReactNode;
+  summaryContent?: ReactNode;
   description?: string;
   children: ReactNode;
 }) {
   return (
     <details className="ui-expandable-group" open>
       <summary>
+        {icon && (
+          <span className="ui-icon-disc" aria-hidden="true">
+            {icon}
+          </span>
+        )}
         <span>
           <strong>{title}</strong>
           {description && <small>{description}</small>}
         </span>
+        {summaryContent}
       </summary>
       <div>{children}</div>
     </details>

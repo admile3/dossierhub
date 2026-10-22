@@ -1,6 +1,6 @@
-# Requirements & Tasks foundation (Stage 4A)
+# Requirements & Tasks — Stage 4A foundation, V2-D presentation
 
-Open `/requirements` after signing in and select an active academic workspace using the existing switcher. This stage intentionally does not change the shared sidebar. The page follows the [official design standard](design/dossierhub-design-standard.md): compact summaries, expandable academic-area groups, selectable requirement rows, and a right-hand details panel. On smaller screens details stack below the directory and receive focus when opened.
+Open `/requirements` after signing in and select an active academic workspace using the existing switcher. The shared sidebar includes Requirements & Tasks between Calendar and Record Library. Stage 4A intentionally left the shared sidebar unchanged; the route existed only as a direct destination: the central `destinations` array omitted its entry; the migration corrects that single source of navigation. The page follows the [official design standard](design/dossierhub-design-standard.md): compact summaries, expandable academic-area groups, selectable requirement rows, and a right-hand details panel. The module now uses the shared resizable `WorkspaceFrame`/`WorkingPanel`, aligned beside the top of the main workspace. Narrow layouts show the selected working panel instead of stacking details below the directory, and closing returns focus to the originating row (or Add Requirement if it is no longer present).
 
 ## Behavior
 
@@ -10,7 +10,7 @@ Open `/requirements` after signing in and select an active academic workspace us
 - Archiving preserves tasks, links, fulfillment, and revision history. Restore before editing an archived requirement. Archived workspaces may be read through the API but cannot be mutated. Ordinary selection uses the existing active-workspace rules.
 - Record linking uses the existing multi-select Record Picker, owner-authorized resolver, and shared Library modal. Picker choices are provisional and reauthorized; only stable IDs are persisted. Category/status come from current authorized record metadata and are never inferred. Unlinking leaves the canonical record and its attachments unchanged.
 - Global tags reuse the existing registry and assignment validation. This foundation selects existing tags; create/rename/archive tags in Manage Tags. Archived assignments may be retained, but newly assigning archived tags is rejected by the existing validator.
-- Overview and Requirements share the grouped directory. Tasks provides a workspace task directory that opens the parent requirement. Timeline explicitly reports that planning/Calendar integration is deferred; target/due dates remain usable in details. No fabricated progress, deadlines, examples, or completed features are presented.
+- Overview and Requirements share the grouped directory. Tasks provides a workspace task directory that opens the parent requirement. Timeline remains deferred and is not offered as an active tab; target/due dates remain usable in details. No fabricated progress, deadlines, examples, or completed features are presented.
 
 ## Retrieval and feedback
 
@@ -46,3 +46,9 @@ Review and approve the normal application release separately. The route becomes 
 ## Validation boundaries
 
 Focused server/API and UI tests cover owner isolation, account checks, schema validation, transactional history, stale revisions, task operations, independent fulfillment, archive/restore, pagination, links, filters, editor guards and write/read failure reporting. Existing reference/picker/modal/workspace integration tests remain intact. Browser review uses actual components and synthetic loopback-only API responses, including desktop Light/Comfortable and mobile System-dark/Compact; it cannot prove live Firebase permissions or a Vercel deployment. Full-suite/production-build checks are intentionally outside the default targeted-validation policy.
+
+## V2-D presentation migration
+
+The module reuses `Tabs`, `StatisticCard`, `DirectoryToolbar`, `SearchField`, `ExpandableGroup`, `SelectableRow`, `Badge`, `ProgressIndicator` and the shared opt-in resizable working panel. Requirements supply the content and mutation handlers; shared components have no domain dependencies. New optional props only add a disabled row, group summary icon/content and an in-flight disabled panel close control. See the [V2 foundation](design/dossierhub-v2-visual-foundation.md) for sizing and keyboard/persistence conventions. The page header and workspace selector remain in the main region; panel content scrolls separately from its stable header/archive-edit footer.
+
+All counts and progress derive from loaded persisted requirements: requirement fulfillment is explicit, task progress is separate, record-link count counts references rather than unique records. Summaries suppress stale metrics during loading/errors; the partial-retrieval notice remains. Mutation errors remain visible within the narrow working panel. Existing guarded create/edit dialogs, provisional record picker, global tags and in-place record preview are unchanged. No schema, rules, indexes or production data changes are required.

@@ -1,6 +1,6 @@
 # V2 visual foundation — specification and implementation plan
 
-**Status after Stage V2-C.4:** The shared visual foundation and interactive UI kit are implemented. The V2 UI Kit is authoritative for component styling; the owner-approved Requirements & Tasks mockup is authoritative for spatial composition. Requirements' full-height working-panel migration remains the next stage. Mockup names, counts and destinations are not feature specifications. Existing behavior/security remain authoritative. See the [Design Standard](dossierhub-design-standard.md).
+**Status after Stage V2-D:** The shared visual foundation and interactive UI kit are implemented. The V2 UI Kit is authoritative for component styling; the owner-approved Requirements & Tasks mockup is authoritative for spatial composition. Requirements & Tasks now adopts the full-height shared working-panel composition; Calendar adoption remains future work. Mockup names, counts and destinations are not feature specifications. Existing behavior/security remain authoritative. See the [Design Standard](dossierhub-design-standard.md).
 
 ## Implemented shared foundation (V2-C)
 
@@ -128,3 +128,9 @@ The actual `AuthenticatedShell` uses shared `SidebarItem` rows: quiet transparen
 Profile opens shared `ProfileControl`, a minimal account-action dialog containing the existing `SignOut` component; no profile fields or account data are fabricated or fetched. Settings opens the existing `AppearanceControl` with its Settings label/gear, retaining theme, density, browser persistence and storage-failure behavior. No new routes or Auth contracts are introduced. Native dialogs retain keyboard focus containment, Escape dismissal and trigger restoration, including within the mobile drawer; hidden desktop/mobile copies close at the breakpoint. The isolated showcase substitutes sample sign-out only.
 
 The Navigation & Sidebar showcase section composes actual `SidebarItem` rows in bounded 250px/72px previews; selection is local, and Profile/Settings preview rows report local selections. Use the surrounding real demonstration shell to exercise account surfaces, persistence, drawer and sidebar transitions. Hover/focus are actual interactive states rather than painted examples. Existing working-panel resizing remains opt-in and responds to shell width changes. Calendar and Requirements & Tasks migrations remain deferred pending approval.
+
+## Stage V2-D — first real module adoption
+
+`/requirements` now composes the actual shared frame, optional resizing, tabs, statistic cards, directory toolbar, expandable groups, selectable rows, badges and progress. Its breadcrumb/header and workspace selector sit in the main workspace beside the top-aligned panel. Navigation adds the existing route through `destinations`, not a second navigation structure. Module-specific business state, APIs, validation and guarded editors remain unchanged. See [Requirements & Tasks](../requirements-and-tasks.md) for actual data, loaded-page search limits and fulfillment semantics.
+
+Shared additions are optional and domain-independent: `SelectableRow.disabled`, `ExpandableGroup.icon`/`summaryContent`, and `WorkingPanel.closeDisabled` for in-flight actions. Requirements owns focus origins, task actions, references, tags and errors. Calendar is not migrated; earlier C-stage notes about deferred Requirements adoption describe that earlier implementation state.

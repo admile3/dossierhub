@@ -184,6 +184,7 @@ export function WorkingPanel({
   onClose,
   onAfterClose,
   autoFocus = true,
+  closeDisabled = false,
 }: {
   title: string;
   eyebrow?: string;
@@ -192,6 +193,7 @@ export function WorkingPanel({
   onClose: () => void;
   onAfterClose: () => void;
   autoFocus?: boolean;
+  closeDisabled?: boolean;
 }) {
   const id = useId(),
     heading = useRef<HTMLHeadingElement>(null);
@@ -218,6 +220,7 @@ export function WorkingPanel({
             type="button"
             className="workspace-icon-button"
             aria-label="Close working panel"
+            disabled={closeDisabled}
             onClick={onClose}
           >
             <X size={18} aria-hidden="true" />

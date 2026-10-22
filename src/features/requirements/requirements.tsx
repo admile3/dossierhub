@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BookOpen,
   CheckCircle2,
@@ -40,6 +40,23 @@ import {
   type RequirementTask,
   type RequirementPage,
 } from "@/schemas/requirement";
+import {
+  WorkspaceFrame,
+  WorkingPanel,
+} from "@/components/shared/workspace-frame";
+import {
+  Badge,
+  DirectoryToolbar,
+  ExpandableGroup,
+  ProgressIndicator,
+  SearchField,
+  SelectableRow,
+  Tabs,
+} from "@/components/shared/visual";
+import {
+  StatisticCard,
+  type StatisticCardData,
+} from "@/features/dashboard/statistic-card";
 import { RequirementEditor } from "./requirement-editor";
 
 // Empty titles are drafts only; server parsing is always mandatory.
@@ -78,24 +95,50 @@ function Status({
   archived?: boolean;
 }) {
   return (
-    <span
-      className={`requirement-status requirement-status-${archived ? "archived" : value}`}
+    <Badge
+      tone={
+        archived
+          ? "neutral"
+          : value === "fulfilled"
+            ? "success"
+            : value === "in_progress"
+              ? "info"
+              : "neutral"
+      }
     >
       {archived ? "Archived" : requirementStatuses[value]}
-    </span>
+    </Badge>
   );
 }
 function Progress({ tasks }: { tasks: RequirementTask[] }) {
-  const progress = taskProgress(tasks);
   return (
-    <div className="requirement-progress">
-      <progress
-        aria-label="Task completion"
-        max={100}
-        value={progress.percent}
-      />
-      <span>{progress.percent}%</span>
-    </div>
+    <ProgressIndicator
+      value={taskProgress(tasks).percent}
+      label="Task completion"
+      tone="success"
+    />
+  );
+}
+function RequirementsHeader() {
+  const context = useAcademicWorkspaces();
+  return (
+    <header className="requirements-page-header">
+      <div>
+        <nav aria-label="Breadcrumb" className="muted-text text-sm">
+          <Link href="/dashboard">Home</Link>
+          <ChevronRight size={14} aria-hidden="true" />
+          <span>Requirements &amp; Tasks</span>
+          <ChevronRight size={14} aria-hidden="true" />
+          <span>{context?.selected?.name ?? "Academic workspace"}</span>
+        </nav>
+        <h1 className="record-title">Requirements &amp; Tasks</h1>
+        <p className="muted-text">
+          Plan academic objectives, manage the work, and connect supporting
+          records.
+        </p>
+      </div>
+      <WorkspaceSwitcher />
+    </header>
   );
 }
 export function Requirements() {
@@ -104,19 +147,10 @@ export function Requirements() {
   // Remount workspace-local state on every selection change; no previous data flashes.
   return (
     <div className="ui-stack requirements-module">
-      <header className="requirements-page-header">
-        <div>
-          <p className="muted-text text-sm">
-            <Link href="/dashboard">Home</Link> / Academic workspace
-          </p>
-          <h1 className="record-title">Requirements &amp; Tasks</h1>
-          <p className="muted-text">
-            Plan academic objectives, manage the work, and connect supporting
-            records.
-          </p>
-        </div>
-        <WorkspaceSwitcher />
-      </header>
+      {(!workspaceId ||
+        context?.loading ||
+        context?.busy ||
+        context?.error) && <RequirementsHeader />}
       {context?.loading || context?.busy ? (
         <p role="status">Loading academic workspace…</p>
       ) : context?.error ? (
@@ -184,8 +218,10 @@ export function WorkspaceRequirements({
     operation = useRef(false),
     mounted = useRef(true),
     origin = useRef<HTMLElement | null>(null);
-  const detailHeading = useRef<HTMLHeadingElement>(null),
-    preview = useRef<RecordPreviewHandle>(null);
+  const preview = useRef<RecordPreviewHandle>(null);
+  const panelOrigin = useRef<HTMLElement | null>(null),
+    addButton = useRef<HTMLButtonElement>(null),
+    restorePanelFocus = useRef(false);
   const toast = useToast();
   const base = `/api/academic-workspaces/${workspaceId}/requirements`;
   useEffect(() => {
@@ -241,7 +277,8 @@ export function WorkspaceRequirements({
   async function open(id: string) {
     if (operation.current) return;
     const current = ++sequence.current;
-    origin.current = document.activeElement as HTMLElement;
+    panelOrigin.current = document.activeElement as HTMLElement;
+    restorePanelFocus.current = false;
     setSelected(null);
     setDetailLoading(true);
     setError("");
@@ -249,7 +286,6 @@ export function WorkspaceRequirements({
       const item = await workspaceRequest<Requirement>(`${base}/${id}`);
       if (mounted.current && current === sequence.current) {
         setSelected(item);
-        requestAnimationFrame(() => detailHeading.current?.focus());
       }
     } catch (error) {
       if (mounted.current && current === sequence.current)
@@ -375,664 +411,651 @@ export function WorkspaceRequirements({
         )),
   );
   const closeDetail = () => {
+    if (operation.current) return;
+    restorePanelFocus.current = true;
     ++sequence.current;
     setSelected(null);
     setDetailLoading(false);
-    origin.current?.focus();
   };
   const incomplete = loading || !!page.nextCursor || !!error;
-  return (
-    <>
-      <div
-        role="tablist"
-        aria-label="Requirements views"
-        className="requirements-tabs"
-      >
-        {["Overview", "Requirements", "Tasks", "Timeline"].map(
-          (name, index, tabs) => (
-            <button
-              key={name}
-              id={`requirements-tab-${name}`}
-              role="tab"
-              aria-selected={tab === name}
-              aria-controls="requirements-view"
-              tabIndex={tab === name ? 0 : -1}
-              onClick={() => setTab(name)}
-              onKeyDown={(event) => {
-                if (
-                  ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
-                ) {
-                  event.preventDefault();
-                  const next =
-                    event.key === "Home"
-                      ? 0
-                      : event.key === "End"
-                        ? 3
-                        : (index + (event.key === "ArrowRight" ? 1 : -1) + 4) %
-                          4;
-                  setTab(tabs[next]);
-                  document
-                    .getElementById(`requirements-tab-${tabs[next]}`)
-                    ?.focus();
-                }
-              }}
-            >
-              {name}
-            </button>
-          ),
-        )}
-      </div>
-      <div className="requirements-summary">
-        {[
-          [Target, `${fulfilled}/${active.length}`, "Requirements fulfilled"],
-          [
-            ListChecks,
-            `${progress.complete}/${progress.total}`,
-            "Tasks complete",
-          ],
-          [
-            BookOpen,
-            String(
-              active.reduce(
-                (count, item) => count + item.relatedRecords.length,
-                0,
-              ),
-            ),
-            "Record links",
-          ],
-          [
-            CheckCircle2,
-            `${active.filter((item) => item.targetDate && item.status !== "fulfilled").length}`,
-            "Open requirements with targets",
-          ],
-        ].map(([Icon, value, label]) => {
-          const Component = Icon as typeof Target;
-          return (
-            <section className="surface-card" key={String(label)}>
-              <Component size={22} aria-hidden="true" />
-              <div>
-                <strong>{String(value)}</strong>
-                <p className="muted-text text-sm">{String(label)}</p>
-              </div>
-            </section>
-          );
-        })}
-      </div>
-      <p className="muted-text text-sm" role="status">
-        {incomplete
-          ? "Summaries and filters cover loaded requirements only. Load remaining requirements for a complete workspace view."
-          : "All workspace requirements loaded."}{" "}
-        Task completion and requirement fulfillment are independent.
-      </p>
-      {error && (
-        <div role="alert" className="auth-error">
-          {error}{" "}
+  const restoreOrigin = () => {
+    if (restorePanelFocus.current) {
+      if (panelOrigin.current?.isConnected) panelOrigin.current.focus();
+      else addButton.current?.focus();
+    }
+  };
+  const panel: ReactNode = detailLoading ? (
+    <WorkingPanel
+      key="requirement-loading"
+      title="Loading requirement…"
+      eyebrow="REQUIREMENT"
+      onClose={closeDetail}
+      onAfterClose={restoreOrigin}
+    >
+      <p role="status">Loading requirement details…</p>
+    </WorkingPanel>
+  ) : selected ? (
+    <WorkingPanel
+      key={selected.id}
+      title={selected.title}
+      eyebrow="REQUIREMENT"
+      closeDisabled={busy}
+      onClose={closeDetail}
+      onAfterClose={restoreOrigin}
+      footer={
+        <div className="requirements-detail-actions">
           <button
             className="button button-secondary"
-            disabled={loading || busy}
-            onClick={() => {
-              closeDetail();
-              void loadMore(true);
-            }}
+            disabled={busy}
+            onClick={() =>
+              confirm(
+                selected.archived
+                  ? "Restore requirement?"
+                  : "Archive requirement?",
+                "Tasks, record links, and history will be preserved.",
+                selected.archived ? "Restore" : "Archive",
+                () =>
+                  void action({
+                    action: "archive",
+                    archived: !selected.archived,
+                  }),
+              )
+            }
           >
-            Reload requirements
+            {selected.archived ? "Restore requirement" : "Archive requirement"}
           </button>
-        </div>
-      )}
-      {loading && <p role="status">Loading requirements…</p>}
-      <div
-        id="requirements-view"
-        role="tabpanel"
-        aria-labelledby={`requirements-tab-${tab}`}
-        className="ui-stack"
-      >
-        <div className="requirements-toolbar">
-          <label className="form-field requirements-search">
-            <span>Search requirements and tasks</span>
-            <input
-              type="search"
-              maxLength={300}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </label>
-          <label className="form-field">
-            <span>Requirement status</span>
-            <select
-              value={status}
-              onChange={(event) => setStatus(event.target.value)}
-            >
-              <option value="all">All statuses</option>
-              {Object.entries(requirementStatuses).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="form-field">
-            <span>Requirement priority</span>
-            <select
-              value={priority}
-              onChange={(event) => setPriority(event.target.value)}
-            >
-              <option value="all">All priorities</option>
-              {Object.entries(priorities).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="form-field">
-            <span>Academic area</span>
-            <select
-              value={area}
-              onChange={(event) => setArea(event.target.value)}
-            >
-              <option value="all">All areas</option>
-              {areas.map((name) => (
-                <option key={name}>{name}</option>
-              ))}
-            </select>
-          </label>
-          <label className="form-field">
-            <span>Visibility</span>
-            <select
-              value={archive}
-              onChange={(event) => setArchive(event.target.value)}
-            >
-              <option value="active">Active</option>
-              <option value="archived">Archived</option>
-              <option value="all">All</option>
-            </select>
-          </label>
           <button
             className="button"
-            disabled={busy || detailLoading}
+            disabled={busy || selected.archived}
             onClick={() =>
               setEditor({
                 kind: "requirement",
-                initial: newRequirement(suggested[0]),
-                creating: true,
+                initial: fields(selected),
               })
             }
           >
-            <Plus size={18} aria-hidden="true" /> Add Requirement
+            Edit Requirement
           </button>
         </div>
-        <div
-          className={`requirements-columns ${selected || detailLoading ? "has-detail" : ""}`}
-        >
-          <section aria-label="Workspace requirements" className="ui-stack">
-            {tab === "Timeline" ? (
-              <div className="surface-card">
-                <h2>Timeline</h2>
-                <p className="muted-text">
-                  Timeline planning and Calendar integration are deferred.
-                  Target and due dates remain available in requirement details
-                  and Tasks.
-                </p>
-              </div>
-            ) : tab === "Tasks" ? (
-              <div className="surface-card ui-stack">
-                <h2>Tasks</h2>
-                {visible.flatMap((item) =>
-                  item.tasks.map((task) => (
-                    <button
-                      key={`${item.id}-${task.id}`}
-                      className="requirement-task-summary"
-                      onClick={() => void open(item.id)}
-                    >
-                      <ListChecks size={20} aria-hidden="true" />
-                      <span>
-                        <strong>{task.title}</strong>
-                        <small>
-                          {item.title} · {taskStatuses[task.status]} ·{" "}
-                          {priorities[task.priority]} priority
-                          {task.dueDate
-                            ? ` · ${readableDate(task.dueDate)}`
-                            : ""}
-                        </small>
-                      </span>
-                      <ChevronRight size={18} aria-hidden="true" />
-                    </button>
-                  )),
-                )}
-                {!visible.some((item) => item.tasks.length) && (
-                  <p className="muted-text">
-                    No tasks in the matching loaded requirements.
-                  </p>
-                )}
-              </div>
-            ) : (
-              <>
-                {!visible.length && !loading && (
-                  <section className="surface-card">
-                    <h2>
-                      {incomplete
-                        ? "No matching requirements loaded yet"
-                        : "No matching requirements"}
-                    </h2>
-                    <p className="muted-text">
-                      Add a requirement or adjust your filters to begin.
-                    </p>
-                  </section>
-                )}
-                {areas
-                  .filter((name) => visible.some((item) => item.area === name))
-                  .map((name) => {
-                    const items = visible.filter((item) => item.area === name);
-                    return (
-                      <details key={name} className="requirement-area" open>
-                        <summary>
-                          <GraduationCap size={22} aria-hidden="true" />
-                          <span>
-                            <strong>{name}</strong>
-                            <small>
-                              {items.length} requirements ·{" "}
-                              {items.reduce(
-                                (sum, item) => sum + item.tasks.length,
-                                0,
-                              )}{" "}
-                              tasks ·{" "}
-                              {
-                                items.filter(
-                                  (item) => item.status === "fulfilled",
-                                ).length
-                              }{" "}
-                              fulfilled
-                            </small>
-                          </span>
-                        </summary>
-                        <ul>
-                          {items.map((item) => (
-                            <li key={item.id}>
-                              <button
-                                className={`requirement-row ${selected?.id === item.id ? "is-selected" : ""}`}
-                                aria-pressed={selected?.id === item.id}
-                                disabled={busy}
-                                onClick={() => void open(item.id)}
-                              >
-                                <span className="requirement-row-title">
-                                  <strong>{item.title}</strong>
-                                  <small>
-                                    {item.tasks.length} tasks ·{" "}
-                                    {item.relatedRecords.length} linked records
-                                    · {priorities[item.priority]} priority
-                                  </small>
-                                </span>
-                                <Progress tasks={item.tasks} />
-                                <Status
-                                  value={item.status}
-                                  archived={item.archived}
-                                />
-                                <ChevronRight size={18} aria-hidden="true" />
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      </details>
-                    );
-                  })}
-              </>
-            )}
-            {page.nextCursor && (
-              <button
-                className="button button-secondary"
-                disabled={loading || busy}
-                onClick={() => void loadMore()}
-              >
-                Load more requirements
-              </button>
-            )}
-          </section>
-          {detailLoading ? (
-            <aside className="surface-card" role="status">
-              Loading requirement details…
-            </aside>
-          ) : (
-            selected && (
-              <aside
-                className="requirements-detail surface-card ui-stack"
-                aria-labelledby="requirement-detail-title"
-              >
-                <div className="requirements-detail-heading">
-                  <div>
-                    <p className="eyebrow">ACADEMIC REQUIREMENT</p>
-                    <h2
-                      id="requirement-detail-title"
-                      className="record-title"
-                      tabIndex={-1}
-                      ref={detailHeading}
-                    >
-                      {selected.title}
-                    </h2>
-                  </div>
+      }
+    >
+      <div className="requirement-panel-content">
+        {error && (
+          <div role="alert" className="auth-error">
+            {error}
+            <button
+              className="button button-secondary"
+              disabled={loading || busy}
+              onClick={() => {
+                closeDetail();
+                void loadMore(true);
+              }}
+            >
+              Reload requirements
+            </button>
+          </div>
+        )}
+        <div className="ui-inline flex flex-wrap">
+          <Status value={selected.status} archived={selected.archived} />
+          <Badge>{selected.area}</Badge>
+          <Badge tone={selected.priority === "high" ? "danger" : "neutral"}>
+            {priorities[selected.priority]} priority
+          </Badge>
+        </div>
+        <section className="ui-stack">
+          <h3>Description</h3>
+          <p className="whitespace-pre-wrap">
+            {selected.description || "No description provided."}
+          </p>
+          {selected.targetDate && (
+            <p className="muted-text">
+              Target: {readableDate(selected.targetDate)}
+            </p>
+          )}
+        </section>
+        <section className="ui-stack">
+          <h3>Task progress</h3>
+          <Progress tasks={selected.tasks} />
+          <p className="muted-text text-sm">
+            {taskProgress(selected.tasks).complete} of {selected.tasks.length}{" "}
+            tasks complete. Fulfillment is assessed separately.
+          </p>
+          <button
+            className="button button-secondary"
+            disabled={busy || selected.archived}
+            onClick={() =>
+              void action({
+                action: "edit",
+                fields: {
+                  ...fields(selected),
+                  status:
+                    selected.status === "fulfilled"
+                      ? "in_progress"
+                      : "fulfilled",
+                },
+              })
+            }
+          >
+            {selected.status === "fulfilled"
+              ? "Reopen requirement"
+              : "Mark requirement fulfilled"}
+          </button>
+        </section>
+        <section className="ui-stack">
+          <div className="requirements-section-heading">
+            <h3>Tasks ({selected.tasks.length})</h3>
+            <button
+              className="button button-secondary"
+              disabled={
+                busy || selected.archived || selected.tasks.length >= 100
+              }
+              onClick={() => setEditor({ kind: "task", initial: newTask })}
+            >
+              Add Task
+            </button>
+          </div>
+          <ul className="requirements-task-list">
+            {selected.tasks.map((task) => (
+              <li key={task.id}>
+                <div className="requirements-task-heading">
                   <button
-                    className="button button-secondary"
-                    disabled={busy}
-                    onClick={closeDetail}
-                  >
-                    Close
-                  </button>
-                </div>
-                <div className="ui-inline flex flex-wrap">
-                  <Status
-                    value={selected.status}
-                    archived={selected.archived}
-                  />
-                  <span className="requirement-status">{selected.area}</span>
-                  <span className="requirement-status">
-                    {priorities[selected.priority]} priority
-                  </span>
-                </div>
-                <section className="ui-stack">
-                  <h3>Description</h3>
-                  <p className="whitespace-pre-wrap">
-                    {selected.description || "No description provided."}
-                  </p>
-                  {selected.targetDate && (
-                    <p className="muted-text">
-                      Target: {readableDate(selected.targetDate)}
-                    </p>
-                  )}
-                </section>
-                <section className="ui-stack">
-                  <h3>Task progress</h3>
-                  <Progress tasks={selected.tasks} />
-                  <p className="muted-text text-sm">
-                    {taskProgress(selected.tasks).complete} of{" "}
-                    {selected.tasks.length} tasks complete. Fulfillment is
-                    assessed separately.
-                  </p>
-                  <button
-                    className="button button-secondary"
+                    className="workspace-icon-button requirement-task-toggle"
+                    aria-pressed={task.status === "complete"}
+                    aria-label={`${task.status === "complete" ? "Reopen" : "Complete"} ${task.title}`}
                     disabled={busy || selected.archived}
                     onClick={() =>
                       void action({
-                        action: "edit",
+                        action: "task-save",
+                        taskId: task.id,
                         fields: {
-                          ...fields(selected),
+                          ...taskInputSchema.parse({
+                            title: task.title,
+                            description: task.description,
+                            status: task.status,
+                            priority: task.priority,
+                            dueDate: task.dueDate,
+                          }),
                           status:
-                            selected.status === "fulfilled"
-                              ? "in_progress"
-                              : "fulfilled",
+                            task.status === "complete"
+                              ? "not_started"
+                              : "complete",
                         },
                       })
                     }
                   >
-                    {selected.status === "fulfilled"
-                      ? "Reopen requirement"
-                      : "Mark requirement fulfilled"}
-                  </button>
-                </section>
-                <section className="ui-stack">
-                  <div className="requirements-section-heading">
-                    <h3>Tasks ({selected.tasks.length})</h3>
-                    <button
-                      className="button button-secondary"
-                      disabled={
-                        busy ||
-                        selected.archived ||
-                        selected.tasks.length >= 100
+                    <CheckCircle2
+                      aria-hidden="true"
+                      className={
+                        task.status === "complete"
+                          ? "requirement-complete"
+                          : "muted-text"
                       }
+                      size={22}
+                    />
+                  </button>
+                  <span>
+                    <strong>{task.title}</strong>
+                    <small>
+                      {priorities[task.priority]} priority
+                      {task.dueDate ? ` · ${readableDate(task.dueDate)}` : ""}
+                    </small>
+                  </span>
+                  <Badge
+                    tone={
+                      task.status === "complete"
+                        ? "success"
+                        : task.status === "in_progress"
+                          ? "info"
+                          : "neutral"
+                    }
+                  >
+                    {taskStatuses[task.status]}
+                  </Badge>
+                </div>
+                {task.description && (
+                  <p className="muted-text text-sm">{task.description}</p>
+                )}
+                <div className="requirements-task-actions">
+                  <button
+                    className="button button-secondary"
+                    disabled={busy || selected.archived}
+                    onClick={() =>
+                      setEditor({
+                        kind: "task",
+                        taskId: task.id,
+                        initial: {
+                          title: task.title,
+                          description: task.description,
+                          status: task.status,
+                          priority: task.priority,
+                          dueDate: task.dueDate,
+                        },
+                      })
+                    }
+                  >
+                    Edit task
+                  </button>
+                  <button
+                    className="button button-secondary"
+                    disabled={busy || selected.archived}
+                    onClick={() =>
+                      confirm(
+                        "Delete task?",
+                        `Remove '${task.title}'? Its previous revisions remain in requirement history.`,
+                        "Delete Task",
+                        () =>
+                          void action({
+                            action: "task-delete",
+                            taskId: task.id,
+                          }),
+                      )
+                    }
+                  >
+                    Delete
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {!selected.tasks.length && (
+            <p className="muted-text">
+              No tasks yet. Add the work needed to achieve this requirement.
+            </p>
+          )}
+        </section>
+        <section className="ui-stack">
+          <div className="requirements-section-heading">
+            <h3>Linked academic records ({selected.relatedRecords.length})</h3>
+            <button
+              className="button button-secondary"
+              disabled={
+                busy ||
+                selected.archived ||
+                selected.relatedRecords.length >= 20
+              }
+              onClick={() => {
+                origin.current = document.activeElement as HTMLElement;
+                setPicker(true);
+              }}
+            >
+              Link Records
+            </button>
+          </div>
+          {selected.resolvedRecords?.map((resolution) => (
+            <div key={resolution.ref.id} className="requirements-reference">
+              <button
+                className="requirement-reference-open"
+                disabled={resolution.availability !== "available"}
+                onClick={() => preview.current?.open(resolution.ref.id)}
+              >
+                <BookOpen size={22} aria-hidden="true" />
+                <span>
+                  <strong>
+                    {resolution.availability === "available"
+                      ? resolution.title
+                      : "Record unavailable"}
+                  </strong>
+                  {resolution.availability === "available" && (
+                    <span className="ui-inline flex flex-wrap">
+                      {resolution.category && (
+                        <RecordCategoryBadge category={resolution.category} />
+                      )}
+                      <RecordStatusBadge status={resolution.status} />
+                    </span>
+                  )}
+                </span>
+                <ChevronRight size={18} aria-hidden="true" />
+              </button>
+              <button
+                className="workspace-icon-button"
+                title="Unlink record"
+                aria-label={`Unlink ${resolution.availability === "available" ? resolution.title : "unavailable record"}`}
+                disabled={busy || selected.archived}
+                onClick={() =>
+                  void action({
+                    action: "edit",
+                    fields: {
+                      ...fields(selected),
+                      relatedRecords: selected.relatedRecords.filter(
+                        (ref) => ref.id !== resolution.ref.id,
+                      ),
+                    },
+                  })
+                }
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          {!selected.relatedRecords.length && (
+            <p className="muted-text">
+              Link existing library records as supporting evidence. Records
+              remain independently owned in your library.
+            </p>
+          )}
+        </section>
+        {!!selected.resolvedTags?.length && (
+          <section>
+            <h3>Global tags</h3>
+            <ul className="record-chips">
+              {selected.resolvedTags.map((tag) => (
+                <li key={tag.id}>
+                  {tag.name}
+                  {tag.status !== "active" ? ` (${tag.status})` : ""}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <details className="record-technical">
+          <summary>History &amp; ownership</summary>
+          <p>Owner: You · Revision {selected.revision}</p>
+          <p>
+            Created: <LocalTimestamp value={selected.createdAt} />
+          </p>
+          <p>
+            Updated: <LocalTimestamp value={selected.updatedAt} />
+          </p>
+          <p className="muted-text text-sm">
+            Changes retain an immutable server-side revision history. A history
+            browser is not included in this foundation.
+          </p>
+        </details>
+        {busy && <p role="status">Saving changes…</p>}
+      </div>
+    </WorkingPanel>
+  ) : undefined;
+  return (
+    <>
+      <div className="requirements-workspace">
+        <WorkspaceFrame panel={panel} resizable>
+          <div className="requirements-main">
+            <RequirementsHeader />
+            <Tabs
+              label="Requirements views"
+              options={["Overview", "Requirements", "Tasks"]}
+              value={tab}
+              onChange={setTab}
+              panelId="requirements-view"
+            />
+            <div className="requirements-v2-summary">
+              {(
+                [
+                  {
+                    id: "requirements-fulfilled",
+                    title: "Requirements fulfilled",
+                    icon: Target,
+                    value: fulfilled,
+                    supportingText: `of ${active.length} active requirements`,
+                    completionPercentage: active.length
+                      ? Math.round((fulfilled / active.length) * 100)
+                      : 0,
+                    progressLabel: "Requirement fulfillment",
+                    progressPresentation: "circular",
+                  },
+                  {
+                    id: "requirements-count",
+                    title: "Total requirements",
+                    icon: ListChecks,
+                    value: active.length,
+                    supportingText: "Active requirements",
+                  },
+                  {
+                    id: "requirements-tasks",
+                    title: "Tasks complete",
+                    icon: CheckCircle2,
+                    value: progress.complete,
+                    supportingText: `of ${progress.total} tasks`,
+                    completionPercentage: progress.percent,
+                    progressLabel: "Task completion",
+                  },
+                  {
+                    id: "requirements-links",
+                    title: "Record links",
+                    icon: BookOpen,
+                    value: active.reduce(
+                      (count, item) => count + item.relatedRecords.length,
+                      0,
+                    ),
+                    supportingText: `${active.filter((item) => item.targetDate && item.status !== "fulfilled").length} open requirements with targets`,
+                  },
+                ] satisfies Omit<StatisticCardData, "unavailableReason">[]
+              ).map((data) => (
+                <StatisticCard
+                  key={data.id}
+                  data={{
+                    ...data,
+                    dataState: loading
+                      ? "loading"
+                      : error
+                        ? "unavailable"
+                        : "ready",
+                    unavailableReason:
+                      "Reload requirements to refresh summaries.",
+                  }}
+                />
+              ))}
+            </div>
+            <p className="muted-text text-sm" role="status">
+              {incomplete
+                ? "Summaries and filters cover loaded requirements only. Load remaining requirements for a complete workspace view."
+                : "All workspace requirements loaded."}{" "}
+              Task completion and requirement fulfillment are independent.
+            </p>
+            {error && !panel && (
+              <div role="alert" className="auth-error">
+                {error}{" "}
+                <button
+                  className="button button-secondary"
+                  disabled={loading || busy}
+                  onClick={() => {
+                    closeDetail();
+                    void loadMore(true);
+                  }}
+                >
+                  Reload requirements
+                </button>
+              </div>
+            )}
+            {loading && <p role="status">Loading requirements…</p>}
+            <div
+              id="requirements-view"
+              role="tabpanel"
+              aria-label={`${tab} requirements view`}
+              className="ui-stack"
+            >
+              <DirectoryToolbar
+                label="Requirement search and filters"
+                search={
+                  <SearchField
+                    label="Search requirements and tasks"
+                    value={search}
+                    onChange={setSearch}
+                    placeholder="Search requirements and tasks…"
+                  />
+                }
+                filters={
+                  <>
+                    {" "}
+                    <label className="form-field">
+                      <span>Status</span>
+                      <select
+                        value={status}
+                        onChange={(event) => setStatus(event.target.value)}
+                      >
+                        <option value="all">All statuses</option>
+                        {Object.entries(requirementStatuses).map(
+                          ([key, label]) => (
+                            <option key={key} value={key}>
+                              {label}
+                            </option>
+                          ),
+                        )}
+                      </select>
+                    </label>
+                    <label className="form-field">
+                      <span>Priority</span>
+                      <select
+                        value={priority}
+                        onChange={(event) => setPriority(event.target.value)}
+                      >
+                        <option value="all">All priorities</option>
+                        {Object.entries(priorities).map(([key, label]) => (
+                          <option key={key} value={key}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="form-field">
+                      <span>Area</span>
+                      <select
+                        value={area}
+                        onChange={(event) => setArea(event.target.value)}
+                      >
+                        <option value="all">All areas</option>
+                        {areas.map((name) => (
+                          <option key={name}>{name}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="form-field">
+                      <span>Visibility</span>
+                      <select
+                        value={archive}
+                        onChange={(event) => setArchive(event.target.value)}
+                      >
+                        <option value="active">Active</option>
+                        <option value="archived">Archived</option>
+                        <option value="all">All</option>
+                      </select>
+                    </label>
+                  </>
+                }
+                viewControl={
+                  <>
+                    {" "}
+                    <button
+                      className="button"
+                      ref={addButton}
+                      disabled={busy || detailLoading}
                       onClick={() =>
-                        setEditor({ kind: "task", initial: newTask })
+                        setEditor({
+                          kind: "requirement",
+                          initial: newRequirement(suggested[0]),
+                          creating: true,
+                        })
                       }
                     >
-                      Add Task
+                      <Plus size={18} aria-hidden="true" /> Add Requirement
                     </button>
-                  </div>
-                  <ul className="requirements-task-list">
-                    {selected.tasks.map((task) => (
-                      <li key={task.id}>
-                        <div className="requirements-task-heading">
-                          <button
-                            className="workspace-icon-button"
-                            aria-label={`${task.status === "complete" ? "Reopen" : "Complete"} ${task.title}`}
-                            disabled={busy || selected.archived}
-                            onClick={() =>
-                              void action({
-                                action: "task-save",
-                                taskId: task.id,
-                                fields: {
-                                  ...taskInputSchema.parse({
-                                    title: task.title,
-                                    description: task.description,
-                                    status: task.status,
-                                    priority: task.priority,
-                                    dueDate: task.dueDate,
-                                  }),
-                                  status:
-                                    task.status === "complete"
-                                      ? "not_started"
-                                      : "complete",
-                                },
-                              })
-                            }
-                          >
-                            <CheckCircle2
-                              aria-hidden="true"
-                              className={
-                                task.status === "complete"
-                                  ? "requirement-complete"
-                                  : "muted-text"
-                              }
-                              size={22}
-                            />
-                          </button>
+                  </>
+                }
+              />
+
+              <section aria-label="Workspace requirements" className="ui-stack">
+                {tab === "Tasks" ? (
+                  <div className="surface-card ui-stack">
+                    <h2>Tasks</h2>
+                    {visible.flatMap((item) =>
+                      item.tasks.map((task) => (
+                        <button
+                          key={`${item.id}-${task.id}`}
+                          className="requirement-task-summary"
+                          onClick={() => void open(item.id)}
+                        >
+                          <ListChecks size={20} aria-hidden="true" />
                           <span>
                             <strong>{task.title}</strong>
                             <small>
-                              {taskStatuses[task.status]} ·{" "}
+                              {item.title} · {taskStatuses[task.status]} ·{" "}
                               {priorities[task.priority]} priority
                               {task.dueDate
                                 ? ` · ${readableDate(task.dueDate)}`
                                 : ""}
                             </small>
                           </span>
-                        </div>
-                        {task.description && (
-                          <p className="muted-text text-sm">
-                            {task.description}
-                          </p>
-                        )}
-                        <div className="requirements-task-actions">
-                          <button
-                            className="button button-secondary"
-                            disabled={busy || selected.archived}
-                            onClick={() =>
-                              setEditor({
-                                kind: "task",
-                                taskId: task.id,
-                                initial: {
-                                  title: task.title,
-                                  description: task.description,
-                                  status: task.status,
-                                  priority: task.priority,
-                                  dueDate: task.dueDate,
-                                },
-                              })
-                            }
-                          >
-                            Edit task
-                          </button>
-                          <button
-                            className="button button-secondary"
-                            disabled={busy || selected.archived}
-                            onClick={() =>
-                              confirm(
-                                "Delete task?",
-                                `Remove '${task.title}'? Its previous revisions remain in requirement history.`,
-                                "Delete Task",
-                                () =>
-                                  void action({
-                                    action: "task-delete",
-                                    taskId: task.id,
-                                  }),
-                              )
-                            }
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                  {!selected.tasks.length && (
-                    <p className="muted-text">
-                      No tasks yet. Add the work needed to achieve this
-                      requirement.
-                    </p>
-                  )}
-                </section>
-                <section className="ui-stack">
-                  <div className="requirements-section-heading">
-                    <h3>
-                      Linked academic records ({selected.relatedRecords.length})
-                    </h3>
-                    <button
-                      className="button button-secondary"
-                      disabled={
-                        busy ||
-                        selected.archived ||
-                        selected.relatedRecords.length >= 20
-                      }
-                      onClick={() => {
-                        origin.current = document.activeElement as HTMLElement;
-                        setPicker(true);
-                      }}
-                    >
-                      Link Records
-                    </button>
+                          <ChevronRight size={18} aria-hidden="true" />
+                        </button>
+                      )),
+                    )}
+                    {!visible.some((item) => item.tasks.length) && (
+                      <p className="muted-text">
+                        No tasks in the matching loaded requirements.
+                      </p>
+                    )}
                   </div>
-                  {selected.resolvedRecords?.map((resolution) => (
-                    <div
-                      key={resolution.ref.id}
-                      className="requirements-reference"
-                    >
-                      <button
-                        className="requirement-reference-open"
-                        disabled={resolution.availability !== "available"}
-                        onClick={() => preview.current?.open(resolution.ref.id)}
-                      >
-                        <BookOpen size={22} aria-hidden="true" />
-                        <span>
-                          <strong>
-                            {resolution.availability === "available"
-                              ? resolution.title
-                              : "Record unavailable"}
-                          </strong>
-                          {resolution.availability === "available" && (
-                            <span className="ui-inline flex flex-wrap">
-                              {resolution.category && (
-                                <RecordCategoryBadge
-                                  category={resolution.category}
-                                />
-                              )}
-                              <RecordStatusBadge status={resolution.status} />
-                            </span>
-                          )}
-                        </span>
-                        <ChevronRight size={18} aria-hidden="true" />
-                      </button>
-                      <button
-                        className="workspace-icon-button"
-                        title="Unlink record"
-                        aria-label={`Unlink ${resolution.availability === "available" ? resolution.title : "unavailable record"}`}
-                        disabled={busy || selected.archived}
-                        onClick={() =>
-                          void action({
-                            action: "edit",
-                            fields: {
-                              ...fields(selected),
-                              relatedRecords: selected.relatedRecords.filter(
-                                (ref) => ref.id !== resolution.ref.id,
-                              ),
-                            },
-                          })
-                        }
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                  {!selected.relatedRecords.length && (
-                    <p className="muted-text">
-                      Link existing library records as supporting evidence.
-                      Records remain independently owned in your library.
-                    </p>
-                  )}
-                </section>
-                {!!selected.resolvedTags?.length && (
-                  <section>
-                    <h3>Global tags</h3>
-                    <ul className="record-chips">
-                      {selected.resolvedTags.map((tag) => (
-                        <li key={tag.id}>
-                          {tag.name}
-                          {tag.status !== "active" ? ` (${tag.status})` : ""}
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
+                ) : (
+                  <>
+                    {!visible.length && !loading && (
+                      <section className="surface-card">
+                        <h2>
+                          {incomplete
+                            ? "No matching requirements loaded yet"
+                            : "No matching requirements"}
+                        </h2>
+                        <p className="muted-text">
+                          Add a requirement or adjust your filters to begin.
+                        </p>
+                      </section>
+                    )}
+                    {areas
+                      .filter((name) =>
+                        visible.some((item) => item.area === name),
+                      )
+                      .map((name) => {
+                        const items = visible.filter(
+                          (item) => item.area === name,
+                        );
+                        return (
+                          <ExpandableGroup
+                            key={name}
+                            title={name}
+                            icon={<GraduationCap size={22} />}
+                            description={`${items.length} requirements · ${items.reduce((sum, item) => sum + item.tasks.length, 0)} tasks · ${items.filter((item) => item.status === "fulfilled").length} fulfilled`}
+                            summaryContent={
+                              <Progress
+                                tasks={items.flatMap((item) => item.tasks)}
+                              />
+                            }
+                          >
+                            <ul>
+                              {items.map((item) => (
+                                <li key={item.id}>
+                                  <SelectableRow
+                                    title={item.title}
+                                    description={`${item.tasks.length} tasks · ${item.relatedRecords.length} linked records · ${priorities[item.priority]} priority`}
+                                    selected={selected?.id === item.id}
+                                    disabled={busy}
+                                    onSelect={() => void open(item.id)}
+                                  >
+                                    <Progress tasks={item.tasks} />
+                                    <Status
+                                      value={item.status}
+                                      archived={item.archived}
+                                    />
+                                  </SelectableRow>
+                                </li>
+                              ))}
+                            </ul>
+                          </ExpandableGroup>
+                        );
+                      })}
+                  </>
                 )}
-                <details className="record-technical">
-                  <summary>History &amp; ownership</summary>
-                  <p>Owner: You · Revision {selected.revision}</p>
-                  <p>
-                    Created: <LocalTimestamp value={selected.createdAt} />
-                  </p>
-                  <p>
-                    Updated: <LocalTimestamp value={selected.updatedAt} />
-                  </p>
-                  <p className="muted-text text-sm">
-                    Changes retain an immutable server-side revision history. A
-                    history browser is not included in this foundation.
-                  </p>
-                </details>
-                <div className="requirements-detail-actions">
+                {page.nextCursor && (
                   <button
                     className="button button-secondary"
-                    disabled={busy}
-                    onClick={() =>
-                      confirm(
-                        selected.archived
-                          ? "Restore requirement?"
-                          : "Archive requirement?",
-                        "Tasks, record links, and history will be preserved.",
-                        selected.archived ? "Restore" : "Archive",
-                        () =>
-                          void action({
-                            action: "archive",
-                            archived: !selected.archived,
-                          }),
-                      )
-                    }
+                    disabled={loading || busy}
+                    onClick={() => void loadMore()}
                   >
-                    {selected.archived
-                      ? "Restore requirement"
-                      : "Archive requirement"}
+                    Load more requirements
                   </button>
-                  <button
-                    className="button"
-                    disabled={busy || selected.archived}
-                    onClick={() =>
-                      setEditor({
-                        kind: "requirement",
-                        initial: fields(selected),
-                      })
-                    }
-                  >
-                    Edit Requirement
-                  </button>
-                </div>
-                {busy && <p role="status">Saving changes…</p>}
-              </aside>
-            )
-          )}
-        </div>
+                )}
+              </section>
+            </div>
+          </div>
+        </WorkspaceFrame>
       </div>
       {editor && (
         <RequirementEditor

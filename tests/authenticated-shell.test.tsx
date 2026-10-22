@@ -11,7 +11,13 @@ vi.mock("@/features/auth/sign-out", () => ({
 }));
 
 describe("authenticated workspace navigation", () => {
-  it.each(["dashboard", "search", "calendar", "library"] as const)(
+  it.each([
+    "dashboard",
+    "search",
+    "calendar",
+    "requirements",
+    "library",
+  ] as const)(
     "marks only %s active and keeps both destinations and sign-out available",
     (activePage) => {
       navigation.pathname = `/${activePage}`;
@@ -25,6 +31,7 @@ describe("authenticated workspace navigation", () => {
       expect(html).toContain('href="/library"');
       expect(html).toContain('href="/search"');
       expect(html).toContain('href="/calendar"');
+      expect(html).toContain('href="/requirements"');
       expect(html.match(/aria-current="page"/g)).toHaveLength(2);
       expect(html).toMatch(
         new RegExp(

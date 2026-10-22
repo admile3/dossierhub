@@ -262,13 +262,14 @@ it("filters loaded requirements, exposes honest continuation and keyboard tabs",
   fireEvent.keyDown(screen.getByRole("tab", { name: "Overview" }), {
     key: "End",
   });
-  expect(screen.getByRole("tab", { name: "Timeline" })).toHaveAttribute(
+  expect(screen.getByRole("tab", { name: "Tasks" })).toHaveAttribute(
     "aria-selected",
     "true",
   );
   expect(
-    screen.getByText(/Timeline planning and Calendar integration are deferred/),
-  ).toBeVisible();
+    screen.queryByRole("tab", { name: "Timeline" }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /Draft article/ })).toBeVisible();
 });
 it("does not fetch requirements without an active workspace and resets data on switching", async () => {
   state.workspace = { selected: null };
@@ -418,4 +419,71 @@ it("links records using the shared picker and stable IDs, then supports unlinkin
       id: recordId,
     }),
   );
+});
+
+it("uses shared panel dismissal and returns focus to the originating requirement", async () => {
+  render(<WorkspaceRequirements workspaceId={wid} workspaceType="tenure" />);
+  const row = await screen.findByRole("button", {
+    name: /Publish three articles/,
+  });
+  row.focus();
+  fireEvent.click(row);
+  const panel = await screen.findByRole("complementary", { name: item.title });
+  expect(
+    within(panel).getByRole("heading", { name: item.title }),
+  ).toHaveFocus();
+  expect(
+    document.querySelector(".ui-workspace-frame.is-resizable"),
+  ).not.toBeNull();
+  row.focus();
+  fireEvent.click(row);
+  await waitFor(() =>
+    expect(
+      screen
+        .getByRole("complementary", { name: item.title })
+        .querySelector("h2"),
+    ).toHaveFocus(),
+  );
+
+  fireEvent.click(
+    within(screen.getByRole("complementary", { name: item.title })).getByRole(
+      "button",
+      { name: "Close working panel" },
+    ),
+  );
+  expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+  expect(row).toHaveFocus();
+});
+
+it("keeps mutation errors in the working panel and leaves fulfillment unchanged on failure", async () => {
+  await setup();
+  fetcher.mockImplementationOnce(async () =>
+    response({ error: "Please reopen the latest revision." }, false),
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Mark requirement fulfilled" }),
+  );
+  const panel = screen.getByRole("complementary", { name: item.title });
+  expect(await within(panel).findByRole("alert")).toHaveTextContent(
+    "Please reopen",
+  );
+  expect(
+    within(panel).getByRole("button", { name: "Mark requirement fulfilled" }),
+  ).toBeEnabled();
+  expect(item.status).toBe("not_started");
+});
+
+it("saves requirement edits through the existing guarded editor without changing its associations", async () => {
+  await setup();
+  fireEvent.click(screen.getByRole("button", { name: "Edit Requirement" }));
+  const editor = screen.getByRole("dialog");
+  fireEvent.change(within(editor).getByLabelText("Description"), {
+    target: { value: "Updated academic objective" },
+  });
+  fireEvent.click(within(editor).getByRole("button", { name: "Save changes" }));
+  await screen.findByText("Updated academic objective");
+  expect(item.relatedRecords).toEqual([
+    { type: "academicRecord", id: recordId },
+  ]);
+  expect(item.area).toBe("Research");
 });

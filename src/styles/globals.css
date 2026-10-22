@@ -5228,3 +5228,162 @@ body:has(.appearance-dialog[open]) {
 .sidebar-preview .workspace-account {
   margin-top: 0.75rem;
 }
+
+/* Requirements & Tasks adopts shared V2 composition; domain behavior stays local. */
+.requirements-workspace {
+  --workspace-frame-height: calc(100dvh - 2 * var(--page-padding-block) - 3rem);
+}
+.requirements-main {
+  display: grid;
+  gap: var(--space-stack);
+  min-width: 0;
+  align-content: start;
+}
+.requirements-page-header nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-tight);
+  margin-bottom: var(--space-inline);
+}
+.requirements-page-header h1 {
+  margin-bottom: var(--space-tight);
+}
+.requirements-v2-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--space-inline);
+}
+.requirements-main .ui-toolbar-filters {
+  flex: 1;
+}
+.requirements-main .ui-toolbar-filters > .form-field {
+  flex: 1 1 7rem;
+  min-width: 0;
+}
+.requirements-main .ui-toolbar-filters select {
+  width: 100%;
+}
+.requirements-main .ui-expandable-group > summary {
+  gap: var(--space-inline);
+}
+.requirements-main .ui-expandable-group > summary > span:not(.ui-icon-disc) {
+  flex: 1;
+  min-width: 0;
+}
+.requirements-main .ui-expandable-group ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.requirements-main .ui-expandable-group .ui-progress {
+  flex: 0 1 9rem;
+  min-width: 5rem;
+}
+.requirements-main .ui-selectable-row {
+  font-size: 0.8125rem;
+}
+.requirements-main .ui-selectable-row[aria-pressed="true"] {
+  background: var(--navigation-active);
+}
+.requirement-panel-content {
+  display: grid;
+  gap: var(--space-stack);
+}
+.requirement-panel-content > section {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-stack);
+}
+.requirement-panel-content h3 {
+  font-family: var(--font-workspace);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.requirement-panel-content .requirements-task-list {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.requirement-panel-content .requirements-task-list li {
+  border: 0;
+  border-radius: 0;
+  padding: var(--space-tight);
+}
+.requirement-panel-content .requirements-task-list li + li {
+  border-top: 1px solid var(--border);
+}
+.requirement-panel-content
+  .requirements-task-heading
+  > span:not(.record-badge) {
+  flex: 1;
+  min-width: 0;
+}
+.requirement-panel-content .requirements-task-heading {
+  font-size: 0.8125rem;
+  flex-wrap: wrap;
+}
+.requirement-panel-content .requirements-task-actions {
+  margin-top: var(--space-tight);
+}
+.requirement-panel-content .requirement-task-toggle {
+  flex-shrink: 0;
+  color: var(--success);
+}
+.requirement-task-toggle[aria-pressed="false"] svg {
+  display: none;
+}
+.requirement-task-toggle[aria-pressed="false"]::before {
+  content: "";
+  display: block;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+.requirement-panel-content .record-technical {
+  font-size: 0.8125rem;
+}
+.requirements-workspace
+  .ui-working-panel
+  > footer
+  .requirements-detail-actions {
+  width: 100%;
+}
+@media (max-width: 767px) {
+  .requirements-workspace {
+    --workspace-frame-height: calc(
+      100dvh - 69px - 2 * var(--page-padding-block) - 3rem
+    );
+  }
+  .requirements-main .ui-expandable-group > summary > .ui-progress {
+    display: none;
+  }
+}
+@container (max-width: 600px) {
+  .requirements-main .ui-selectable-row {
+    flex-wrap: wrap;
+  }
+  .requirements-main .ui-selectable-row .ui-row-copy {
+    flex-basis: 100%;
+  }
+}
+.requirements-main .ui-toolbar-search {
+  flex: 1 1 14rem;
+}
+.requirements-main .ui-toolbar-filters {
+  flex: 2 1 28rem;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.requirements-main .ui-toolbar-filters > .form-field {
+  min-width: 0;
+}
+@media (max-width: 440px) {
+  .requirements-main .ui-toolbar-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.requirement-panel-content .requirement-task-toggle {
+  border-color: transparent;
+  background: transparent;
+}

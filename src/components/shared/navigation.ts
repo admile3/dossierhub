@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  ListTodo,
   LayoutDashboard,
   BriefcaseBusiness,
   Search,
@@ -16,6 +17,12 @@ export const destinations = [
   },
   { id: "search", href: "/search", label: "Search", icon: Search },
   { id: "calendar", href: "/calendar", label: "Calendar", icon: CalendarDays },
+  {
+    id: "requirements",
+    href: "/requirements",
+    label: "Requirements & Tasks",
+    icon: ListTodo,
+  },
   {
     id: "library",
     href: "/library",
