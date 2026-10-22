@@ -3563,3 +3563,305 @@ body:has(.appearance-dialog[open]) {
 .calendar-editor-disclosure > .ui-stack > .button {
   justify-self: start;
 }
+
+/* Stage 3J-E: a single active modal surface for multi-record selection. */
+.calendar-picker-modal,
+.calendar-event-view-modal {
+  width: min(46rem, calc(100vw - 2rem));
+}
+.record-modal-surface {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+.record-modal-surface[hidden] {
+  display: none;
+}
+.calendar-picker-modal .record-modal-bar > span,
+.calendar-event-view-modal .record-modal-bar > span {
+  color: var(--primary);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+}
+.entity-picker {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.entity-picker-header {
+  padding: 0.25rem 1.75rem var(--space-grid);
+}
+.entity-picker-header p {
+  margin-top: var(--space-tight);
+}
+.entity-picker-search {
+  padding: var(--space-tight) 1.75rem;
+}
+.entity-picker-search fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8rem auto;
+  gap: var(--space-inline);
+  align-items: end;
+  min-width: 0;
+}
+.entity-picker-search .form-field {
+  min-width: 0;
+}
+.entity-search-input {
+  position: relative;
+}
+.entity-search-input svg {
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.entity-picker-search .entity-search-input input {
+  padding-left: 2.25rem;
+  width: 100%;
+}
+.entity-picker-results {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-grid) 1.75rem;
+  min-height: 0;
+}
+.entity-picker-list {
+  display: grid;
+  gap: var(--space-inline);
+  list-style: none;
+  margin-block: var(--space-grid);
+  padding: 0;
+}
+.entity-picker-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-inline);
+  padding: var(--space-grid);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.entity-picker-row:hover,
+.event-record-row:not(.is-unavailable):hover {
+  border-color: var(--hover-border);
+  box-shadow: var(--control-hover-shadow);
+}
+.entity-picker-row.is-selected {
+  border-color: var(--primary);
+  background: var(--secondary-surface);
+}
+.entity-picker-copy {
+  min-width: 0;
+}
+.entity-picker-copy strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.entity-picker-copy .record-badges {
+  margin-top: var(--space-tight);
+}
+.entity-picker-row > .button {
+  white-space: nowrap;
+  min-width: 6rem;
+  justify-content: center;
+}
+.entity-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  color: var(--foreground);
+  background: var(--secondary-surface);
+  border-radius: 50%;
+}
+.entity-picker-footer > .button,
+.entity-picker-footer > div .button {
+  margin-left: 0;
+}
+.entity-picker-footer > div {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-inline);
+  margin-left: auto;
+}
+.calendar-event-view-modal .record-detail-header {
+  margin-bottom: var(--space-grid);
+}
+.event-scheduling-summary {
+  background: var(--secondary-surface);
+  border-radius: var(--radius);
+  padding: var(--surface-padding);
+}
+.event-schedule-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-grid);
+}
+.event-schedule-line > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.event-schedule-line p {
+  margin-top: var(--space-tight);
+  color: var(--muted);
+}
+.event-metadata-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-grid);
+  border-top: 1px solid var(--border);
+  margin-top: var(--space-grid);
+  padding-top: var(--space-grid);
+}
+.event-metadata-grid > div {
+  display: flex;
+  gap: var(--space-inline);
+  align-items: center;
+  min-width: 0;
+}
+.event-metadata-grid dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.event-metadata-grid dd {
+  margin: var(--space-tight) 0 0;
+  overflow-wrap: anywhere;
+}
+.event-view-section {
+  border-top: 1px solid var(--border);
+  margin-top: var(--space-grid);
+  padding-top: var(--space-grid);
+}
+.event-view-section h3 {
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.075em;
+  font-size: 0.75rem;
+  font-family: var(--font-workspace);
+  font-weight: 600;
+  margin-bottom: var(--space-grid);
+}
+.event-view-tags li {
+  color: var(--primary);
+  background: var(--secondary-surface);
+}
+.event-linked-records {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-inline);
+}
+.event-record-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-inline);
+  padding: var(--space-grid);
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.event-record-row > span:nth-child(2) {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.event-record-row strong,
+.event-record-row small {
+  display: block;
+}
+.event-record-row > svg {
+  flex-shrink: 0;
+  color: var(--primary);
+}
+.event-record-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-tight);
+  color: var(--muted);
+  margin-top: var(--space-tight);
+  align-items: center;
+  font-size: 0.875rem;
+}
+@media (max-width: 600px) {
+  .entity-picker-search fieldset {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .entity-picker-search .form-field:first-of-type {
+    grid-column: 1 / -1;
+  }
+  .entity-picker-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .entity-picker-row > .entity-icon {
+    display: none;
+  }
+  .entity-picker-row > .button {
+    min-width: 5rem;
+  }
+  .entity-picker-header,
+  .entity-picker-search,
+  .entity-picker-results {
+    padding-inline: 1rem;
+  }
+  .event-scheduling-summary {
+    padding: var(--space-grid);
+  }
+}
+
+.entity-picker {
+  flex: 1;
+}
+.entity-picker-header,
+.entity-picker-search {
+  flex-shrink: 0;
+}
+
+.entity-picker-row > .button,
+.calendar-editor-footer .button {
+  gap: var(--space-tight);
+}
+.event-scheduling-summary .entity-icon,
+.entity-picker-row.is-selected .entity-icon {
+  background: color-mix(in srgb, var(--primary) 7%, var(--surface));
+}
+
+@media (max-width: 600px) {
+  .entity-picker-copy > strong,
+  .event-record-row strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    overflow: hidden;
+  }
+  .entity-picker-footer {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: end;
+  }
+  .entity-picker-footer > div {
+    display: grid;
+    justify-items: end;
+    min-width: 0;
+    margin-left: 0;
+  }
+  .entity-picker-footer > div > [role="status"] {
+    font-size: 0.75rem;
+  }
+}
+/* Keep the modal frame stationary; only its body/results region scrolls. */
+.calendar-event-view-modal,
+.calendar-picker-modal {
+  overflow: clip;
+}

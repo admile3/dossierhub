@@ -8,17 +8,20 @@ import type {
   CalendarEvent,
   CalendarEventInput,
 } from "@/schemas/calendar-event";
-import { dayLabel } from "./dates";
+import {
+  BookOpen,
+  CalendarDays,
+  ChevronRight,
+  Building2,
+  MapPin,
+  Trash2,
+} from "lucide-react";
+import { eventSchedule } from "./event-presentation";
+import { RecordStatusBadge } from "@/features/library/record-detail";
 import { useToast } from "@/components/shared/toast-provider";
 export function eventWhen(event: CalendarEvent) {
-  const start = dayLabel(event.startDate),
-    end =
-      event.endDate && event.endDate !== event.startDate
-        ? ` – ${dayLabel(event.endDate)}`
-        : "";
-  return event.allDay
-    ? `${start}${end} · All day`
-    : `${start} ${event.startTime}${end || " –"} ${event.endTime} · ${event.timeZone}`;
+  const schedule = eventSchedule(event);
+  return `${schedule.dates} · ${schedule.times}${schedule.zone ? ` · ${schedule.zone}` : ""}`;
 }
 export function NativeEventDialog({
   id,
@@ -117,8 +120,10 @@ export function NativeEventDialog({
   return (
     <RecordModal
       key={id}
-      className={editing ? "calendar-editor-modal" : ""}
-      eyebrow={editing ? "SCHEDULING" : "Calendar event"}
+      className={
+        editing ? "calendar-editor-modal" : "calendar-event-view-modal"
+      }
+      eyebrow={editing ? "SCHEDULING" : "CALENDAR EVENT"}
       confirmation={confirmation}
       closeLabel="Close event details"
       titleId="calendar-event-heading"
@@ -127,13 +132,13 @@ export function NativeEventDialog({
       message={message}
       footer={
         <div className="calendar-editor-footer">
-          {editing && event && (
+          {event && (
             <button
               className="button button-secondary calendar-danger"
               disabled={busy || operationBusy}
               onClick={requestDelete}
             >
-              Delete Event
+              <Trash2 size={17} aria-hidden="true" /> Delete Event
             </button>
           )}
           <div className="calendar-footer-actions">
@@ -142,8 +147,13 @@ export function NativeEventDialog({
               disabled={busy || operationBusy}
               onClick={onClose}
             >
-              {editing ? "Cancel" : "Close event"}
+              {editing ? "Cancel" : "Close"}
             </button>
+            {event && !editing && (
+              <button className="button" disabled={busy} onClick={onEdit}>
+                Edit Event
+              </button>
+            )}
             {editing && event && (
               <button
                 className="button"
@@ -160,7 +170,6 @@ export function NativeEventDialog({
     >
       <header className="record-detail-header">
         <div>
-          {!editing && <p className="library-eyebrow">Event details</p>}
           <h2
             className="record-title"
             id="calendar-event-heading"
@@ -169,20 +178,6 @@ export function NativeEventDialog({
             {editing ? "Edit Event" : (event?.title ?? "Calendar event")}
           </h2>
         </div>
-        {event && !editing && (
-          <div className="record-detail-actions">
-            <button className="button" disabled={busy} onClick={onEdit}>
-              Edit event
-            </button>
-            <button
-              className="button button-secondary"
-              disabled={busy}
-              onClick={requestDelete}
-            >
-              Delete event
-            </button>
-          </div>
-        )}
       </header>
       {editing && (
         <p className="calendar-editor-description muted-text">
@@ -212,69 +207,128 @@ export function NativeEventDialog({
             onSaved={onSaved}
           />
         ) : (
-          <div className="calendar-event-detail ui-stack">
-            <p className="calendar-event-when">{eventWhen(event)}</p>
-            <dl className="calendar-event-metadata">
-              <div>
-                <dt>Location</dt>
-                <dd>{event.location || "Not specified"}</dd>
+          <div className="calendar-event-detail">
+            <section
+              className="event-scheduling-summary"
+              aria-label="Event schedule"
+            >
+              <div className="event-schedule-line">
+                <span className="entity-icon" aria-hidden="true">
+                  <CalendarDays size={26} />
+                </span>
+                <div>
+                  <strong>{eventSchedule(event).dates}</strong>
+                  <p>
+                    {eventSchedule(event).times}
+                    {!event.allDay && ` · ${eventSchedule(event).zone}`}
+                  </p>
+                </div>
               </div>
-              <div>
-                <dt>Academic workspace</dt>
-                <dd>
-                  {event.workspace?.name ??
-                    (event.workspaceId
-                      ? "Unavailable workspace"
-                      : "Account-wide / no workspace")}
-                  {event.workspace?.status === "archived" && " (archived)"}
-                </dd>
-              </div>
-            </dl>
-            <section className="record-section">
-              <h3>Description</h3>
-              <p className="whitespace-pre-wrap">
-                {event.description || "No description."}
-              </p>
-            </section>
-            <section className="record-section">
-              <h3>Global tags</h3>
-              <ul className="record-chips">
-                {event.resolvedTags?.map((tag) => (
-                  <li key={tag.id}>
-                    #{tag.name}
-                    {tag.status !== "active" && ` (${tag.status})`}
-                  </li>
-                ))}
-              </ul>
-              {!event.tags.length && (
-                <p className="muted-text">No tags assigned.</p>
-              )}
-            </section>
-            <section className="record-section">
-              <h3>Related academic records</h3>
-              <ul className="calendar-related-records">
-                {event.resolvedRecords?.map((item) => (
-                  <li key={item.ref.id}>
-                    {item.availability === "available" ? (
-                      <button
-                        className="text-link"
-                        onClick={() => onRecord(item.ref.id)}
-                      >
-                        @{item.title}
-                        {item.status === "archived" && " (archived)"}
-                      </button>
-                    ) : (
-                      <span className="muted-text">
-                        Unavailable academic record
+              {(event.location || event.workspaceId) && (
+                <dl className="event-metadata-grid">
+                  {event.location && (
+                    <div>
+                      <span className="entity-icon" aria-hidden="true">
+                        <MapPin size={23} />
                       </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              {!event.relatedRecords.length && (
-                <p className="muted-text">No related records.</p>
+                      <div>
+                        <dt>Location</dt>
+                        <dd>{event.location}</dd>
+                      </div>
+                    </div>
+                  )}
+                  {event.workspaceId && (
+                    <div>
+                      <span className="entity-icon" aria-hidden="true">
+                        <Building2 size={23} />
+                      </span>
+                      <div>
+                        <dt>Academic workspace</dt>
+                        <dd>
+                          {event.workspace?.name ?? "Unavailable workspace"}
+                          {event.workspace?.status === "archived" &&
+                            " (archived)"}
+                        </dd>
+                      </div>
+                    </div>
+                  )}
+                </dl>
               )}
             </section>
+            {event.description && (
+              <section className="event-view-section">
+                <h3>Description</h3>
+                <p className="whitespace-pre-wrap">{event.description}</p>
+              </section>
+            )}
+            {event.tags.length > 0 && (
+              <section className="event-view-section">
+                <h3>Global tags</h3>
+                <ul className="record-chips event-view-tags">
+                  {event.tags.map((id) => {
+                    const tag = event.resolvedTags?.find(
+                      (value) => value.id === id,
+                    );
+                    return (
+                      <li key={id}>
+                        #{tag?.name ?? "Unavailable tag"}
+                        {tag?.status &&
+                          tag.status !== "active" &&
+                          ` (${tag.status})`}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+            {event.relatedRecords.length > 0 && (
+              <section className="event-view-section">
+                <h3>Related academic records</h3>
+                <ul className="event-linked-records">
+                  {event.relatedRecords.map((ref) => {
+                    const item = event.resolvedRecords?.find(
+                      (value) => value.ref.id === ref.id,
+                    );
+                    return (
+                      <li key={ref.id}>
+                        {item?.availability === "available" ? (
+                          <button
+                            type="button"
+                            className="event-record-row"
+                            onClick={() => onRecord(ref.id)}
+                            aria-label={`Open record ${item.title}`}
+                          >
+                            <span className="entity-icon" aria-hidden="true">
+                              <BookOpen size={24} />
+                            </span>
+                            <span>
+                              <strong title={item.title}>{item.title}</strong>
+                              <span className="event-record-meta">
+                                Academic Record ·{" "}
+                                <RecordStatusBadge status={item.status} />
+                              </span>
+                            </span>
+                            <ChevronRight size={19} aria-hidden="true" />
+                          </button>
+                        ) : (
+                          <div className="event-record-row is-unavailable">
+                            <span className="entity-icon" aria-hidden="true">
+                              <BookOpen size={24} />
+                            </span>
+                            <span>
+                              <strong>Unavailable academic record</strong>
+                              <small className="muted-text">
+                                This reference is retained.
+                              </small>
+                            </span>
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
           </div>
         ))}
     </RecordModal>

@@ -30,6 +30,22 @@ it("lets keyboard users navigate increments while preserving exact-minute entry"
   fireEvent.keyDown(input, { key: "Enter" });
   expect(container.querySelector('input[type="hidden"]')).toHaveValue("09:07");
 });
+it("preserves typed quarter-hour values on Enter rather than choosing the first suggestion", () => {
+  const { container } = render(
+    <TimeChoice label="Start time" name="startTime" initial="09:00" />,
+  );
+  const input = screen.getByRole("combobox");
+  for (const [text, stored] of [
+    ["8:00 PM", "20:00"],
+    ["9:15 AM", "09:15"],
+    ["12:00 PM", "12:00"],
+  ]) {
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: text } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(container.querySelector('input[type="hidden"]')).toHaveValue(stored);
+  }
+});
 it("offers worldwide canonical zones, preserves existing aliases, and previews date-sensitive DST offsets", () => {
   const winter = zoneOptions("America/New_York", "2026-01-15"),
     summer = zoneOptions("America/New_York", "2026-07-15");

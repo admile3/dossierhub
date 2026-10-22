@@ -32,11 +32,13 @@ function SearchChoice({
       options.find((item) => item.value === initial)?.label ?? initial,
     ),
     [open, setOpen] = useState(false),
-    [active, setActive] = useState(0);
+    [active, setActive] = useState(0),
+    [typing, setTyping] = useState(false);
   const matches = options
     .filter(
       (item) =>
         (exact &&
+          !typing &&
           query === options.find((option) => option.value === value)?.label) ||
         `${item.label} ${item.value}`
           .toLowerCase()
@@ -56,6 +58,7 @@ function SearchChoice({
       : query;
   function select(item: Option) {
     setValue(item.value);
+    setTyping(false);
     setQuery(item.label);
     setOpen(false);
   }
@@ -81,6 +84,7 @@ function SearchChoice({
           open && shown[active] ? `${id}-${active}` : undefined
         }
         onFocus={() => {
+          setTyping(false);
           setQuery(display);
           setOpen(true);
           setActive(
@@ -93,6 +97,7 @@ function SearchChoice({
           );
         }}
         onChange={(e) => {
+          setTyping(true);
           setQuery(e.target.value);
           setValue(exact ? parseTime(e.target.value) : "");
           setOpen(true);
@@ -122,7 +127,7 @@ function SearchChoice({
             if (
               exact &&
               parseTime(query) &&
-              !options.some((item) => item.label === query)
+              (typing || !options.some((item) => item.label === query))
             ) {
               setValue(parseTime(query));
               setQuery(timeLabel(parseTime(query)));

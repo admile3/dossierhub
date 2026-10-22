@@ -1,4 +1,4 @@
-# Calendar — Stage 3J-D
+# Calendar — Stage 3J-E
 
 ## Two source-owned models
 
@@ -107,3 +107,19 @@ Ordinary unsaved-change dismissal (X, Cancel, Escape, backdrop and Calendar hist
 ## Day Details visual conventions
 
 The compact **DAY DETAILS** header shows a serif date and event count. Whole-row buttons share bordered surfaces, full-height date-type accents, circular source icons, subdued type labels, aligned titles, badges where the actual source supplies them, and right chevrons. Native events show their real all-day/time context rather than record-only badges. Related-record rows keep deliberate separation from Link a Record. Day footers place Close left / Add Event right. The completed empty state uses a restrained calendar icon and the approved explanatory copy. Light/Dark/System, density, keyboard focus, single-dialog transitions and guards remain supported.
+
+## Premium record picker and Event Details
+
+**Link a Record** now replaces the visible Event Editor surface with a purpose-built, wider **ACADEMIC RECORDS / Choose a record** picker inside the same native dialog. The editor remains mounted and hidden, preserving unsaved fields, associations and validation. Only the active surface is exposed/focusable. Cancel, X, Escape and backdrop dismissal return to the editor and restore Link a Record focus. Existing dirty/busy/history guards and native unload protection remain in effect; no new selection route or URL contract is introduced.
+
+Picker rows use a flexible wrapping title/metadata column and a dedicated selection column; long titles cannot move the action underneath the text. Desktop titles wrap naturally; mobile titles use a four-line clamp with full accessible action names (and the complete title retained in the DOM). Category/status badges come from the authorized browse response. Multiple selections persist by stable record ID across explicit Search, status changes and More/Continue results. Search uses the existing bounded owner-authorized Library query; it is submitted explicitly rather than requested per keystroke. A page or empty search segment is never labeled as the entire library; continuation remains visible when available. Already-linked IDs are disabled. The existing **20 total event references** limit includes both previous associations and new selections.
+
+Selections are provisional. **Link Selected Record(s)** re-resolves each chosen typed ID through the existing authorized endpoint, then adds the results to the pending editor together. Unavailable, mismatched or failed resolution keeps the picker/selection available for correction and does not partially link. Cancel discards only this picker session. Confirmation does **not** save the event or modify source records; persistence still occurs only through Create Event / Save Changes and the existing transactional association validation.
+
+Event Details now uses a content-appropriate width, one **CALENDAR EVENT** eyebrow and a serif event title, without invented subtitle content. A tinted scheduling panel shows date/date range, 12-hour AM/PM wall-clock times and a friendly generic timezone name (for example Eastern Time (New York)), preserving the stored IANA zone and DST semantics. Date ranges format across months/years; all-day ranges remain inclusive. No viewer-zone conversion, fixed-offset substitution or inferred duration is introduced.
+
+Location and workspace are grouped compactly and omitted when not associated; unavailable/archived workspace associations stay explicit. Description preserves line breaks, tags use registry chips including archived/unavailable states, and related records use whole-row buttons with icons, current titles and available status. The minimal resolver does not provide record categories, so Details does not invent them or perform extra per-record metadata reads. Missing references remain visible and are never silently removed. Related-row navigation reuses the approved Library modal and returns to the event's Calendar context.
+
+Details places Delete Event left and Close / Edit Event right, retaining the existing in-app delete confirmation and authorization. Successful creation still opens Details only after persistence and shows one existing success toast. Picker work does not alter automatic month loading, range queries, cache/Refresh or source-date projection. No schema, index, rules, Storage, IAM, environment or dependency changes are required.
+
+The Stage 3J-E browser flow also exposed and corrected a time-combobox Enter case: a typed quarter-hour value now remains the typed value, rather than selecting the first suggestion. Arrow-key increment selection and exact-minute storage remain supported.

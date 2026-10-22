@@ -3,6 +3,7 @@ import { FileText, Plus, X } from "lucide-react";
 import { TimeChoice, TimezoneChoice } from "./scheduling-controls";
 import { useEffect, useRef, useState } from "react";
 import { TagPicker } from "@/features/tags/tag-picker";
+import { useModalSurface } from "@/features/library/record-modal";
 import { ReferencePicker } from "@/features/references/reference-picker";
 import { useAcademicWorkspaces } from "@/features/workspaces/workspace-context";
 import {
@@ -25,6 +26,8 @@ export function EventEditor({
   onSaved: (id: string, input: CalendarEventInput) => void;
   onStateChange: (state: { dirty: boolean; busy: boolean }) => void;
 }) {
+  const showSurface = useModalSurface();
+  useEffect(() => () => showSurface?.(null), [showSurface]);
   const workspaces = useAcademicWorkspaces(),
     toast = useToast();
   const [allDay, setAllDay] = useState(event?.allDay ?? true),
@@ -66,7 +69,6 @@ export function EventEditor({
   const dateRange = useRef<HTMLDetailsElement>(null);
   const organization = useRef<HTMLDetailsElement>(null),
     references = useRef<HTMLDetailsElement>(null);
-  const [picking, setPicking] = useState(false);
   const referenceButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     onStateChange({ dirty, busy: busy || tagBusy });
@@ -395,7 +397,39 @@ export function EventEditor({
                 className="button button-secondary"
                 ref={referenceButton}
                 disabled={related.length >= 20}
-                onClick={() => setPicking(!picking)}
+                onClick={() =>
+                  showSurface?.({
+                    titleId: "calendar-record-picker-heading",
+                    eyebrow: "ACADEMIC RECORDS",
+                    className: "calendar-picker-modal",
+                    closeLabel: "Close record picker",
+                    onClose: () => showSurface(null),
+                    content: (
+                      <ReferencePicker
+                        allowDocuments={false}
+                        multi={{
+                          linkedIds: related.map((item) => item.ref.id),
+                          onConfirm: (records) => {
+                            setRelated((previous) => [
+                              ...previous,
+                              ...records.filter(
+                                (item) =>
+                                  !previous.some(
+                                    (existing) =>
+                                      existing.ref.id === item.ref.id,
+                                  ),
+                              ),
+                            ]);
+                            setDirty(true);
+                            setRelatedOpen(true);
+                            showSurface(null);
+                          },
+                        }}
+                        onCancel={() => showSurface(null)}
+                      />
+                    ),
+                  })
+                }
               >
                 <Plus size={16} aria-hidden="true" /> Link a Record
               </button>
@@ -408,29 +442,6 @@ export function EventEditor({
           </p>
         )}
       </form>
-      {picking && !busy && (
-        <ReferencePicker
-          allowDocuments={false}
-          onCancel={() => {
-            setPicking(false);
-            referenceButton.current?.focus();
-          }}
-          onSelect={(ref, summary) => {
-            if (
-              ref.type === "academicRecord" &&
-              !related.some((value) => value.ref.id === ref.id)
-            ) {
-              setRelated((values) => [
-                ...values,
-                summary as AvailableReference & { ref: typeof ref },
-              ]);
-              setDirty(true);
-            }
-            setPicking(false);
-            referenceButton.current?.focus();
-          }}
-        />
-      )}
     </>
   );
 }

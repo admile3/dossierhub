@@ -137,3 +137,11 @@ Separate destructive actions from the save group in the stable footer. Prefer in
 - **Loading:** use concise, actionable status near the module toolbar. Show ready only after all relevant retrieval completes, preserve valid content on failure and offer Retry. Avoid persistent technical banners inside every detail modal or definitive empty-state claims while loading is incomplete.
 
 Apply these conventions when implementing future modules, using actual data and existing authorization rather than copying mockup examples.
+
+## Entity pickers and polished detail views
+
+- Use a purpose-built selection surface with fixed header/search/footer and one scrolling result area. Keep title text in a flexible `min-width: 0` column and selection controls in a dedicated stable column; wrap long names rather than displacing actions. Show real type/category/status metadata.
+- Multi-select remains provisional until a clear footer confirmation. Preserve stable-ID selection across search/filter/pagination, indicate already-linked entities, enforce the containing module's limits, and reauthorize references before accepting them. Cancel affects the picker session; it does not undo pre-existing associations or save the parent item. Keep bounded continuation honest and actionable.
+- Transition modal surfaces without unmounting drafts or exposing competing active dialogs. Retain guards, focus trapping/restoration, Escape/backdrop behavior and existing URL/history semantics. Never embed a search form inside the editor form.
+- Detail dialogs should fit their content, use one context eyebrow and serif title, human-readable scheduling, compact metadata groups and styled whole-row related entities. Omit absent optional fields/subtitles; retain unavailable associations explicitly. Keep date-only fields and stored timezone semantics accurate, including ranges and DST.
+- Place Delete separately on the left and Close/Edit together on the right. Use the existing in-app destructive confirmation and navigate related entities in place while preserving origin context. Apply these patterns from the start in future modules.

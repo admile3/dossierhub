@@ -273,13 +273,13 @@ it("transitions Day → Event → Record → Event → Day with exactly one acti
   );
   await screen.findByRole("dialog", { name: "Committee meeting" });
   fireEvent.click(
-    await screen.findByRole("button", { name: "@Research paper" }),
+    await screen.findByRole("button", { name: "Open record Research paper" }),
   );
   await screen.findByRole("dialog", { name: "Research paper" });
   expect(screen.getAllByRole("dialog")).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: "Close record" }));
   await screen.findByRole("dialog", { name: "Committee meeting" });
-  fireEvent.click(screen.getByRole("button", { name: "Close event" }));
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
   expect(
     screen.getByRole("dialog", { name: "Wednesday, October 21, 2026" }),
   ).toBeInTheDocument();
@@ -337,18 +337,18 @@ it("creates with the selected date, preserves failed drafts, guards unsaved chan
   expect(screen.getByLabelText("Title (required)")).toHaveValue("New meeting");
   fireEvent.submit(document.getElementById("calendar-event-form")!);
   await screen.findByRole("dialog", { name: "New meeting" });
-  fireEvent.click(screen.getByRole("button", { name: "Edit event" }));
+  fireEvent.click(screen.getByRole("button", { name: "Edit Event" }));
   fireEvent.change(await screen.findByLabelText("Title (required)"), {
     target: { value: "Edited meeting" },
   });
   fireEvent.submit(document.getElementById("calendar-event-form")!);
   await screen.findByRole("dialog", { name: "Edited meeting" });
-  fireEvent.click(screen.getByRole("button", { name: "Delete event" }));
+  fireEvent.click(screen.getByRole("button", { name: "Delete Event" }));
   expect(
     screen.getByRole("dialog", { name: "Delete this event?" }),
   ).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Keep Event" }));
-  fireEvent.click(screen.getByRole("button", { name: "Delete event" }));
+  fireEvent.click(screen.getByRole("button", { name: "Delete Event" }));
   fireEvent.click(screen.getByRole("button", { name: "Delete Event" }));
   await screen.findByRole("dialog", { name: "Wednesday, October 21, 2026" });
   expect(
@@ -373,6 +373,7 @@ it("selects stable registered tag IDs and typed related records without creating
   fireEvent.click(
     await screen.findByRole("button", { name: "Select record Research paper" }),
   );
+  fireEvent.click(screen.getByRole("button", { name: "Link Selected Record" }));
   await screen.findByRole("button", {
     name: "Remove reference Research paper",
   });
@@ -433,7 +434,7 @@ it("keeps a newly saved appointment visible even when native range loading faile
   });
   fireEvent.submit(document.getElementById("calendar-event-form")!);
   await screen.findByRole("dialog", { name: "Durable appointment" });
-  fireEvent.click(screen.getByRole("button", { name: "Close event" }));
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
   expect(
     screen.getByRole("button", {
       name: /Calendar appointment.*Durable appointment/,
@@ -559,7 +560,7 @@ it("preserves an existing DST-sensitive event and exposes confirmed deletion in 
     }),
   );
   await screen.findByRole("dialog", { name: "Committee meeting" });
-  fireEvent.click(screen.getByRole("button", { name: "Edit event" }));
+  fireEvent.click(screen.getByRole("button", { name: "Edit Event" }));
   await screen.findByRole("dialog", { name: "Edit Event" });
   expect(screen.getByRole("combobox", { name: "Start time" })).toHaveValue(
     "1:30 AM",
@@ -579,7 +580,7 @@ it("preserves an existing DST-sensitive event and exposes confirmed deletion in 
     endTime: "02:30",
     timeZone: "America/New_York",
   });
-  fireEvent.click(screen.getByRole("button", { name: "Edit event" }));
+  fireEvent.click(screen.getByRole("button", { name: "Edit Event" }));
   await screen.findByRole("dialog", { name: "Edit Event" });
   fireEvent.click(screen.getByRole("button", { name: "Delete Event" }));
   fireEvent.click(screen.getByRole("button", { name: "Keep Event" }));
@@ -639,19 +640,21 @@ it("deduplicates linked records and removes references without mutating their re
   await ready();
   fireEvent.click(screen.getByRole("button", { name: "Add Event" }));
   fireEvent.click(screen.getByText("Related Records"));
-  for (let attempt = 0; attempt < 2; attempt++) {
-    fireEvent.click(screen.getByRole("button", { name: "Link a Record" }));
-    fireEvent.click(
-      await screen.findByRole("button", {
-        name: "Select record Research paper",
-      }),
-    );
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("button", { name: "Select record Research paper" }),
-      ).not.toBeInTheDocument(),
-    );
-  }
+  fireEvent.click(screen.getByRole("button", { name: "Link a Record" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Select record Research paper" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Link Selected Record" }));
+  await screen.findByRole("button", {
+    name: "Remove reference Research paper",
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Link a Record" }));
+  expect(
+    await screen.findByRole("button", {
+      name: "Already linked record Research paper",
+    }),
+  ).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(
     screen.getAllByRole("button", { name: "Remove reference Research paper" }),
   ).toHaveLength(1);
@@ -701,4 +704,137 @@ it("keeps optional all-day end dates through timed toggles and reveals invalid c
   fireEvent.submit(document.getElementById("calendar-event-form")!);
   expect(await screen.findByRole("alert")).toBeInTheDocument();
   expect(currentRange.open).toBe(true);
+});
+
+it("switches one modal surface to the picker and back without saving or losing the draft, preserving cancel and Escape focus", async () => {
+  const fetcher = fetches();
+  render(<Calendar />);
+  await ready();
+  fireEvent.click(screen.getByRole("button", { name: "Add Event" }));
+  fireEvent.change(screen.getByLabelText("Title (required)"), {
+    target: { value: "Preserved event draft" },
+  });
+  fireEvent.click(screen.getByText("Related Records"));
+  const opener = screen.getByRole("button", { name: "Link a Record" });
+  opener.focus();
+  fireEvent.click(opener);
+  expect(
+    screen.getByRole("dialog", { name: "Choose a record" }),
+  ).toBeInTheDocument();
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Select record Research paper" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.getByLabelText("Title (required)")).toHaveValue(
+    "Preserved event draft",
+  );
+  expect(opener).toHaveFocus();
+  expect(
+    screen.queryByRole("button", { name: "Remove reference Research paper" }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(opener);
+  await screen.findByRole("button", { name: "Select record Research paper" });
+  fireEvent(
+    screen.getByRole("dialog"),
+    new Event("cancel", { cancelable: true }),
+  );
+  expect(screen.getByRole("dialog", { name: "New Event" })).toBeInTheDocument();
+  expect(opener).toHaveFocus();
+  expect(
+    fetcher.mock.calls.some(
+      ([url, options]) =>
+        url === "/api/calendar/events" && options?.method === "POST",
+    ),
+  ).toBe(false);
+  fireEvent.click(opener);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Select record Research paper" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Link Selected Record" }));
+  await screen.findByRole("button", {
+    name: "Remove reference Research paper",
+  });
+  expect(opener).toHaveFocus();
+  expect(screen.getByLabelText("Title (required)")).toHaveValue(
+    "Preserved event draft",
+  );
+});
+
+it("shows authorized detail metadata, archived tags/records and unavailable references without fabricated subtitles or empty fields", async () => {
+  appointment = {
+    ...appointment,
+    description: "Agenda\nSecond line",
+    location: "Main Room",
+    workspaceId: "W".repeat(20),
+    workspace: { id: "W".repeat(20), name: "Tenure", status: "active" },
+    tags: ["T".repeat(20)],
+    resolvedTags: [{ id: "T".repeat(20), name: "Council", status: "archived" }],
+    relatedRecords: [
+      { type: "academicRecord", id: record.id },
+      { type: "academicRecord", id: "M".repeat(20) },
+    ],
+    resolvedRecords: [
+      {
+        ...appointment.resolvedRecords![0],
+        availability: "available",
+        status: "archived",
+        href: referenceHref({ type: "academicRecord", id: record.id }),
+      },
+    ],
+  };
+  fetches();
+  render(<Calendar />);
+  await ready();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: /Calendar appointment.*Committee meeting/,
+    }),
+  );
+  const dialog = await screen.findByRole("dialog", {
+    name: "Committee meeting",
+  });
+  expect(within(dialog).getByText("Main Room")).toBeInTheDocument();
+  expect(within(dialog).getByText("Tenure")).toBeInTheDocument();
+  expect(within(dialog).getByText("#Council (archived)")).toBeInTheDocument();
+  expect(
+    within(dialog).getByText("Unavailable academic record"),
+  ).toBeInTheDocument();
+  expect(
+    within(dialog).getByRole("button", { name: "Open record Research paper" }),
+  ).toHaveTextContent("Archived");
+  expect(within(dialog).getByText(/Agenda/).textContent).toBe(
+    "Agenda\nSecond line",
+  );
+  expect(within(dialog).queryByText("Event details")).not.toBeInTheDocument();
+  expect(
+    within(dialog).getByRole("button", { name: "Delete Event" }),
+  ).toBeInTheDocument();
+  expect(
+    within(dialog).getByRole("button", { name: "Edit Event" }),
+  ).toBeInTheDocument();
+  expect(
+    within(dialog).getByRole("button", { name: "Close" }),
+  ).toBeInTheDocument();
+});
+
+it("dismisses an untouched editor's picker when browser Back returns to Event Details", async () => {
+  fetches();
+  render(<Calendar />);
+  await ready();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: /Calendar appointment.*Committee meeting/,
+    }),
+  );
+  await screen.findByRole("dialog", { name: "Committee meeting" });
+  fireEvent.click(screen.getByRole("button", { name: "Edit Event" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Link a Record" }));
+  await screen.findByRole("dialog", { name: "Choose a record" });
+  await act(async () => window.history.back());
+  await screen.findByRole("dialog", { name: "Committee meeting" });
+  expect(
+    screen.queryByRole("heading", { name: "Choose a record" }),
+  ).not.toBeInTheDocument();
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
 });

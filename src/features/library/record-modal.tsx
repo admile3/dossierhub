@@ -1,11 +1,35 @@
 "use client";
-import { useEffect, useRef, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   ConfirmationContent,
   type Confirmation,
 } from "@/components/shared/confirmation";
 import { X } from "lucide-react";
 import { keepDialogFocus } from "@/components/shared/dialog-focus";
+
+type ModalSurface = {
+  titleId: string;
+  eyebrow: string;
+  className: string;
+  closeLabel: string;
+  onClose: () => void;
+  content: ReactNode;
+};
+const ModalSurfaceContext = createContext<
+  ((surface: ModalSurface | null) => void) | null
+>(null);
+/** A purpose-built picker can replace the visible surface without unmounting its editor. */
+export function useModalSurface() {
+  return useContext(ModalSurfaceContext);
+}
 
 export function RecordModal({
   titleId,
@@ -30,10 +54,31 @@ export function RecordModal({
   confirmation?: Confirmation;
   className?: string;
 }) {
+  const [surface, setSurface] = useState<ModalSurface | null>(null);
+  const surfaceFocus = useRef<HTMLElement | null>(null);
+  const activeSurface = !!surface;
   const dialog = useRef<HTMLDialogElement>(null);
   const restore = useRef(onAfterClose);
   const confirmationFocus = useRef<HTMLElement | null>(null);
   const confirming = !!confirmation;
+  useEffect(() => {
+    if (activeSurface)
+      dialog.current
+        ?.querySelector<HTMLElement>(".record-modal-surface h2")
+        ?.focus({ preventScroll: true });
+    else if (surfaceFocus.current?.isConnected)
+      surfaceFocus.current.focus({ preventScroll: true });
+    else if (surfaceFocus.current)
+      dialog.current
+        ?.querySelector<HTMLElement>(`#${titleId}`)
+        ?.focus({ preventScroll: true });
+  }, [activeSurface, titleId]);
+  const showSurface = useCallback((value: ModalSurface | null) => {
+    if (value) surfaceFocus.current = document.activeElement as HTMLElement;
+    setSurface(value);
+  }, []);
+  const requestClose =
+    confirmation?.onCancel ?? surface?.onClose ?? onRequestClose;
   useEffect(() => {
     if (confirming) {
       // Last editor focus is retained while its body is hidden.
@@ -62,62 +107,75 @@ export function RecordModal({
       ?.focus({ preventScroll: true });
   }, [titleId]);
   return (
-    <dialog
-      ref={dialog}
-      className={`record-modal ${className}`}
-      aria-labelledby={confirmation ? "app-confirmation-title" : titleId}
-      aria-describedby={
-        confirmation ? "app-confirmation-description" : undefined
-      }
-      onFocusCapture={(event) => {
-        if (!confirmation)
-          confirmationFocus.current = event.target as HTMLElement;
-      }}
-      onKeyDown={keepDialogFocus}
-      onCancel={(event) => {
-        event.preventDefault();
-        (confirmation?.onCancel ?? onRequestClose)();
-      }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          const r = event.currentTarget.getBoundingClientRect();
-          if (
-            event.clientX < r.left ||
-            event.clientX > r.right ||
-            event.clientY < r.top ||
-            event.clientY > r.bottom
-          )
-            (confirmation?.onCancel ?? onRequestClose)();
+    <ModalSurfaceContext.Provider value={showSurface}>
+      <dialog
+        ref={dialog}
+        className={`record-modal ${surface?.className ?? className}`}
+        aria-labelledby={
+          confirmation
+            ? "app-confirmation-title"
+            : (surface?.titleId ?? titleId)
         }
-      }}
-    >
-      <div className="record-modal-bar">
-        <span className="muted-text text-sm">{eyebrow}</span>
-        <button
-          type="button"
-          className="workspace-icon-button"
-          aria-label={closeLabel}
-          onClick={confirmation?.onCancel ?? onRequestClose}
-        >
-          <X size={20} aria-hidden="true" />
-        </button>
-      </div>
-      {message && (
-        <p role="status" className="auth-error ui-message">
-          {message}
-        </p>
-      )}
-      {confirmation && (
-        <div className="record-modal-body">
-          <ConfirmationContent value={confirmation} />
+        aria-describedby={
+          confirmation ? "app-confirmation-description" : undefined
+        }
+        onFocusCapture={(event) => {
+          if (!confirmation)
+            confirmationFocus.current = event.target as HTMLElement;
+        }}
+        onKeyDown={keepDialogFocus}
+        onCancel={(event) => {
+          event.preventDefault();
+          requestClose();
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) {
+            const r = event.currentTarget.getBoundingClientRect();
+            if (
+              event.clientX < r.left ||
+              event.clientX > r.right ||
+              event.clientY < r.top ||
+              event.clientY > r.bottom
+            )
+              requestClose();
+          }
+        }}
+      >
+        <div className="record-modal-bar">
+          <span className="muted-text text-sm">
+            {surface?.eyebrow ?? eyebrow}
+          </span>
+          <button
+            type="button"
+            className="workspace-icon-button"
+            aria-label={surface?.closeLabel ?? closeLabel}
+            onClick={requestClose}
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
         </div>
-      )}
-      <div className="record-modal-body" hidden={!!confirmation}>
-        {children}
-      </div>
-      {footer && !confirmation && (
-        <footer className="record-modal-footer">{footer}</footer>
-      )}
-    </dialog>
+        {message && (
+          <p role="status" className="auth-error ui-message">
+            {message}
+          </p>
+        )}
+        {confirmation && (
+          <div className="record-modal-body">
+            <ConfirmationContent value={confirmation} />
+          </div>
+        )}
+        {surface && (
+          <div className="record-modal-surface" hidden={!!confirmation}>
+            {surface.content}
+          </div>
+        )}
+        <div className="record-modal-body" hidden={!!confirmation || !!surface}>
+          {children}
+        </div>
+        {footer && !confirmation && !surface && (
+          <footer className="record-modal-footer">{footer}</footer>
+        )}
+      </dialog>
+    </ModalSurfaceContext.Provider>
   );
 }
