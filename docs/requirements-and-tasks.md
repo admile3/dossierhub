@@ -1,0 +1,48 @@
+# Requirements & Tasks foundation (Stage 4A)
+
+Open `/requirements` after signing in and select an active academic workspace using the existing switcher. This stage intentionally does not change the shared sidebar. The page follows the [official design standard](design/dossierhub-design-standard.md): compact summaries, expandable academic-area groups, selectable requirement rows, and a right-hand details panel. On smaller screens details stack below the directory and receive focus when opened.
+
+## Behavior
+
+- Requirements have a title, description, custom academic-area label, explicit fulfillment state (`not_started`, `in_progress`, `fulfilled`), priority (`low`, `normal`, `high`), optional date-only target, global tag IDs, and stable academic-record references. Suggested areas differ for Tenure and PhD Defense; suggestions are not predefined requirements or workflow modules.
+- Task status (`not_started`, `in_progress`, `complete`) measures work performed. Progress is completed tasks / total tasks, rounded to a percentage; zero tasks means 0%. Completing or reopening tasks never changes requirement fulfillment. Users explicitly fulfill or reopen requirements.
+- Tasks support descriptions (1,000 characters), priority, optional date-only due date, edit, completion/reopening, and confirmed deletion. Each requirement supports at most 100 tasks and 20 record links. These are enforced server-side; task arrays remain comfortably within Firestore's document limit even with multibyte input. Split larger objectives into separate requirements.
+- Archiving preserves tasks, links, fulfillment, and revision history. Restore before editing an archived requirement. Archived workspaces may be read through the API but cannot be mutated. Ordinary selection uses the existing active-workspace rules.
+- Record linking uses the existing multi-select Record Picker, owner-authorized resolver, and shared Library modal. Picker choices are provisional and reauthorized; only stable IDs are persisted. Category/status come from current authorized record metadata and are never inferred. Unlinking leaves the canonical record and its attachments unchanged.
+- Global tags reuse the existing registry and assignment validation. This foundation selects existing tags; create/rename/archive tags in Manage Tags. Archived assignments may be retained, but newly assigning archived tags is rejected by the existing validator.
+- Overview and Requirements share the grouped directory. Tasks provides a workspace task directory that opens the parent requirement. Timeline explicitly reports that planning/Calendar integration is deferred; target/due dates remain usable in details. No fabricated progress, deadlines, examples, or completed features are presented.
+
+## Retrieval and feedback
+
+Each API page returns at most 25 requirements (26 fetched to detect continuation), ordered by document ID, with a validated stable ID cursor. Load more appends/deduplicates results. Search covers title, description, area, and task titles/descriptions **within loaded requirements**; status/priority/area/archive filters and summary cards also cover loaded data. A prominent notice identifies partial retrieval until every page is loaded. Search/filtering is local to the loaded workspace, not a claim of indexed global search. There is no automatic unbounded collection scan. No workspace data is requested until a selection exists; switching remounts local state and rejects stale responses.
+
+All mutations await server confirmation. Concurrent/stale editors receive HTTP 409 and must reopen the latest revision. A successful write followed by a failed detail read is explicitly reported as saved-but-not-refreshed; the stale details are closed to prevent duplicate/stale edits. Reload restarts the directory at its first page. Editors preserve failed drafts, use the shared modal and in-app discard confirmation, and block dismissal during saves; native unload and guarded history protect pending changes. Record previews preserve the originating module.
+
+## Data and authorization
+
+```
+users/{serverSessionUid}/academicWorkspaces/{workspaceId}/requirements/{requirementId}
+  schemaVersion: 1
+  id, workspaceId, ownerUid                 # assigned on the server
+  title, description, area, status, priority, targetDate
+  tags: [globalTagId]
+  relatedRecords: [{ type: "academicRecord", id: recordId }]
+  tasks: [{ id, title, description, status, priority, dueDate }]
+  archived, revision, createdAt, updatedAt
+  history/{revision}
+    full committed requirement revision, action, actorUid
+```
+
+Creation and every mutation atomically write the current state and an immutable full revision. Task IDs are generated server-side, preserved on edits, and retained in earlier history when deleted. History is server-only; a history browser and retention policy are future work. Requirements themselves are archived rather than deleted.
+
+All operations verify the server Firebase session and active account, then validate workspace ID, ownership, identity/schema, and status. Transactions recheck workspace ownership and active status together with each write; updates compare the expected revision before mutation. Referenced records/tags are authorized under the session user's path. Clients cannot specify an owner, arbitrary path, timestamps, revision history, or task identity for a new task. Mutation routes retain existing same-origin, JSON type/size, strict schema, no-store and safe-error conventions. No attachment lifecycle or Storage behavior changes.
+
+## Firebase/deployment prerequisites
+
+No Firebase configuration changes, rules deployment, composite indexes, migrations, new services, or new environment variables are required. The existing deny-all client Firestore rules already protect these new paths; requests use the existing authorized Admin SDK with the application's existing Firestore identity/permissions. Queries use only the automatic document-ID index. Existing Firebase Admin authentication/environment requirements remain unchanged. No Firebase changes have been deployed or requested by this implementation.
+
+Review and approve the normal application release separately. The route becomes available with that application version; this stage does not add shared-sidebar navigation, deploy Production, or alter existing records. Revision history increases storage/write usage (two writes per mutation); no automatic deletion/retention infrastructure is introduced.
+
+## Validation boundaries
+
+Focused server/API and UI tests cover owner isolation, account checks, schema validation, transactional history, stale revisions, task operations, independent fulfillment, archive/restore, pagination, links, filters, editor guards and write/read failure reporting. Existing reference/picker/modal/workspace integration tests remain intact. Browser review uses actual components and synthetic loopback-only API responses, including desktop Light/Comfortable and mobile System-dark/Compact; it cannot prove live Firebase permissions or a Vercel deployment. Full-suite/production-build checks are intentionally outside the default targeted-validation policy.

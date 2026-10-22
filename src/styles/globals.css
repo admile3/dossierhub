@@ -3886,3 +3886,326 @@ body:has(.appearance-dialog[open]) {
 .record-modal-footer .record-footer-actions .button {
   margin-left: 0;
 }
+
+/* Workspace-specific Requirements & Tasks foundation. */
+.academic-shell .requirements-page-header,
+.academic-shell .requirements-detail-heading,
+.academic-shell .requirements-section-heading,
+.academic-shell .requirements-detail-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-inline);
+  flex-wrap: wrap;
+}
+.academic-shell .requirements-page-header > div {
+  min-width: 0;
+}
+.academic-shell .requirements-tabs {
+  display: flex;
+  gap: var(--space-inline);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+}
+.academic-shell .requirements-tabs button {
+  padding: var(--control-padding-y) var(--surface-padding);
+  min-height: 44px;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.academic-shell .requirements-tabs button[aria-selected="true"] {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+.academic-shell .requirements-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-grid);
+}
+.academic-shell .requirements-summary section {
+  display: flex;
+  align-items: center;
+  gap: var(--space-inline);
+  padding: var(--surface-padding);
+}
+.academic-shell .requirements-summary svg {
+  color: var(--primary);
+  flex-shrink: 0;
+}
+.academic-shell .requirements-summary strong {
+  font-size: 1.4rem;
+}
+.academic-shell .requirements-toolbar {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: var(--space-inline);
+}
+.academic-shell .requirements-toolbar .form-field {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+.academic-shell .requirements-toolbar .requirements-search {
+  flex: 2 1 15rem;
+}
+.academic-shell .requirements-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-grid);
+  align-items: start;
+}
+.academic-shell .requirements-columns.has-detail {
+  grid-template-columns: minmax(0, 1.2fr) minmax(20rem, 1fr);
+}
+.academic-shell .requirement-area {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+.academic-shell .requirement-area summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-inline);
+  padding: var(--surface-padding);
+  cursor: pointer;
+  min-height: 48px;
+}
+.academic-shell .requirement-area summary::after {
+  content: "⌄";
+  margin-left: auto;
+}
+.academic-shell .requirement-area[open] summary::after {
+  content: "⌃";
+}
+.academic-shell .requirement-area ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.academic-shell .requirement-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-inline);
+  width: 100%;
+  padding: var(--surface-padding);
+  text-align: left;
+  border-top: 1px solid var(--border);
+  border-left: 3px solid transparent;
+  min-height: 64px;
+}
+.academic-shell .requirement-row:hover,
+.academic-shell .requirement-task-summary:hover,
+.academic-shell .requirement-reference-open:hover {
+  background: var(--secondary-surface);
+}
+.academic-shell .requirement-row.is-selected {
+  background: var(--secondary-surface);
+  border-left-color: var(--primary);
+}
+.academic-shell .requirement-row-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.academic-shell .requirement-row small,
+.academic-shell .requirement-area small,
+.academic-shell .requirement-task-summary small,
+.academic-shell .requirements-task-heading small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8rem;
+  margin-top: var(--space-tight);
+}
+.academic-shell .requirement-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+  min-width: 100px;
+}
+.academic-shell .requirement-progress progress {
+  width: 100%;
+  height: 8px;
+  border: 0;
+  border-radius: var(--radius);
+  overflow: hidden;
+  appearance: none;
+  background: var(--secondary-surface);
+}
+.academic-shell .requirement-progress progress::-webkit-progress-bar {
+  background: var(--secondary-surface);
+}
+.academic-shell .requirement-progress progress::-webkit-progress-value {
+  background: var(--primary);
+  border-radius: var(--radius);
+}
+.academic-shell .requirement-progress progress::-moz-progress-bar {
+  background: var(--primary);
+}
+.academic-shell .requirement-progress span {
+  font-size: 0.8rem;
+  min-width: 2.5rem;
+}
+.academic-shell .requirement-row .requirement-progress {
+  width: 100px;
+}
+.academic-shell .requirement-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  background: var(--secondary-surface);
+  color: var(--muted);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.academic-shell .requirement-status-in_progress {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+.academic-shell .requirement-status-fulfilled,
+.academic-shell .requirement-complete {
+  color: var(--success);
+}
+.academic-shell .requirement-status-fulfilled {
+  border-color: var(--success);
+}
+.academic-shell .requirements-detail {
+  min-width: 0;
+  padding: var(--surface-padding);
+}
+.academic-shell .requirements-detail .record-title {
+  font-size: 1.65rem;
+  overflow-wrap: anywhere;
+}
+.academic-shell .requirements-detail .eyebrow {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--primary);
+}
+.academic-shell .requirements-detail section {
+  padding-top: var(--space-stack);
+  border-top: 1px solid var(--border);
+}
+.academic-shell .requirements-detail h3 {
+  font-weight: 600;
+}
+.academic-shell .requirements-task-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.academic-shell .requirements-task-list li {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-inline);
+  margin-top: var(--space-tight);
+}
+.academic-shell .requirements-task-heading {
+  display: flex;
+  gap: var(--space-tight);
+  align-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.academic-shell .requirements-task-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-tight);
+  flex-wrap: wrap;
+  margin-top: var(--space-tight);
+}
+.academic-shell .requirements-task-actions .button {
+  padding: var(--control-padding-y) var(--space-inline);
+}
+.academic-shell .requirements-reference {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  align-items: center;
+  overflow: hidden;
+}
+.academic-shell .requirement-reference-open,
+.academic-shell .requirement-task-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-inline);
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-inline);
+  text-align: left;
+  min-height: 48px;
+}
+.academic-shell .requirement-reference-open > span,
+.academic-shell .requirement-task-summary > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.academic-shell .requirement-reference-open > svg,
+.academic-shell .requirement-task-summary > svg {
+  flex-shrink: 0;
+}
+.academic-shell .requirements-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-grid);
+}
+.academic-shell .requirements-editor-modal {
+  max-width: 44rem;
+}
+@media (max-width: 1100px) {
+  .academic-shell .requirements-columns.has-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .academic-shell .requirements-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .academic-shell .requirement-row {
+    flex-wrap: wrap;
+  }
+  .academic-shell .requirement-row-title {
+    flex-basis: calc(100% - 30px);
+  }
+  .academic-shell .requirements-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .academic-shell .requirements-summary {
+    gap: var(--space-tight);
+  }
+  .academic-shell .requirements-summary section {
+    padding: var(--space-inline);
+  }
+}
+.academic-shell .requirements-picker-modal .record-modal-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+}
+.academic-shell .requirements-picker-controls {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.academic-shell .requirements-module,
+.academic-shell .requirements-module .ui-stack,
+.academic-shell .requirements-editor-modal .ui-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.academic-shell .requirements-detail-heading > div {
+  flex: 1;
+  min-width: 0;
+}

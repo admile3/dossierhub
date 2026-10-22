@@ -1,0 +1,421 @@
+// @vitest-environment jsdom
+import "./helpers/native-dialog";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import "@testing-library/jest-dom/vitest";
+import {
+  Requirements,
+  WorkspaceRequirements,
+} from "@/features/requirements/requirements";
+import { RequirementEditor } from "@/features/requirements/requirement-editor";
+import {
+  requirementInputSchema,
+  type Requirement,
+} from "@/schemas/requirement";
+const state = vi.hoisted(() => ({
+  workspace: null as unknown,
+  preview: vi.fn(),
+  toast: vi.fn(),
+}));
+vi.mock("next/link", () => ({
+  default: ({ children, ...props }: React.ComponentProps<"a">) => (
+    <a {...props}>{children}</a>
+  ),
+}));
+vi.mock("@/features/workspaces/workspace-context", async (original) => ({
+  ...(await original<object>()),
+  useAcademicWorkspaces: () => state.workspace,
+}));
+vi.mock("@/features/workspaces/workspace-switcher", () => ({
+  WorkspaceSwitcher: () => <button>Choose workspace</button>,
+}));
+vi.mock("@/components/shared/toast-provider", () => ({
+  useToast: () => ({ success: state.toast, error: state.toast }),
+}));
+vi.mock("@/features/library/library", async () => {
+  const { useImperativeHandle } = await import("react");
+  return {
+    Library: ({ previewRef }: { previewRef: React.Ref<unknown> }) => {
+      useImperativeHandle(previewRef, () => ({ open: state.preview }));
+      return null;
+    },
+  };
+});
+const wid = "W".repeat(20),
+  rid = "R".repeat(20),
+  tid = "T".repeat(20),
+  recordId = "A".repeat(20);
+let item: Requirement;
+const response = (data: unknown, ok = true) => ({ ok, json: async () => data });
+let fetcher: ReturnType<typeof vi.fn>;
+beforeEach(() => {
+  vi.clearAllMocks();
+  state.workspace = { selected: { id: wid, type: "tenure" } };
+  item = {
+    ...requirementInputSchema.parse({
+      title: "Publish three articles",
+      area: "Research",
+      description: "Scholarly objectives",
+      targetDate: "2026-12-31",
+    }),
+    id: rid,
+    workspaceId: wid,
+    ownerUid: "owner",
+    schemaVersion: 1,
+    revision: 1,
+    archived: false,
+    tasks: [
+      {
+        id: tid,
+        title: "Draft article",
+        description: "Write the manuscript",
+        status: "complete",
+        priority: "normal",
+        dueDate: "2026-12-01",
+      },
+    ],
+    relatedRecords: [{ type: "academicRecord", id: recordId }],
+    resolvedRecords: [
+      {
+        availability: "available",
+        ref: { type: "academicRecord", id: recordId },
+        type: "academicRecord",
+        title: "Published article",
+        category: "publication",
+        status: "active",
+        href: `/library?record=${recordId}`,
+      },
+    ],
+    createdAt: "2026-10-22T12:00:00Z",
+    updatedAt: "2026-10-22T12:00:00Z",
+  };
+  fetcher = vi.fn(async (url: string, options?: RequestInit) => {
+    if (options?.method === "PATCH") {
+      const change = JSON.parse(options.body as string);
+      if (change.action === "edit")
+        item = { ...item, ...change.fields, revision: item.revision + 1 };
+      if (change.action === "archive")
+        item = {
+          ...item,
+          archived: change.archived,
+          revision: item.revision + 1,
+        };
+      if (change.action === "task-save")
+        item = {
+          ...item,
+          tasks: change.taskId
+            ? item.tasks.map((task) =>
+                task.id === change.taskId
+                  ? { ...change.fields, id: task.id }
+                  : task,
+              )
+            : [...item.tasks, { ...change.fields, id: "N".repeat(20) }],
+          revision: item.revision + 1,
+        };
+      if (change.action === "task-delete")
+        item = {
+          ...item,
+          tasks: item.tasks.filter((task) => task.id !== change.taskId),
+          revision: item.revision + 1,
+        };
+      return response({ id: rid });
+    }
+    if (options?.method === "POST" && !url.includes("resolve")) {
+      item = {
+        ...item,
+        ...JSON.parse(options.body as string),
+        tasks: [],
+        relatedRecords: [],
+      };
+      return response({ id: rid });
+    }
+    if (url.endsWith(`/requirements/${rid}`)) return response(item);
+    if (url.includes("/api/academic-records"))
+      return response({ records: [], nextCursor: null });
+    return response({ requirements: [item], nextCursor: null });
+  });
+  vi.stubGlobal("fetch", fetcher);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+async function setup() {
+  render(<WorkspaceRequirements workspaceId={wid} workspaceType="tenure" />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: /Publish three articles/ }),
+  );
+  return screen.findByRole("heading", { name: item.title });
+}
+it("shows real counts and task progress without automatically claiming fulfillment", async () => {
+  await setup();
+  expect(screen.getAllByText("100%").length).toBeGreaterThan(0);
+  expect(
+    screen.getByRole("button", { name: "Mark requirement fulfilled" }),
+  ).toBeEnabled();
+  expect(screen.getByText("Publications")).toBeVisible();
+  expect(
+    screen.getByText("Active", { selector: ".record-badge" }),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /^Published article/ }));
+  expect(state.preview).toHaveBeenCalledWith(recordId);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Mark requirement fulfilled" }),
+  );
+  await screen.findByRole("button", { name: "Reopen requirement" });
+  fireEvent.click(screen.getByRole("button", { name: "Reopen Draft article" }));
+  await screen.findByRole("button", { name: "Complete Draft article" });
+  expect(item.status).toBe("fulfilled");
+});
+it("creates tasks and confirms deletion without losing the requirement", async () => {
+  await setup();
+  fireEvent.click(screen.getByRole("button", { name: "Add Task" }));
+  const dialog = screen.getByRole("dialog");
+  fireEvent.change(within(dialog).getByLabelText("Title"), {
+    target: { value: "Submit article" },
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
+  expect(item.tasks).toHaveLength(2);
+  const task = screen
+    .getByText("Submit article", { exact: true })
+    .closest("li")!;
+  fireEvent.click(within(task).getByRole("button", { name: "Delete" }));
+  expect(item.tasks).toHaveLength(2);
+  fireEvent.click(screen.getByRole("button", { name: "Delete Task" }));
+  await waitFor(() => expect(item.tasks).toHaveLength(1));
+  expect(item.title).toBe("Publish three articles");
+});
+it("archives with confirmation, filters archived items, and restores the requirement", async () => {
+  await setup();
+  fireEvent.click(screen.getByRole("button", { name: "Archive requirement" }));
+  fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+  await screen.findByRole("button", { name: "Restore requirement" });
+  expect(screen.getByRole("button", { name: "Add Task" })).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Visibility"), {
+    target: { value: "archived" },
+  });
+  expect(
+    screen.getByRole("button", { name: /Publish three articles.*Archived/ }),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Restore requirement" }));
+  fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+  await waitFor(() => expect(item.archived).toBe(false));
+});
+it("supports requirement creation with custom areas and explicit priority/status", async () => {
+  render(
+    <WorkspaceRequirements workspaceId={wid} workspaceType="phd_defense" />,
+  );
+  await screen.findByRole("button", { name: /Publish three articles/ });
+  fireEvent.click(screen.getByRole("button", { name: "Add Requirement" }));
+  const dialog = screen.getByRole("dialog");
+  fireEvent.change(within(dialog).getByLabelText("Title"), {
+    target: { value: "Prepare defense" },
+  });
+  fireEvent.change(within(dialog).getByLabelText(/^Academic area/), {
+    target: { value: "Committee communication" },
+  });
+  fireEvent.change(within(dialog).getByLabelText("Priority"), {
+    target: { value: "high" },
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
+  expect(item).toMatchObject({
+    title: "Prepare defense",
+    area: "Committee communication",
+    priority: "high",
+    status: "not_started",
+  });
+});
+it("filters loaded requirements, exposes honest continuation and keyboard tabs", async () => {
+  fetcher.mockImplementationOnce(async () =>
+    response({ requirements: [item], nextCursor: "C".repeat(20) }),
+  );
+  render(<WorkspaceRequirements workspaceId={wid} workspaceType="tenure" />);
+  await screen.findByRole("button", { name: "Load more requirements" });
+  expect(
+    screen.getByText(/Summaries and filters cover loaded requirements only/),
+  ).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Search requirements and tasks"), {
+    target: { value: "nothing matches" },
+  });
+  expect(
+    screen.queryByRole("button", { name: /Publish three articles/ }),
+  ).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Search requirements and tasks"), {
+    target: { value: "Draft article" },
+  });
+  expect(
+    screen.getByRole("button", { name: /Publish three articles/ }),
+  ).toBeVisible();
+  fireEvent.keyDown(screen.getByRole("tab", { name: "Overview" }), {
+    key: "End",
+  });
+  expect(screen.getByRole("tab", { name: "Timeline" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  expect(
+    screen.getByText(/Timeline planning and Calendar integration are deferred/),
+  ).toBeVisible();
+});
+it("does not fetch requirements without an active workspace and resets data on switching", async () => {
+  state.workspace = { selected: null };
+  const view = render(<Requirements />);
+  expect(screen.getByText("Select an academic workspace")).toBeVisible();
+  expect(fetcher).not.toHaveBeenCalled();
+  state.workspace = { selected: { id: wid, type: "tenure" } };
+  view.rerender(<Requirements />);
+  await screen.findByRole("button", { name: /Publish three articles/ });
+  fetcher.mockImplementationOnce(async () =>
+    response({ requirements: [], nextCursor: null }),
+  );
+  state.workspace = { selected: { id: "B".repeat(20), type: "phd_defense" } };
+  view.rerender(<Requirements />);
+  expect(
+    screen.queryByRole("button", { name: /Publish three articles/ }),
+  ).not.toBeInTheDocument();
+  await screen.findByText("No matching requirements");
+});
+it("guards editor dismissal, preserves failed drafts, and keeps the actual tag labels", async () => {
+  const save = vi.fn().mockRejectedValue(Error("Try again")),
+    close = vi.fn();
+  const tag = {
+    id: "G".repeat(20),
+    name: "Research plan",
+    status: "active" as const,
+  };
+  render(
+    <RequirementEditor
+      initial={{
+        ...requirementInputSchema.parse({
+          title: "Existing",
+          area: "Research",
+          tags: [tag.id],
+        }),
+      }}
+      initialTags={[tag]}
+      areas={["Research"]}
+      onSave={save}
+      onClose={close}
+    />,
+  );
+  fireEvent.click(screen.getByText("Organization · 1 tags"));
+  expect(screen.getByText("Research plan")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Title"), {
+    target: { value: "Changed" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(
+    screen.getByRole("heading", { name: "Discard changes?" }),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Keep Editing" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  await screen.findByText("Try again");
+  expect(screen.getByLabelText("Title")).toHaveValue("Changed");
+  expect(close).not.toHaveBeenCalled();
+});
+it("reports write-success/read-failure accurately instead of encouraging duplicate writes", async () => {
+  await setup();
+  fetcher
+    .mockImplementationOnce(async () => response({ id: rid }))
+    .mockRejectedValueOnce(Error("refresh failed"));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Mark requirement fulfilled" }),
+  );
+  await screen.findByText(/Changes were saved, but could not be refreshed/);
+  expect(
+    screen.queryByRole("button", { name: "Mark requirement fulfilled" }),
+  ).not.toBeInTheDocument();
+});
+
+it("links records using the shared picker and stable IDs, then supports unlinking", async () => {
+  const original = fetcher.getMockImplementation() as (
+    url: string,
+    options?: RequestInit,
+  ) => Promise<unknown>;
+  const nextId = "B".repeat(20);
+  fetcher.mockImplementation(async (url: string, options?: RequestInit) => {
+    if (url.startsWith("/api/academic-records"))
+      return response({
+        records: [
+          {
+            id: nextId,
+            title: "Service evidence",
+            category: "service",
+            status: "active",
+            ownerUid: "owner",
+            schemaVersion: 1,
+            accomplishmentDate: "2026-10-22",
+            description: "",
+            organization: "",
+            collaborators: [],
+            tags: [],
+            legacyTags: [],
+            startDate: "",
+            endDate: "",
+            createdAt: item.createdAt,
+            updatedAt: item.updatedAt,
+          },
+        ],
+        nextCursor: null,
+      });
+    if (url === "/api/references/resolve")
+      return response({
+        availability: "available",
+        ref: { type: "academicRecord", id: nextId },
+        type: "academicRecord",
+        title: "Service evidence",
+        category: "service",
+        status: "active",
+        href: `/library?record=${nextId}`,
+      });
+    return original(url, options);
+  });
+  await setup();
+  fireEvent.click(screen.getByRole("button", { name: "Link Records" }));
+  const picker = screen.getByRole("dialog", { name: "Choose a record" });
+  expect(within(picker).getByText(/link to this requirement/)).toBeVisible();
+  await within(picker).findByText("Service");
+  fireEvent.click(
+    within(picker).getByRole("button", {
+      name: "Select record Service evidence",
+    }),
+  );
+  fireEvent.click(
+    within(picker).getByRole("button", { name: /Link Selected Record/ }),
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
+  expect(item.relatedRecords).toContainEqual({
+    type: "academicRecord",
+    id: nextId,
+  });
+  const write = fetcher.mock.calls.find(
+    ([, options]) => options?.method === "PATCH",
+  );
+  expect(
+    JSON.stringify(JSON.parse(write![1].body).fields.relatedRecords),
+  ).not.toContain("Service evidence");
+  fireEvent.click(
+    screen.getByRole("button", { name: "Unlink Published article" }),
+  );
+  await waitFor(() =>
+    expect(item.relatedRecords).not.toContainEqual({
+      type: "academicRecord",
+      id: recordId,
+    }),
+  );
+});

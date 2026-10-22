@@ -30,7 +30,9 @@ export function ReferencePicker({
   onCancel,
   allowDocuments = true,
   multi,
+  contextLabel = "event",
 }: {
+  contextLabel?: "event" | "requirement";
   onSelect?: (reference: ItemReference, summary: AvailableReference) => void;
   onCancel?: () => void;
   allowDocuments?: boolean;
@@ -242,7 +244,7 @@ export function ReferencePicker({
             Choose a record
           </h2>
           <p className="muted-text">
-            Search and select academic records to link to this event.
+            Search and select academic records to link to this {contextLabel}.
           </p>
         </header>
         <form
