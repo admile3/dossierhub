@@ -157,23 +157,27 @@ it("opens a nonmodal working panel, preserves selection, scrolls its body and re
   trigger.focus();
   fireEvent.click(trigger);
   const panel = screen.getByRole("complementary", {
-    name: "Sample published article",
+    name: "Publish three peer-reviewed articles",
   });
   expect(
-    within(panel).getByRole("heading", { name: "Sample published article" }),
+    within(panel).getByRole("heading", {
+      name: "Publish three peer-reviewed articles",
+    }),
   ).toHaveFocus();
   expect(
-    within(panel).getByRole("heading", { name: "Review checklist" }),
+    within(panel).getByRole("heading", { name: "Tasks (3)" }),
   ).toBeVisible();
   expect(
-    within(panel).getByRole("heading", { name: "Related sample records" }),
+    within(panel).getByRole("heading", { name: "Linked academic records" }),
   ).toBeVisible();
   expect(panel.querySelector(".working-panel-body")).not.toBeNull();
   fireEvent.click(
     within(panel).getByRole("button", { name: "Close working panel" }),
   );
   expect(
-    screen.queryByRole("complementary", { name: "Sample published article" }),
+    screen.queryByRole("complementary", {
+      name: "Publish three peer-reviewed articles",
+    }),
   ).not.toBeInTheDocument();
   expect(trigger).toHaveFocus();
 });
@@ -248,10 +252,12 @@ it("opens desktop context by default without taking focus and preserves it throu
   }));
   setup();
   const panel = screen.getByRole("complementary", {
-    name: "Sample published article",
+    name: "Publish three peer-reviewed articles",
   });
   expect(
-    within(panel).getByRole("heading", { name: "Sample published article" }),
+    within(panel).getByRole("heading", {
+      name: "Publish three peer-reviewed articles",
+    }),
   ).not.toHaveFocus();
   fireEvent.click(
     within(document.getElementById("kit-lists")!).getByRole("button", {
@@ -295,4 +301,35 @@ it("demonstrates truthful shared card states without exposing stale sample metri
       name: "Sample checklist completion",
     }),
   ).toHaveAttribute("aria-valuenow", "33");
+});
+
+it("toggles local requirement tasks and reveals completed tasks without fulfilling the requirement", () => {
+  setup();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: /Publish three peer-reviewed articles/,
+    }),
+  );
+  const panel = screen.getByRole("complementary", {
+    name: "Publish three peer-reviewed articles",
+  });
+  expect(within(panel).getByText("High Priority")).toBeVisible();
+  const task = within(panel).getByRole("checkbox", {
+    name: "Draft manuscript for Article 1",
+  });
+  fireEvent.click(task);
+  expect(
+    within(panel).getByRole("progressbar", { name: "Panel sample progress" }),
+  ).toHaveAttribute("value", "67");
+  fireEvent.click(within(panel).getByText("Completed tasks (2)"));
+  const completed = within(panel).getByRole("checkbox", {
+    name: "Draft manuscript for Article 1",
+  });
+  expect(completed).toHaveAttribute("aria-checked", "true");
+  fireEvent.click(completed);
+  expect(
+    within(panel).getByRole("progressbar", { name: "Panel sample progress" }),
+  ).toHaveAttribute("value", "33");
+  expect(within(panel).getByText("High Priority")).toBeVisible();
+  expect(within(panel).getByText("Research & Creative Activity")).toBeVisible();
 });

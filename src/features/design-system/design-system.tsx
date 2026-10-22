@@ -143,6 +143,7 @@ export function DesignSystem() {
   const [sampleDataState, setSampleDataState] = useState<
     "ready" | "loading" | "unavailable"
   >("ready");
+  const [example, setExample] = useState("requirement");
   const [reviewChecks, setReviewChecks] = useState([true, false]);
   const completed = Number(checked) + reviewChecks.filter(Boolean).length;
   const completion = Math.round((completed / 3) * 100);
@@ -183,9 +184,10 @@ export function DesignSystem() {
       },
     });
   }
-  function openPanel(itemId = selected) {
+  function openPanel(itemId = selected, kind = "record") {
     restorePanelFocus.current = false;
     panelOrigin.current = document.activeElement as HTMLElement;
+    setExample(kind);
     setSelected(itemId);
     setPanelChoice(true);
   }
@@ -196,8 +198,16 @@ export function DesignSystem() {
   const workingPanel = panel ? (
     <WorkingPanel
       key={selected}
-      title={selectedItem.title}
-      eyebrow="SAMPLE RECORD"
+      title={
+        example === "requirement"
+          ? "Publish three peer-reviewed articles"
+          : selectedItem.title
+      }
+      eyebrow={
+        example === "requirement"
+          ? "REQUIREMENT · LOCAL SAMPLE"
+          : "SAMPLE RECORD"
+      }
       autoFocus={panelChoice === true}
       onClose={closePanel}
       onAfterClose={() => {
@@ -225,17 +235,31 @@ export function DesignSystem() {
     >
       <div className="showcase-stack">
         <div className="showcase-inline">
-          <RecordCategoryBadge category={selectedItem.category} />
-          <RecordStatusBadge status={selectedItem.status} />
+          {example === "requirement" ? (
+            <>
+              <Badge tone="info">In Progress</Badge>
+              <Badge>Research &amp; Creative Activity</Badge>
+              <Badge tone="danger">High Priority</Badge>
+            </>
+          ) : (
+            <>
+              <RecordCategoryBadge category={selectedItem.category} />
+              <RecordStatusBadge status={selectedItem.status} />
+            </>
+          )}
         </div>
         <section>
-          <h3>Academic context</h3>
+          <h3>
+            {example === "requirement" ? "Description" : "Academic context"}
+          </h3>
           <p className="muted-text">
-            {selectedItem.category === "publication"
-              ? "A local example of a peer-reviewed contribution, organized for academic review and evidence collection."
-              : selectedItem.category === "service"
-                ? "A local example of committee service and academic leadership, retained alongside related contributions."
-                : "An archived sample contribution, preserved for historical review rather than removed from the library."}
+            {example === "requirement"
+              ? "Publish three peer-reviewed journal articles during the review period. Demonstrate sustained, high-quality scholarly work in your discipline. This is a local sample, not an institutional requirement."
+              : selectedItem.category === "publication"
+                ? "A local example of a peer-reviewed contribution, organized for academic review and evidence collection."
+                : selectedItem.category === "service"
+                  ? "A local example of committee service and academic leadership, retained alongside related contributions."
+                  : "An archived sample contribution, preserved for historical review rather than removed from the library."}
           </p>
         </section>
         <section>
@@ -251,36 +275,77 @@ export function DesignSystem() {
           </p>
         </section>
         <section>
-          <h3>Review checklist</h3>
-          <label className="ui-choice">
-            <input
-              type="checkbox"
-              checked={checked}
-              onChange={(event) => setChecked(event.target.checked)}
-            />
-            Confirm record details
-          </label>
-          {["Collect supporting evidence", "Review academic category"].map(
-            (label, index) => (
-              <label key={label} className="ui-choice">
-                <input
-                  type="checkbox"
-                  checked={reviewChecks[index]}
-                  onChange={(event) =>
+          <h3>Tasks (3)</h3>
+          {(() => {
+            const tasks = [
+              {
+                title: "Draft manuscript for Article 1",
+                done: checked,
+                date: "2026-09-15",
+                status: "In Progress",
+                toggle: () => setChecked(!checked),
+              },
+              ...["Submit Article 1 to journal", "Publish Article 1"].map(
+                (title, index) => ({
+                  title,
+                  done: reviewChecks[index],
+                  date: index ? "2026-12-15" : "2026-10-30",
+                  status: index ? "Not Started" : "In Progress",
+                  toggle: () =>
                     setReviewChecks((old) =>
-                      old.map((value, i) =>
-                        i === index ? event.target.checked : value,
-                      ),
-                    )
+                      old.map((value, i) => (i === index ? !value : value)),
+                    ),
+                }),
+              ),
+            ];
+            const row = (task: (typeof tasks)[number]) => (
+              <div className="showcase-task-row" key={task.title}>
+                <button
+                  type="button"
+                  className="showcase-task-toggle"
+                  role="checkbox"
+                  aria-checked={task.done}
+                  aria-label={task.title}
+                  onClick={task.toggle}
+                >
+                  {task.done && <CheckCircle2 size={20} aria-hidden="true" />}
+                </button>
+                <div>
+                  <strong>{task.title}</strong>
+                  <p className="muted-text">{readableDate(task.date)}</p>
+                </div>
+                <Badge
+                  tone={
+                    task.done
+                      ? "success"
+                      : task.status === "In Progress"
+                        ? "info"
+                        : "neutral"
                   }
-                />
-                {label}
-              </label>
-            ),
-          )}
+                >
+                  {task.done ? "Complete" : task.status}
+                </Badge>
+              </div>
+            );
+            return (
+              <>
+                <div className="showcase-task-list">
+                  {tasks.filter((task) => !task.done).map(row)}
+                </div>
+                <details className="showcase-completed">
+                  <summary>
+                    Completed tasks ({tasks.filter((task) => task.done).length})
+                  </summary>
+                  <div className="showcase-task-list">
+                    {tasks.filter((task) => task.done).map(row)}
+                  </div>
+                </details>
+              </>
+            );
+          })()}
         </section>
         <section>
-          <h3>Related sample records</h3>
+          <h3>Linked academic records</h3>
           <p className="muted-text text-sm">
             Selection changes only this local preview; no relationship is saved.
           </p>
@@ -292,12 +357,13 @@ export function DesignSystem() {
               onSelect={() => openPanel(item.id)}
               icon={<BookOpen size={20} />}
             >
+              <RecordCategoryBadge category={item.category} />
               <RecordStatusBadge status={item.status} />
             </SelectableRow>
           ))}
         </section>
         <section>
-          <h3>Record information</h3>
+          <h3>Additional information</h3>
           <dl className="showcase-panel-metadata">
             <div>
               <dt>Accomplishment date</dt>
@@ -372,7 +438,9 @@ export function DesignSystem() {
                 <button
                   ref={panelTrigger}
                   className="button button-secondary"
-                  onClick={() => (panel ? closePanel() : openPanel())}
+                  onClick={() =>
+                    panel ? closePanel() : openPanel(selected, example)
+                  }
                 >
                   {panel ? "Hide working panel" : "Open selected working panel"}
                 </button>
@@ -382,6 +450,30 @@ export function DesignSystem() {
               Local samples only. No Firebase data or real account actions.
               Theme and density use your existing browser preferences.{" "}
             </p>
+            <Section
+              id="kit-context"
+              title="Contextual working layout"
+              description="Select an example to inspect it in the adjacent working panel. All content is local."
+            >
+              <SelectableRow
+                title="Publish three peer-reviewed articles"
+                description="Research & Creative Activity · 3 tasks · 3 sample records"
+                selected={panel && example === "requirement"}
+                onSelect={() => openPanel(selected, "requirement")}
+                icon={<ListChecks size={20} />}
+              >
+                <Badge tone="info">In Progress</Badge>
+              </SelectableRow>
+              <SelectableRow
+                title="Sample academic record example"
+                description={selectedItem.title}
+                selected={panel && example === "record"}
+                onSelect={() => openPanel()}
+                icon={<BookOpen size={20} />}
+              >
+                <RecordStatusBadge status={selectedItem.status} />
+              </SelectableRow>
+            </Section>
             <details className="showcase-guide">
               <summary>Playground controls & component index</summary>{" "}
               <nav className="showcase-index" aria-label="UI kit sections">

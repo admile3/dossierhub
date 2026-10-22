@@ -4988,3 +4988,91 @@ body:has(.appearance-dialog[open]) {
 .showcase-section-heading > .form-field {
   min-width: 8rem;
 }
+
+/* V2-C.2: native scrolling and contextual hierarchy; no custom scroll runtime. */
+.academic-shell,
+.academic-shell * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.academic-shell *:is(:hover, :focus-within) {
+  scrollbar-color: var(--muted) transparent;
+}
+.academic-shell .ui-working-panel {
+  box-shadow:
+    -6px 0 18px color-mix(in srgb, var(--foreground) 7%, transparent),
+    var(--card-shadow);
+}
+.academic-shell .ui-working-panel > header {
+  border-bottom: 1px solid var(--border);
+}
+.academic-shell .ui-panel-title h2 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.showcase-task-list {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.showcase-task-list:empty {
+  display: none;
+}
+.showcase-task-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-tight);
+  padding: var(--space-tight);
+  font-family: var(--font-workspace);
+  font-size: 0.8125rem;
+}
+.showcase-task-row + .showcase-task-row {
+  border-top: 1px solid var(--border);
+}
+.showcase-task-row strong {
+  font-weight: 600;
+}
+.showcase-task-row p {
+  font-size: 0.75rem;
+  margin-top: 0.25rem;
+}
+.academic-shell .showcase-task-toggle {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  background: transparent;
+  border: 0;
+}
+.showcase-task-toggle::before {
+  content: "";
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+.showcase-task-toggle[aria-checked="true"]::before {
+  display: none;
+}
+.showcase-task-toggle[aria-checked="true"] {
+  color: var(--success);
+}
+.showcase-completed summary {
+  min-height: 44px;
+  padding-block: var(--space-inline);
+  color: var(--primary);
+  cursor: pointer;
+  font-size: 0.8125rem;
+}
+@media (max-width: 440px) {
+  .showcase-task-row {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+  .showcase-task-row > .record-badge {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
