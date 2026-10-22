@@ -751,6 +751,7 @@ export function Library({
       )}
       {(editor || detail) && (
         <RecordModal
+          className="library-record-modal"
           titleId={editor ? "record-form-heading" : "record-detail-heading"}
           onRequestClose={closeModal}
           onAfterClose={restoreFocus}
@@ -771,20 +772,25 @@ export function Library({
                   Review your changes before closing.
                 </span>
               )}
-              {previewOnly && previewRecordId && (
-                <Link
+              <div className="record-footer-actions">
+                <button
                   className="button button-secondary"
-                  href={`/library?record=${previewRecordId}`}
-                  onClick={(event) => {
-                    if (!canLeave()) event.preventDefault();
-                  }}
+                  onClick={closeModal}
                 >
-                  Open in Record Library
-                </Link>
-              )}
-              <button className="button button-secondary" onClick={closeModal}>
-                {editor ? "Close editor" : "Close record"}
-              </button>
+                  {editor ? "Close editor" : "Close"}
+                </button>
+                {previewOnly && previewRecordId && (
+                  <Link
+                    className="button"
+                    href={`/library?record=${previewRecordId}`}
+                    onClick={(event) => {
+                      if (!canLeave()) event.preventDefault();
+                    }}
+                  >
+                    Open in Record Library
+                  </Link>
+                )}
+              </div>
             </>
           }
         >

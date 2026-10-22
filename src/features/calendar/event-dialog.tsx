@@ -17,7 +17,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { eventSchedule } from "./event-presentation";
-import { RecordStatusBadge } from "@/features/library/record-detail";
+import {
+  RecordCategoryBadge,
+  RecordStatusBadge,
+} from "@/features/library/record-detail";
 import { useToast } from "@/components/shared/toast-provider";
 export function eventWhen(event: CalendarEvent) {
   const schedule = eventSchedule(event);
@@ -305,6 +308,11 @@ export function NativeEventDialog({
                               <strong title={item.title}>{item.title}</strong>
                               <span className="event-record-meta">
                                 Academic Record ·{" "}
+                                {item.category && (
+                                  <RecordCategoryBadge
+                                    category={item.category}
+                                  />
+                                )}
                                 <RecordStatusBadge status={item.status} />
                               </span>
                             </span>

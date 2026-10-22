@@ -241,3 +241,14 @@ it("does not partially link when a later selected record becomes unavailable", a
   await waitFor(() => expect(confirm).toHaveBeenCalledOnce());
   expect(confirm.mock.calls[0][0]).toHaveLength(1);
 });
+
+it("shows actual record categories beside status without inferring from the title", async () => {
+  setup();
+  const select = await screen.findByRole("button", {
+    name: `Select record ${first.title}`,
+  });
+  const row = select.closest("li")!;
+  expect(row).toHaveTextContent("Research");
+  expect(row).toHaveTextContent("Active");
+  expect(row).not.toHaveTextContent("Publications");
+});

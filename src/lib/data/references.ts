@@ -39,6 +39,7 @@ export async function resolveLibraryReference(
           type: ref.type,
           title: record.title,
           status: record.status,
+          category: record.category,
           href: referenceHref(ref),
         },
       };

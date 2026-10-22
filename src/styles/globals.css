@@ -3865,3 +3865,24 @@ body:has(.appearance-dialog[open]) {
 .calendar-picker-modal {
   overflow: clip;
 }
+
+/* Shared academic-record preview identity and contextual footer actions. */
+.library-record-modal .record-modal-bar > span {
+  color: var(--primary);
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+.record-footer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-inline);
+  margin-left: auto;
+  max-width: 100%;
+}
+.record-modal-footer .record-footer-actions .button {
+  margin-left: 0;
+}

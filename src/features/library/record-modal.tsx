@@ -38,7 +38,7 @@ export function RecordModal({
   message,
   children,
   footer,
-  eyebrow = "Record Library",
+  eyebrow = "ACADEMIC RECORD",
   closeLabel = "Close record dialog",
   confirmation,
   className = "",

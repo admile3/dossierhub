@@ -4,6 +4,10 @@ import { TimeChoice, TimezoneChoice } from "./scheduling-controls";
 import { useEffect, useRef, useState } from "react";
 import { TagPicker } from "@/features/tags/tag-picker";
 import { useModalSurface } from "@/features/library/record-modal";
+import {
+  RecordCategoryBadge,
+  RecordStatusBadge,
+} from "@/features/library/record-detail";
 import { ReferencePicker } from "@/features/references/reference-picker";
 import { useAcademicWorkspaces } from "@/features/workspaces/workspace-context";
 import {
@@ -42,19 +46,24 @@ export function EventEditor({
           ref: { type: "academicRecord"; id: string };
           title: string;
           status?: string;
+          category?: AvailableReference["category"];
         }
     )[]
   >(
-    (event?.relatedRecords ?? []).map((ref) => ({
-      ref,
-      status: event?.resolvedRecords?.find((item) => item.ref.id === ref.id)
-        ?.status,
-      title:
-        event?.resolvedRecords?.find(
-          (item) =>
-            item.ref.type === "academicRecord" && item.ref.id === ref.id,
-        )?.title ?? "Unavailable record",
-    })),
+    (event?.relatedRecords ?? []).map((ref) => {
+      const resolved = event?.resolvedRecords?.find(
+        (item) => item.ref.id === ref.id,
+      );
+      return {
+        ref,
+        title: resolved?.title ?? "Unavailable record",
+        status: resolved?.status,
+        category:
+          resolved?.availability === "available"
+            ? resolved.category
+            : undefined,
+      };
+    }),
   );
   const [organizationOpen, setOrganizationOpen] = useState(
     !!event?.workspaceId || !!event?.tags.length,
@@ -361,20 +370,21 @@ export function EventEditor({
                     <FileText size={18} aria-hidden="true" />
                     <span title={value.title}>
                       {value.title}
-                      {"status" in value && value.status && (
-                        <small className="muted-text">
-                          {value.status === "active"
-                            ? "Active"
-                            : value.status === "archived"
-                              ? "Archived"
-                              : "Unavailable record"}
-                        </small>
-                      )}
-                      {"category" in value && (
-                        <small className="muted-text">
-                          {String(value.category)}
-                        </small>
-                      )}
+                      <span className="record-badges">
+                        {value.category && (
+                          <RecordCategoryBadge category={value.category} />
+                        )}
+                        {value.status === "active" ||
+                        value.status === "archived" ? (
+                          <RecordStatusBadge status={value.status} />
+                        ) : (
+                          value.status && (
+                            <small className="muted-text">
+                              Unavailable record
+                            </small>
+                          )
+                        )}
+                      </span>
                     </span>
                     <button
                       className="workspace-icon-button"

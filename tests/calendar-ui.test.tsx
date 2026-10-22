@@ -275,9 +275,18 @@ it("transitions Day → Event → Record → Event → Day with exactly one acti
   fireEvent.click(
     await screen.findByRole("button", { name: "Open record Research paper" }),
   );
-  await screen.findByRole("dialog", { name: "Research paper" });
+  const recordModal = await screen.findByRole("dialog", {
+    name: "Research paper",
+  });
+  expect(within(recordModal).getByText("ACADEMIC RECORD")).toBeInTheDocument();
+  expect(
+    within(recordModal).getByRole("link", { name: "Open in Record Library" }),
+  ).toHaveAttribute("href", `/library?record=${record.id}`);
+  expect(
+    recordModal.querySelector(".record-footer-actions")?.lastElementChild,
+  ).toHaveTextContent("Open in Record Library");
   expect(screen.getAllByRole("dialog")).toHaveLength(1);
-  fireEvent.click(screen.getByRole("button", { name: "Close record" }));
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
   await screen.findByRole("dialog", { name: "Committee meeting" });
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
   expect(
@@ -779,6 +788,7 @@ it("shows authorized detail metadata, archived tags/records and unavailable refe
         ...appointment.resolvedRecords![0],
         availability: "available",
         status: "archived",
+        category: "publication",
         href: referenceHref({ type: "academicRecord", id: record.id }),
       },
     ],
@@ -803,6 +813,13 @@ it("shows authorized detail metadata, archived tags/records and unavailable refe
   expect(
     within(dialog).getByRole("button", { name: "Open record Research paper" }),
   ).toHaveTextContent("Archived");
+  expect(
+    within(
+      within(dialog).getByRole("button", {
+        name: "Open record Research paper",
+      }),
+    ).getByText("Publications"),
+  ).toBeInTheDocument();
   expect(within(dialog).getByText(/Agenda/).textContent).toBe(
     "Agenda\nSecond line",
   );
@@ -837,4 +854,21 @@ it("dismisses an untouched editor's picker when browser Back returns to Event De
     screen.queryByRole("heading", { name: "Choose a record" }),
   ).not.toBeInTheDocument();
   expect(screen.getAllByRole("dialog")).toHaveLength(1);
+});
+
+it("omits a category badge when an older authorized reference summary has no category", async () => {
+  fetches();
+  render(<Calendar />);
+  await ready();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: /Calendar appointment.*Committee meeting/,
+    }),
+  );
+  const row = await screen.findByRole("button", {
+    name: "Open record Research paper",
+  });
+  expect(within(row).getByText("Active")).toBeInTheDocument();
+  expect(within(row).queryByText("Research")).not.toBeInTheDocument();
+  expect(row.querySelector(".record-category")).toBeNull();
 });

@@ -153,11 +153,15 @@ describe("authorized resolution", () => {
       type: "academicRecord",
       title: "Research paper",
       status: "active",
+      category: "publication",
       href: referenceHref(recordRef),
     });
+    expect(state.paths).toEqual(["users/owner/academicRecords", recordPath]);
     state.store.get(recordPath)!.status = "archived";
+    state.store.get(recordPath)!.category = "service";
     expect(await resolveItemReference(recordRef)).toMatchObject({
       status: "archived",
+      category: "service",
       title: "Research paper",
     });
     expect((await resolveLibraryReference(documentRef)).record?.status).toBe(
@@ -235,11 +239,14 @@ describe("authorized resolution", () => {
   });
   it("isolates both record and attachment lookups to the authenticated owner", async () => {
     state.session.mockResolvedValue({ uid: "other" });
-    for (const ref of [recordRef, documentRef])
-      expect(await resolveItemReference(ref)).toMatchObject({
+    for (const ref of [recordRef, documentRef]) {
+      const result = await resolveItemReference(ref);
+      expect(result).not.toHaveProperty("category");
+      expect(result).toMatchObject({
         availability: "unavailable",
         href: null,
       });
+    }
     expect(
       state.paths.every((path) =>
         path.startsWith("users/other/academicRecords"),

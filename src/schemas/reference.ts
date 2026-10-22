@@ -19,6 +19,8 @@ export type AvailableReference = {
   type: ItemReference["type"];
   title: string;
   status: "active" | "archived";
+  /** Authorized record metadata, absent for documents or unavailable records. */
+  category?: AcademicRecord["category"];
   href: string;
 };
 export type ReferenceResolution =

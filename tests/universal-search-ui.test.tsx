@@ -222,9 +222,26 @@ it("opens the shared modal, retains filters and continuation results after close
   expect(
     within(modal).getByRole("link", { name: "Open in Record Library" }),
   ).toHaveAttribute("href", row.href);
+  expect(within(modal).getByText("ACADEMIC RECORD")).toBeInTheDocument();
+  const footerActions = modal.querySelector(".record-footer-actions")!;
+  expect(
+    within(footerActions as HTMLElement).getByRole("link", {
+      name: "Open in Record Library",
+    }),
+  ).toHaveClass("button");
+  expect(
+    within(footerActions as HTMLElement).getByRole("link", {
+      name: "Open in Record Library",
+    }),
+  ).not.toHaveClass("button-secondary");
+  expect(footerActions.children[0]).toHaveTextContent("Close");
+  expect(footerActions.children[1]).toHaveTextContent("Open in Record Library");
+  expect(modal.querySelector(".record-footer-timestamps")).toHaveTextContent(
+    "Created:",
+  );
   expect(location.pathname).toBe("/search");
   expect(new URLSearchParams(location.search).get("record")).toBe(row.id);
-  fireEvent.click(within(modal).getByRole("button", { name: "Close record" }));
+  fireEvent.click(within(modal).getByRole("button", { name: "Close" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(
     screen.getByRole("link", { name: "Second result" }),
@@ -402,7 +419,7 @@ it("guards pending saves and refreshes the selected record without refetching Se
   ).toBe(false);
   await act(async () => release(response({ id: row.id })));
   await screen.findByRole("dialog", { name: "Research result" });
-  fireEvent.click(screen.getByRole("button", { name: "Close record" }));
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
   expect(
     screen.getByText(/Search again to refresh result summaries/),
   ).toBeInTheDocument();

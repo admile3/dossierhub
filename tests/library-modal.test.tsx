@@ -197,9 +197,21 @@ it("keeps view/editor close controls outside the scrolling body and uses the sam
   const footer = dialog.querySelector(".record-modal-footer")!;
   expect(footer.closest(".record-modal-body")).toBeNull();
   expect(
-    within(footer as HTMLElement).getByRole("button", { name: "Close record" }),
+    within(footer as HTMLElement).getByRole("button", { name: "Close" }),
   ).toBeInTheDocument();
-  expect(footer).toHaveTextContent("Created:");
+  expect(within(dialog).getByText("ACADEMIC RECORD")).toBeInTheDocument();
+  expect(
+    within(dialog).queryByRole("link", { name: "Open in Record Library" }),
+  ).not.toBeInTheDocument();
+  expect(footer.querySelector(".record-footer-actions")).toContainElement(
+    within(footer as HTMLElement).getByRole("button", { name: "Close" }),
+  );
+  expect(footer.querySelector(".record-footer-timestamps")).toHaveTextContent(
+    "Created:",
+  );
+  expect(footer.querySelector(".record-footer-timestamps")).toHaveTextContent(
+    "Updated:",
+  );
   fireEvent.click(within(dialog).getByRole("button", { name: "Edit record" }));
   expect(
     within(dialog).getByRole("button", { name: "Close editor" }),
