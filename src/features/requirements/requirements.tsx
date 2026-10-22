@@ -57,6 +57,7 @@ import {
   StatisticCard,
   type StatisticCardData,
 } from "@/features/dashboard/statistic-card";
+import type { DraftGuard } from "@/components/shared/use-panel-draft";
 import { RequirementEditor } from "./requirement-editor";
 
 // Empty titles are drafts only; server parsing is always mandatory.
@@ -119,7 +120,7 @@ function Progress({ tasks }: { tasks: RequirementTask[] }) {
     />
   );
 }
-function RequirementsHeader() {
+function RequirementsHeader({ action }: { action?: ReactNode } = {}) {
   const context = useAcademicWorkspaces();
   return (
     <header className="requirements-page-header">
@@ -137,7 +138,10 @@ function RequirementsHeader() {
           records.
         </p>
       </div>
-      <WorkspaceSwitcher />
+      <div className="requirements-header-actions">
+        <WorkspaceSwitcher />
+        {action}
+      </div>
     </header>
   );
 }
@@ -212,6 +216,8 @@ export function WorkspaceRequirements({
     taskId?: string;
     creating?: boolean;
   } | null>(null);
+  const editorGuard = useRef<DraftGuard | null>(null);
+  const [editorVersion, setEditorVersion] = useState(0);
   const [picker, setPicker] = useState(false),
     [confirmation, setConfirmation] = useState<Confirmation>();
   const sequence = useRef(0),
@@ -274,7 +280,23 @@ export function WorkspaceRequirements({
       if (mounted.current) setLoading(false);
     }
   }
-  async function open(id: string) {
+  function showEditor(next: NonNullable<typeof editor>) {
+    const proceed = () => {
+      setEditor(next);
+      setEditorVersion((old) => old + 1);
+    };
+    if (editorGuard.current) editorGuard.current(proceed);
+    else proceed();
+  }
+  function open(id: string) {
+    const proceed = () => {
+      setEditor(null);
+      void readOpen(id);
+    };
+    if (editorGuard.current) editorGuard.current(proceed);
+    else proceed();
+  }
+  async function readOpen(id: string) {
     if (operation.current) return;
     const current = ++sequence.current;
     panelOrigin.current = document.activeElement as HTMLElement;
@@ -468,7 +490,7 @@ export function WorkspaceRequirements({
             className="button"
             disabled={busy || selected.archived}
             onClick={() =>
-              setEditor({
+              showEditor({
                 kind: "requirement",
                 initial: fields(selected),
               })
@@ -549,7 +571,7 @@ export function WorkspaceRequirements({
               disabled={
                 busy || selected.archived || selected.tasks.length >= 100
               }
-              onClick={() => setEditor({ kind: "task", initial: newTask })}
+              onClick={() => showEditor({ kind: "task", initial: newTask })}
             >
               Add Task
             </button>
@@ -620,7 +642,7 @@ export function WorkspaceRequirements({
                     className="button button-secondary"
                     disabled={busy || selected.archived}
                     onClick={() =>
-                      setEditor({
+                      showEditor({
                         kind: "task",
                         taskId: task.id,
                         initial: {
@@ -765,12 +787,79 @@ export function WorkspaceRequirements({
       </div>
     </WorkingPanel>
   ) : undefined;
+  const editorPanel = editor ? (
+    <RequirementEditor
+      key={editorVersion}
+      initial={editor.initial}
+      creating={editor.creating}
+      initialRecords={selected?.resolvedRecords}
+      onGuard={(guard) => {
+        editorGuard.current = guard;
+      }}
+      task={editor.kind === "task"}
+      areas={areas}
+      initialTags={selected?.resolvedTags}
+      onClose={() => setEditor(null)}
+      onSave={async (value, initialTasks, creationId) => {
+        if (editor.kind === "task")
+          return mutate({
+            action: "task-save",
+            ...(editor.taskId ? { taskId: editor.taskId } : {}),
+            fields: value,
+          });
+        // Creation uses a draft independent of the currently selected requirement.
+        if (editor.creating) {
+          const { id } = await workspaceRequest<{ id: string }>(
+            base,
+            workspaceMutation({ ...value, initialTasks, creationId }, "POST"),
+          );
+          setEditor(null);
+          toast.success("Requirement created");
+          try {
+            const item = await workspaceRequest<Requirement>(`${base}/${id}`);
+            setPage((old) => ({
+              ...old,
+              requirements: [
+                ...new Map(
+                  [...old.requirements, item].map((row) => [row.id, row]),
+                ).values(),
+              ],
+            }));
+            setSelected(item);
+          } catch {
+            setSelected(null);
+            setError("Requirement created. Reload requirements to view it.");
+          }
+        } else await mutate({ action: "edit", fields: value });
+      }}
+    />
+  ) : undefined;
   return (
     <>
       <div className="requirements-workspace">
-        <WorkspaceFrame panel={panel} resizable>
+        <WorkspaceFrame
+          panel={editor?.kind === "requirement" ? editorPanel : panel}
+          resizable
+        >
           <div className="requirements-main">
-            <RequirementsHeader />
+            <RequirementsHeader
+              action={
+                <button
+                  className="button"
+                  ref={addButton}
+                  disabled={busy || detailLoading}
+                  onClick={() =>
+                    showEditor({
+                      kind: "requirement",
+                      initial: newRequirement(suggested[0]),
+                      creating: true,
+                    })
+                  }
+                >
+                  <Plus size={18} aria-hidden="true" /> Add Requirement
+                </button>
+              }
+            />
             <Tabs
               label="Requirements views"
               options={["Overview", "Requirements", "Tasks"]}
@@ -932,25 +1021,6 @@ export function WorkspaceRequirements({
                     </label>
                   </>
                 }
-                viewControl={
-                  <>
-                    {" "}
-                    <button
-                      className="button"
-                      ref={addButton}
-                      disabled={busy || detailLoading}
-                      onClick={() =>
-                        setEditor({
-                          kind: "requirement",
-                          initial: newRequirement(suggested[0]),
-                          creating: true,
-                        })
-                      }
-                    >
-                      <Plus size={18} aria-hidden="true" /> Add Requirement
-                    </button>
-                  </>
-                }
               />
 
               <section aria-label="Workspace requirements" className="ui-stack">
@@ -1057,50 +1127,7 @@ export function WorkspaceRequirements({
           </div>
         </WorkspaceFrame>
       </div>
-      {editor && (
-        <RequirementEditor
-          initial={editor.initial}
-          task={editor.kind === "task"}
-          areas={areas}
-          initialTags={selected?.resolvedTags}
-          onClose={() => setEditor(null)}
-          onSave={async (value) => {
-            if (editor.kind === "task")
-              return mutate({
-                action: "task-save",
-                ...(editor.taskId ? { taskId: editor.taskId } : {}),
-                fields: value,
-              });
-            // Creation uses a draft independent of the currently selected requirement.
-            if (editor.creating) {
-              const { id } = await workspaceRequest<{ id: string }>(
-                base,
-                workspaceMutation(value, "POST"),
-              );
-              setEditor(null);
-              toast.success("Requirement created");
-              try {
-                const item = await workspaceRequest<Requirement>(
-                  `${base}/${id}`,
-                );
-                setPage((old) => ({
-                  ...old,
-                  requirements: [
-                    ...new Map(
-                      [...old.requirements, item].map((row) => [row.id, row]),
-                    ).values(),
-                  ],
-                }));
-                setSelected(item);
-              } catch {
-                setError(
-                  "Requirement created. Reload requirements to view it.",
-                );
-              }
-            } else await mutate({ action: "edit", fields: value });
-          }}
-        />
-      )}
+      {editor?.kind === "task" && editorPanel}
       {picker && selected && (
         <RecordModal
           titleId="calendar-record-picker-heading"

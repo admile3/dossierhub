@@ -239,7 +239,7 @@ describe("academic library UI", () => {
     render(<Library initialPage={{ records: [record], nextCursor: null }} />);
     fireEvent.click(screen.getByRole("button", { name: "Ocean paper" }));
     expect(await screen.findByText("A study")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Close record" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     fireEvent.click(screen.getByRole("button", { name: "Edit Ocean paper" }));
     expect(
       await screen.findByRole("heading", { name: "Edit record" }),

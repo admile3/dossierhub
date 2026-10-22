@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { SidebarItem } from "@/components/shared/sidebar-item";
 import { destinations } from "@/components/shared/navigation";
+import { DraftExample } from "./draft-example";
 import { AuthenticatedShell } from "@/components/shared/authenticated-shell";
 import { PageHeader } from "@/components/shared/page-header";
 import {
@@ -1137,6 +1138,13 @@ export function DesignSystem() {
                   </div>
                 )}
               </ExpandableGroup>
+            </Section>
+            <Section
+              id="kit-editing"
+              title="Shared working-panel editing"
+              description="Local drafts, staged relationships, validation and guarded save/cancel use the actual shared lifecycle."
+            >
+              <DraftExample />
             </Section>
             <Section
               id="kit-modals"

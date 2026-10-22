@@ -1,4 +1,5 @@
 "use client";
+import { requestPanelNavigation } from "@/components/shared/use-panel-draft";
 import { LogOut } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -6,7 +7,8 @@ export function SignOut({ sidebar = false }: { sidebar?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  async function logout() {
+  async function logout(permitted = false) {
+    if (!permitted && !requestPanelNavigation(() => void logout(true))) return;
     setBusy(true);
     setError("");
     try {
@@ -28,7 +30,7 @@ export function SignOut({ sidebar = false }: { sidebar?: boolean }) {
       <button
         className="button"
         type="button"
-        onClick={logout}
+        onClick={() => void logout()}
         disabled={busy}
         aria-busy={busy}
         title={sidebar ? (busy ? "Signing out…" : "Sign out") : undefined}

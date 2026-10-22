@@ -1,6 +1,6 @@
 # V2 visual foundation — specification and implementation plan
 
-**Status after Stage V2-D:** The shared visual foundation and interactive UI kit are implemented. The V2 UI Kit is authoritative for component styling; the owner-approved Requirements & Tasks mockup is authoritative for spatial composition. Requirements & Tasks now adopts the full-height shared working-panel composition; Calendar adoption remains future work. Mockup names, counts and destinations are not feature specifications. Existing behavior/security remain authoritative. See the [Design Standard](dossierhub-design-standard.md).
+**Status after Stage V2-D.1:** The shared visual foundation and interactive UI kit are implemented. The V2 UI Kit is authoritative for component styling; the owner-approved Requirements & Tasks mockup is authoritative for spatial composition. Requirements & Tasks now adopts the full-height shared working-panel composition; Calendar adoption remains future work. Mockup names, counts and destinations are not feature specifications. Existing behavior/security remain authoritative. See the [Design Standard](dossierhub-design-standard.md).
 
 ## Implemented shared foundation (V2-C)
 
@@ -134,3 +134,23 @@ The Navigation & Sidebar showcase section composes actual `SidebarItem` rows in 
 `/requirements` now composes the actual shared frame, optional resizing, tabs, statistic cards, directory toolbar, expandable groups, selectable rows, badges and progress. Its breadcrumb/header and workspace selector sit in the main workspace beside the top-aligned panel. Navigation adds the existing route through `destinations`, not a second navigation structure. Module-specific business state, APIs, validation and guarded editors remain unchanged. See [Requirements & Tasks](../requirements-and-tasks.md) for actual data, loaded-page search limits and fulfillment semantics.
 
 Shared additions are optional and domain-independent: `SelectableRow.disabled`, `ExpandableGroup.icon`/`summaryContent`, and `WorkingPanel.closeDisabled` for in-flight actions. Requirements owns focus origins, task actions, references, tags and errors. Calendar is not migrated; earlier C-stage notes about deferred Requirements adoption describe that earlier implementation state.
+
+## Stage V2-D.1 — shared draft/edit/save lifecycle
+
+`usePanelDraft<T>` owns a JSON-serializable draft cloned from `initial`, baseline/dirty detection, synchronous module validation, an asynchronous module `save`, submit deduplication, busy/error/saved state, guarded `requestLeave(continuation?)`, reset and a confirmation descriptor. It performs no API or Firebase operations. Modules render fields and the confirmation with existing shared surfaces; they own persistence, contextual success feedback and authoritative refresh failures. Changing fields after a successful save makes the draft dirty again. A failed save retains the full draft, including staged relationships.
+
+```tsx
+const edit = usePanelDraft({
+  initial: { title: "", relatedIds: [] as string[] },
+  validate: validateCompleteDraft,
+  save: persistCompleteDraft,
+  onClose: closeEditor,
+});
+// Render edit.draft through module fields; stage related IDs with edit.setDraft.
+// Footer: edit.submit(); Cancel/selection change: edit.requestLeave(proceed).
+// Render edit.confirmation through the existing confirmation dialog.
+```
+
+The generic shared `guarded-history.ts` contains the existing history guard, re-exported from the Library for compatibility; its historical index key is retained. Panel drafts ignore same-document/hash-only history changes and synchronize guard callbacks before paint. Approved cross-route transitions resume browser navigation; an approved discard suppresses a duplicate native unload prompt. Native unload guards protect reload/close, and real destination links are intercepted before leaving. Non-link context changes use `requestPanelNavigation(proceed)`: a false return means the editor owns the deferred continuation. Workspace selection and sign-out participate. Window-focus workspace refresh is postponed while an editor is mounted so it cannot unmount a live draft; server ownership/account checks still run on every mutation. Modules register their editor guard for local selection changes. Confirmation remains a focused modal; the substantive form stays in a nonmodal, resizable panel.
+
+The local showcase demonstrates a new draft, staged relationships, validation, retryable simulated failure, save feedback, guarded cancellation and reset with this actual hook. No sample persistence requests are made. Draft content stays in memory, not browser storage. A future Calendar editor can use the same generic draft containing all its supported relationships and pass its complete validator/save handler; it must not create a partial event just to stage associations. Preserve calendar navigation/visibility, draft state and unsaved/in-flight guards. Calendar is not migrated in this stage.

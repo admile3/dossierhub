@@ -7,6 +7,10 @@ import {
   useRef,
   useState,
 } from "react";
+import {
+  requestPanelNavigation,
+  hasActivePanelDraft,
+} from "@/components/shared/use-panel-draft";
 import type {
   AcademicWorkspace,
   WorkspacePage,
@@ -87,7 +91,8 @@ export function AcademicWorkspaceProvider({
   }, []);
   useEffect(() => {
     const reload = () => {
-      if (!operation.current) void refresh().catch(() => {});
+      if (!operation.current && !hasActivePanelDraft())
+        void refresh().catch(() => {});
     };
     reload();
     window.addEventListener("focus", reload);
@@ -95,7 +100,9 @@ export function AcademicWorkspaceProvider({
       window.removeEventListener("focus", reload);
     };
   }, [refresh]);
-  async function select(id: string | null) {
+  async function select(id: string | null, permitted = false) {
+    if (!permitted && !requestPanelNavigation(() => void select(id, true)))
+      return;
     if (operation.current) return;
     operation.current = true;
     setBusy(true);

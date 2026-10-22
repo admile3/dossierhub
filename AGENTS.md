@@ -19,6 +19,7 @@ DossierHub serves graduate students preparing for defense and university faculty
 - Reuse established page layouts, templates, form patterns, loading states, and error states before adding new ones.
 - Avoid hard-coded colors, typography, or inconsistent spacing within feature modules.
 - Shared visual/interaction patterns belong to the application design system. Working panels are generic viewing/creation/editing containers; modules own content, actions, validation and state. Panel infrastructure must not depend on module models, statuses, routes or Firebase collections. Prefer panels when surrounding workspace context is useful; retain dialogs for confirmations and focused selections.
+- For contextual create/edit flows, reuse `usePanelDraft` for independent drafts, validation, save state and guarded navigation; stage related entities until the complete parent save. Future Calendar adoption must preserve navigation, drafts and unsaved/in-flight protections.
 
 ## Security and data integrity
 

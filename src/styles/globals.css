@@ -5387,3 +5387,67 @@ body:has(.appearance-dialog[open]) {
   border-color: transparent;
   background: transparent;
 }
+.requirements-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-inline);
+}
+.creatable-select {
+  position: relative;
+}
+.creatable-options {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-tight);
+  max-height: 14rem;
+  overflow: auto;
+  border: 1px solid var(--input-border);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+}
+.creatable-options [role="option"] {
+  padding: var(--space-inline);
+  min-height: 44px;
+  cursor: pointer;
+  border-radius: var(--control-radius);
+}
+.creatable-options [aria-selected="true"],
+.creatable-options [role="option"]:hover {
+  background: var(--navigation-active);
+  color: var(--primary);
+}
+.staged-task {
+  display: grid;
+  gap: var(--space-inline);
+  border: 1px solid var(--border);
+  padding: var(--surface-padding);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+.requirements-workspace .working-panel-body form > fieldset {
+  display: grid;
+  gap: var(--space-stack);
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}
+.showcase-draft-demo {
+  --workspace-frame-height: 32rem;
+}
+.academic-shell .ui-working-panel > footer > .panel-cancel-action {
+  margin-inline-end: auto;
+}
+.staged-task > legend {
+  font-family: var(--font-workspace);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.showcase-draft-demo .ui-stack {
+  display: grid;
+  align-content: start;
+  gap: var(--space-inline);
+}
+.showcase-draft-demo .ui-stack > button {
+  justify-self: start;
+}

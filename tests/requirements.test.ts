@@ -480,3 +480,57 @@ it("retains tag assignment authorization and maps inactive accounts to forbidden
   const result = await POST(request(input), context);
   expect(result.status).toBe(403);
 });
+
+it("atomically creates initial tasks and history and replays an identical creation without duplicates", async () => {
+  const creationId = "C".repeat(20);
+  const complete = {
+    ...input,
+    creationId,
+    initialTasks: [
+      {
+        title: "Draft article",
+        status: "complete",
+        priority: "high",
+        description: "First manuscript",
+        dueDate: "2026-12-01",
+      },
+    ],
+  };
+  const first = await createRequirement(wid, complete);
+  const second = await createRequirement(wid, complete);
+  expect(first).toEqual({ id: creationId });
+  expect(second).toEqual(first);
+  const item = await readRequirement(wid, creationId);
+  expect(item.tasks).toHaveLength(1);
+  expect(item.tasks[0]).toMatchObject(complete.initialTasks[0]);
+  expect(item.status).toBe("not_started");
+  const path = `users/owner/academicWorkspaces/${wid}/requirements/${creationId}`;
+  expect(state.store.get(`${path}/history/1`)).toMatchObject({
+    tasks: item.tasks,
+    action: "create",
+  });
+  await expect(
+    createRequirement(wid, { ...complete, title: "Changed intent" }),
+  ).rejects.toMatchObject({ status: 409 });
+});
+it("rolls back the entire initial requirement save and safely retries the same creation ID", async () => {
+  const creationId = "C".repeat(20),
+    complete = {
+      ...input,
+      creationId,
+      initialTasks: [{ title: "Prepared task" }],
+    };
+  state.failWrite = true;
+  await expect(createRequirement(wid, complete)).rejects.toThrow();
+  expect(
+    [...state.store.keys()].some((key) =>
+      key.includes(`/requirements/${creationId}`),
+    ),
+  ).toBe(false);
+  state.failWrite = false;
+  await createRequirement(wid, complete);
+  expect((await readRequirement(wid, creationId)).tasks).toHaveLength(1);
+  await expect(
+    createRequirement(wid, { ...complete, initialTasks: [{ title: "" }] }),
+  ).rejects.toThrow();
+});

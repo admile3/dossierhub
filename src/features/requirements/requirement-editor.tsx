@@ -1,10 +1,16 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { useGuardedHistory } from "@/features/library/modal-history";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { WorkingPanel } from "@/components/shared/workspace-frame";
+import {
+  usePanelDraft,
+  type DraftGuard,
+} from "@/components/shared/use-panel-draft";
+import { CreatableSelect } from "@/components/shared/creatable-select";
 import { RecordModal } from "@/features/library/record-modal";
 import { TagPicker } from "@/features/tags/tag-picker";
+import { ReferencePicker } from "@/features/references/reference-picker";
+import type { ReferenceResolution } from "@/schemas/reference";
 import type { TagLabel } from "@/schemas/tag";
-import type { Confirmation } from "@/components/shared/confirmation";
 import {
   priorities,
   requirementStatuses,
@@ -14,25 +20,36 @@ import {
   type RequirementInput,
   type TaskInput,
 } from "@/schemas/requirement";
-
 export function RequirementEditor({
   initial,
   task = false,
+  creating = false,
   areas,
   initialTags = [],
+  initialRecords = [],
   onSave,
   onClose,
+  onGuard,
 }: {
   initial: RequirementInput | TaskInput;
   task?: boolean;
+  creating?: boolean;
   areas: string[];
   initialTags?: TagLabel[];
-  onSave: (fields: RequirementInput | TaskInput) => Promise<void>;
+  initialRecords?: ReferenceResolution[];
+  onSave: (
+    fields: RequirementInput | TaskInput,
+    initialTasks?: TaskInput[],
+    creationId?: string,
+  ) => Promise<void>;
   onClose: () => void;
+  onGuard?: (guard: DraftGuard | null) => void;
 }) {
-  const [draft, setDraft] = useState(initial),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+  const id = useId(),
+    trigger = useRef<HTMLElement | null>(null);
+  const [creationId] = useState(() =>
+    crypto.randomUUID().replaceAll("-", "").slice(0, 20),
+  );
   const [tags, setTags] = useState<TagLabel[]>(
     "tags" in initial
       ? initial.tags.map(
@@ -45,220 +62,419 @@ export function RequirementEditor({
         )
       : [],
   );
-  const [confirmation, setConfirmation] = useState<Confirmation>();
-  const submitting = useRef(false);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
-  const trigger = useRef<HTMLElement | null>(null);
+  const [records, setRecords] = useState<
+      { ref: { id: string }; title: string }[]
+    >([]),
+    [picker, setPicker] = useState(false);
+  const session = usePanelDraft({
+    initial: { fields: initial, initialTasks: [] as TaskInput[] },
+    validate(value) {
+      const parsed = (
+        task ? taskInputSchema : requirementInputSchema
+      ).safeParse(value.fields);
+      if (!parsed.success)
+        throw Error(parsed.error.issues[0]?.message ?? "Check the fields.");
+      if (value.initialTasks.length > 100)
+        throw Error("A requirement supports at most 100 tasks.");
+      return {
+        fields: parsed.data,
+        initialTasks: value.initialTasks.map((item, index) => {
+          const task = taskInputSchema.safeParse(item);
+          if (!task.success)
+            throw Error(
+              `Task ${index + 1}: ${task.error.issues[0]?.message ?? "Check the fields."}`,
+            );
+          return task.data;
+        }),
+      };
+    },
+    save: (value) =>
+      onSave(
+        value.fields,
+        creating ? value.initialTasks : undefined,
+        creating ? creationId : undefined,
+      ),
+    onClose,
+  });
+  const { busy, error, confirmation } = session,
+    draft = session.draft.fields;
   useEffect(() => {
     trigger.current = document.activeElement as HTMLElement;
-  }, []);
-  useEffect(() => {
-    const unload = (event: BeforeUnloadEvent) => {
-      if (dirty || busy) {
-        event.preventDefault();
-        event.returnValue = "";
-      }
+    return () => {
+      if (trigger.current?.isConnected) trigger.current.focus();
     };
-    window.addEventListener("beforeunload", unload);
-    return () => window.removeEventListener("beforeunload", unload);
-  }, [dirty, busy]);
-  useGuardedHistory(onClose, (resume) => {
-    if (submitting.current) return false;
-    if (!dirty) return true;
-    setConfirmation({
-      title: "Discard changes?",
-      description: "Your unsaved edits will be lost.",
-      confirmLabel: "Discard Changes",
-      cancelLabel: "Keep Editing",
-      onCancel: () => setConfirmation(undefined),
-      onConfirm: () => {
-        setConfirmation(undefined);
-        resume?.();
-        onClose();
-      },
-    });
-    return false;
+  }, []);
+  useLayoutEffect(() => {
+    onGuard?.(session.requestLeave);
+    return () => onGuard?.(null);
   });
-  function close() {
-    if (busy) return;
-    if (!dirty) return onClose();
-    setConfirmation({
-      title: "Discard changes?",
-      description: "Your unsaved edits will be lost.",
-      confirmLabel: "Discard Changes",
-      cancelLabel: "Keep Editing",
-      onConfirm: onClose,
-      onCancel: () => setConfirmation(undefined),
-    });
+  function set(key: string, value: string) {
+    session.setDraft((old) => ({
+      ...old,
+      fields: { ...old.fields, [key]: value },
+    }));
   }
-  const set = (key: string, value: string) =>
-    setDraft((old) => ({ ...old, [key]: value }));
-  return (
-    <RecordModal
-      titleId="requirement-editor-title"
-      eyebrow={task ? "REQUIREMENT TASK" : "ACADEMIC REQUIREMENT"}
-      closeLabel="Close editor"
-      className="requirements-editor-modal"
-      onRequestClose={close}
-      onAfterClose={() => trigger.current?.focus()}
-      message=""
-      confirmation={confirmation}
-      footer={
-        <>
-          <button
-            className="button button-secondary"
-            disabled={busy}
-            onClick={close}
-          >
-            Cancel
-          </button>
-          <button className="button" form="requirement-editor" disabled={busy}>
-            {busy ? "Saving…" : "Save changes"}
-          </button>
-        </>
-      }
-    >
-      <h2 id="requirement-editor-title" className="record-title" tabIndex={-1}>
-        {task ? "Task details" : "Requirement details"}
-      </h2>
-      <form
-        id="requirement-editor"
-        className="ui-stack"
-        onSubmit={async (event) => {
-          event.preventDefault();
-          if (submitting.current) return;
-          const parsed = (
-            task ? taskInputSchema : requirementInputSchema
-          ).safeParse(draft);
-          if (!parsed.success) {
-            setError(parsed.error.issues[0]?.message ?? "Check the fields.");
-            return;
-          }
-          submitting.current = true;
-          setBusy(true);
-          setError("");
-          try {
-            await onSave(parsed.data);
-          } catch (error) {
-            setError(
-              error instanceof Error ? error.message : "Unable to save.",
-            );
-          } finally {
-            submitting.current = false;
-            setBusy(false);
-          }
-        }}
+  function setDraft(
+    update: (
+      fields: RequirementInput | TaskInput,
+    ) => RequirementInput | TaskInput,
+  ) {
+    session.setDraft((old) => ({ ...old, fields: update(old.fields) }));
+  }
+  function updateTask(index: number, key: string, value: string) {
+    session.setDraft((old) => ({
+      ...old,
+      initialTasks: old.initialTasks.map((item, i) =>
+        i === index ? { ...item, [key]: value } : item,
+      ),
+    }));
+  }
+  const footer = (
+    <>
+      <button
+        type="button"
+        className="button button-secondary panel-cancel-action"
+        disabled={busy}
+        onClick={() => session.requestLeave()}
       >
-        {error && (
-          <p role="alert" className="auth-error">
-            {error}
-          </p>
+        Cancel
+      </button>
+      <button type="submit" className="button" form={id} disabled={busy}>
+        {busy ? "Saving…" : creating ? "Create Requirement" : "Save changes"}
+      </button>
+    </>
+  );
+  const form = (
+    <form
+      id={id}
+      className="ui-stack"
+      aria-busy={busy}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void session.submit();
+      }}
+    >
+      {error && (
+        <p role="alert" className="auth-error">
+          {error}
+        </p>
+      )}
+      <fieldset disabled={busy} className="ui-stack">
+        <label className="form-field">
+          <span>Title</span>
+          <input
+            required
+            maxLength={300}
+            value={draft.title}
+            onChange={(event) => set("title", event.target.value)}
+          />
+        </label>
+        <label className="form-field">
+          <span>Description</span>
+          <textarea
+            maxLength={task ? 1000 : 10000}
+            rows={3}
+            value={draft.description}
+            onChange={(event) => set("description", event.target.value)}
+          />
+        </label>
+        {"area" in draft && (
+          <CreatableSelect
+            label="Academic area"
+            value={draft.area}
+            options={areas}
+            onChange={(value) => set("area", value)}
+          />
         )}
-        <fieldset disabled={busy} className="ui-stack">
+        <div className="requirements-form-grid">
           <label className="form-field">
-            <span>Title</span>
-            <input
-              required
-              maxLength={300}
-              value={draft.title}
-              onChange={(event) => set("title", event.target.value)}
-            />
-          </label>
-          <label className="form-field">
-            <span>Description</span>
-            <textarea
-              maxLength={task ? 1000 : 10000}
-              rows={3}
-              value={draft.description}
-              onChange={(event) => set("description", event.target.value)}
-            />
-          </label>
-          {"area" in draft && (
-            <label className="form-field">
-              <span>Academic area</span>
-              <input
-                required
-                list="requirement-areas"
-                maxLength={100}
-                value={draft.area}
-                onChange={(event) => set("area", event.target.value)}
-              />
-              <datalist id="requirement-areas">
-                {areas.map((area) => (
-                  <option key={area} value={area} />
-                ))}
-              </datalist>
-              <small>
-                Choose a suggestion or enter a custom academic area.
-              </small>
-            </label>
-          )}
-          <div className="requirements-form-grid">
-            <label className="form-field">
-              <span>{task ? "Task status" : "Requirement fulfillment"}</span>
-              <select
-                value={draft.status}
-                onChange={(event) => set("status", event.target.value)}
-              >
-                {Object.entries(task ? taskStatuses : requirementStatuses).map(
-                  ([key, label]) => (
-                    <option key={key} value={key}>
-                      {label}
-                    </option>
-                  ),
-                )}
-              </select>
-            </label>
-            <label className="form-field">
-              <span>Priority</span>
-              <select
-                value={draft.priority}
-                onChange={(event) => set("priority", event.target.value)}
-              >
-                {Object.entries(priorities).map(([key, label]) => (
+            <span>{task ? "Task status" : "Requirement fulfillment"}</span>
+            <select
+              value={draft.status}
+              onChange={(event) => set("status", event.target.value)}
+            >
+              {Object.entries(task ? taskStatuses : requirementStatuses).map(
+                ([key, label]) => (
                   <option key={key} value={key}>
                     {label}
                   </option>
+                ),
+              )}
+            </select>
+          </label>
+          <label className="form-field">
+            <span>Priority</span>
+            <select
+              value={draft.priority}
+              onChange={(event) => set("priority", event.target.value)}
+            >
+              {Object.entries(priorities).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="form-field">
+            <span>
+              {task ? "Due date (optional)" : "Target date (optional)"}
+            </span>
+            <input
+              type="date"
+              value={"dueDate" in draft ? draft.dueDate : draft.targetDate}
+              onChange={(event) =>
+                set(task ? "dueDate" : "targetDate", event.target.value)
+              }
+            />
+          </label>
+        </div>
+        {!task && (
+          <p className="muted-text text-sm">
+            Fulfillment is your explicit assessment. Completing tasks does not
+            fulfill this requirement automatically.
+          </p>
+        )}
+        {"tags" in draft && (
+          <details>
+            <summary>Organization · {draft.tags.length} tags</summary>
+            <TagPicker
+              value={tags}
+              allowCreate={false}
+              onChange={(value) => {
+                setTags(value);
+                setDraft((old) => ({
+                  ...old,
+                  tags: value.map((tag) => tag.id),
+                }));
+              }}
+            />
+          </details>
+        )}
+        {creating && (
+          <section className="ui-stack">
+            <h3>Staged tasks ({session.draft.initialTasks.length})</h3>
+            {session.draft.initialTasks.map((item, index) => (
+              <fieldset key={index} className="staged-task">
+                <legend>Task {index + 1}</legend>
+                {(["title", "description", "dueDate"] as const).map((field) => (
+                  <label key={field} className="form-field">
+                    <span>
+                      Task {index + 1}{" "}
+                      {field === "dueDate" ? "due date" : field}
+                    </span>
+                    <input
+                      type={field === "dueDate" ? "date" : "text"}
+                      maxLength={field === "title" ? 300 : 1000}
+                      value={item[field]}
+                      onChange={(event) =>
+                        updateTask(index, field, event.target.value)
+                      }
+                    />
+                  </label>
                 ))}
-              </select>
-            </label>
-            <label className="form-field">
-              <span>
-                {task ? "Due date (optional)" : "Target date (optional)"}
-              </span>
-              <input
-                type="date"
-                value={"dueDate" in draft ? draft.dueDate : draft.targetDate}
-                onChange={(event) =>
-                  set(task ? "dueDate" : "targetDate", event.target.value)
-                }
-              />
-            </label>
-          </div>
-          {!task && (
+                <label className="form-field">
+                  <span>Task {index + 1} status</span>
+                  <select
+                    value={item.status}
+                    onChange={(event) =>
+                      updateTask(index, "status", event.target.value)
+                    }
+                  >
+                    {Object.entries(taskStatuses).map(([key, label]) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="form-field">
+                  <span>Task {index + 1} priority</span>
+                  <select
+                    value={item.priority}
+                    onChange={(event) =>
+                      updateTask(index, "priority", event.target.value)
+                    }
+                  >
+                    {Object.entries(priorities).map(([key, label]) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() =>
+                    session.setDraft((old) => ({
+                      ...old,
+                      initialTasks: old.initialTasks.filter(
+                        (_, i) => i !== index,
+                      ),
+                    }))
+                  }
+                >
+                  Remove task {index + 1}
+                </button>
+              </fieldset>
+            ))}
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={session.draft.initialTasks.length >= 100}
+              onClick={() =>
+                session.setDraft((old) => ({
+                  ...old,
+                  initialTasks: [
+                    ...old.initialTasks,
+                    {
+                      title: "",
+                      description: "",
+                      status: "not_started",
+                      priority: "normal",
+                      dueDate: "",
+                    },
+                  ],
+                }))
+              }
+            >
+              Add staged task
+            </button>
             <p className="muted-text text-sm">
-              Fulfillment is your explicit assessment. Completing tasks does not
-              fulfill this requirement automatically.
+              Tasks and links remain unsaved until Create Requirement.
             </p>
-          )}
-          {"tags" in draft && (
-            <details>
-              <summary>Organization · {draft.tags.length} tags</summary>
-              <TagPicker
-                value={tags}
-                allowCreate={false}
-                onChange={(value) => {
-                  setTags(value);
-                  setDraft((old) => ({
-                    ...old,
-                    tags: value.map((tag) => tag.id),
-                  }));
-                }}
-              />
-            </details>
-          )}
-        </fieldset>
-      </form>
-    </RecordModal>
+          </section>
+        )}
+        {"relatedRecords" in draft && (
+          <section className="ui-stack">
+            <h3>Linked academic records ({draft.relatedRecords.length})</h3>
+            {draft.relatedRecords.map((ref) => (
+              <div className="ui-inline" key={ref.id}>
+                <span>
+                  {records.find((item) => item.ref.id === ref.id)?.title ??
+                    initialRecords.find((item) => item.ref.id === ref.id)
+                      ?.title ??
+                    "Existing record"}
+                </span>
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  aria-label={`Remove record ${ref.id}`}
+                  onClick={() =>
+                    session.setDraft((old) => ({
+                      ...old,
+                      fields: {
+                        ...old.fields,
+                        relatedRecords:
+                          "relatedRecords" in old.fields
+                            ? old.fields.relatedRecords.filter(
+                                (item) => item.id !== ref.id,
+                              )
+                            : [],
+                      },
+                    }))
+                  }
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={draft.relatedRecords.length >= 20}
+              onClick={() => setPicker(true)}
+            >
+              Link Records
+            </button>
+          </section>
+        )}
+      </fieldset>
+    </form>
+  );
+  return (
+    <>
+      {task ? (
+        <RecordModal
+          titleId={`${id}-title`}
+          eyebrow="REQUIREMENT TASK"
+          closeLabel="Close editor"
+          className="requirements-editor-modal"
+          onRequestClose={() => session.requestLeave()}
+          onAfterClose={() => {}}
+          message=""
+          footer={footer}
+        >
+          <h2 id={`${id}-title`} className="record-title">
+            Task details
+          </h2>
+          {form}
+        </RecordModal>
+      ) : (
+        <WorkingPanel
+          title={creating ? "New requirement" : "Edit requirement"}
+          eyebrow="REQUIREMENT"
+          onClose={() => session.requestLeave()}
+          onAfterClose={() => {}}
+          closeDisabled={busy}
+          footer={footer}
+        >
+          <div className="requirement-panel-content">{form}</div>
+        </WorkingPanel>
+      )}
+      {confirmation && (
+        <RecordModal
+          titleId="app-confirmation-title"
+          eyebrow="UNSAVED CHANGES"
+          closeLabel="Cancel discard confirmation"
+          onRequestClose={confirmation.onCancel}
+          onAfterClose={() => {}}
+          message=""
+          confirmation={confirmation}
+        >
+          <span />
+        </RecordModal>
+      )}
+      {picker && "relatedRecords" in draft && (
+        <RecordModal
+          titleId="calendar-record-picker-heading"
+          eyebrow="ACADEMIC RECORDS"
+          className="calendar-picker-modal requirements-picker-modal"
+          closeLabel="Close record picker"
+          onRequestClose={() => setPicker(false)}
+          onAfterClose={() => {}}
+          message=""
+        >
+          <ReferencePicker
+            contextLabel="requirement"
+            allowDocuments={false}
+            multi={{
+              linkedIds: draft.relatedRecords.map((ref) => ref.id),
+              onConfirm: (items) => {
+                setRecords((old) => [
+                  ...old,
+                  ...items.map((item) => ({
+                    ref: item.ref,
+                    title: item.title,
+                  })),
+                ]);
+                setDraft((old) => ({
+                  ...old,
+                  relatedRecords: [
+                    ...("relatedRecords" in old ? old.relatedRecords : []),
+                    ...items.map((item) => ({
+                      type: "academicRecord" as const,
+                      id: item.ref.id,
+                    })),
+                  ],
+                }));
+                setPicker(false);
+              },
+            }}
+            onCancel={() => setPicker(false)}
+          />
+        </RecordModal>
+      )}
+    </>
   );
 }

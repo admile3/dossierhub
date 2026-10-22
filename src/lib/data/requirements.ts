@@ -16,6 +16,7 @@ import {
   requirementInputSchema,
   requirementChangeSchema,
   taskSchema,
+  taskInputSchema,
   type Requirement,
   type RequirementInput,
 } from "@/schemas/requirement";
@@ -153,10 +154,55 @@ export async function readRequirement(workspaceId: unknown, id: unknown) {
 }
 export async function createRequirement(workspaceId: unknown, input: unknown) {
   const context = await owned(workspaceId),
-    fields = requirementInputSchema.parse(input),
-    ref = context.collection.doc();
+    creation = requirementInputSchema
+      .extend({
+        creationId: recordIdSchema.optional(),
+        initialTasks: z.array(taskInputSchema).max(100).default([]),
+      })
+      .parse(input),
+    { creationId, initialTasks, ...fields } = creation,
+    ref = creationId
+      ? context.collection.doc(creationId)
+      : context.collection.doc(),
+    tasks = initialTasks.map((task) => ({
+      ...task,
+      id: context.collection.doc().id,
+    }));
   await context.db.runTransaction(async (tx) => {
     await workspace(context, tx, true);
+    const existing = await tx.get(ref);
+    if (existing.exists) {
+      const previous = serialize(existing, context);
+      const previousFields = requirementInputSchema.parse(
+        Object.fromEntries(
+          Object.keys(requirementInputSchema.shape).map((key) => [
+            key,
+            previous[key as keyof Requirement],
+          ]),
+        ),
+      );
+      if (
+        previous.revision === 1 &&
+        !previous.archived &&
+        JSON.stringify(previousFields) === JSON.stringify(fields) &&
+        JSON.stringify(
+          previous.tasks.map((task) =>
+            taskInputSchema.parse({
+              title: task.title,
+              description: task.description,
+              status: task.status,
+              priority: task.priority,
+              dueDate: task.dueDate,
+            }),
+          ),
+        ) === JSON.stringify(initialTasks)
+      )
+        return;
+      throw new RecordAccessError(
+        409,
+        "This creation may already exist with different data. Reload requirements before creating another copy.",
+      );
+    }
     await associations(context, tx, fields);
     const data = {
       ...fields,
@@ -166,7 +212,7 @@ export async function createRequirement(workspaceId: unknown, input: unknown) {
       schemaVersion: 1,
       archived: false,
       revision: 1,
-      tasks: [],
+      tasks,
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     };

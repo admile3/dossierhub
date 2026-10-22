@@ -217,19 +217,28 @@ it("supports requirement creation with custom areas and explicit priority/status
   );
   await screen.findByRole("button", { name: /Publish three articles/ });
   fireEvent.click(screen.getByRole("button", { name: "Add Requirement" }));
-  const dialog = screen.getByRole("dialog");
+  const dialog = screen.getByRole("complementary", { name: "New requirement" });
   fireEvent.change(within(dialog).getByLabelText("Title"), {
     target: { value: "Prepare defense" },
   });
   fireEvent.change(within(dialog).getByLabelText(/^Academic area/), {
     target: { value: "Committee communication" },
   });
+  fireEvent.click(
+    within(dialog).getByRole("option", {
+      name: 'Create "Committee communication"',
+    }),
+  );
   fireEvent.change(within(dialog).getByLabelText("Priority"), {
     target: { value: "high" },
   });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Create Requirement" }),
+  );
   await waitFor(() =>
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    expect(
+      screen.queryByRole("complementary", { name: "New requirement" }),
+    ).not.toBeInTheDocument(),
   );
   expect(item).toMatchObject({
     title: "Prepare defense",
@@ -476,7 +485,9 @@ it("keeps mutation errors in the working panel and leaves fulfillment unchanged 
 it("saves requirement edits through the existing guarded editor without changing its associations", async () => {
   await setup();
   fireEvent.click(screen.getByRole("button", { name: "Edit Requirement" }));
-  const editor = screen.getByRole("dialog");
+  const editor = screen.getByRole("complementary", {
+    name: "Edit requirement",
+  });
   fireEvent.change(within(editor).getByLabelText("Description"), {
     target: { value: "Updated academic objective" },
   });
@@ -486,4 +497,144 @@ it("saves requirement edits through the existing guarded editor without changing
     { type: "academicRecord", id: recordId },
   ]);
   expect(item.area).toBe("Research");
+});
+
+it("prepares tasks, tags and record links without writes until the complete creation is submitted", async () => {
+  const save = vi.fn().mockResolvedValue(undefined),
+    close = vi.fn();
+  const tag = {
+    id: "G".repeat(20),
+    name: "Research plan",
+    status: "active" as const,
+  };
+  render(
+    <RequirementEditor
+      creating
+      initial={{
+        ...requirementInputSchema.parse({
+          title: "Complete objective",
+          area: "Research",
+          tags: [tag.id],
+          relatedRecords: [{ type: "academicRecord", id: recordId }],
+        }),
+      }}
+      initialTags={[tag]}
+      initialRecords={item.resolvedRecords}
+      areas={["Research"]}
+      onSave={save}
+      onClose={close}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Add staged task" }));
+  fireEvent.change(screen.getByLabelText("Task 1 title"), {
+    target: { value: "Prepare evidence" },
+  });
+  fireEvent.change(screen.getByLabelText("Task 1 description"), {
+    target: { value: "Draft a scholarly summary" },
+  });
+  expect(save).not.toHaveBeenCalled();
+  expect(
+    fetcher.mock.calls.filter(([, options]) => options?.method === "POST"),
+  ).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button", { name: "Create Requirement" }));
+  await waitFor(() => expect(save).toHaveBeenCalledOnce());
+  expect(save.mock.calls[0][0]).toMatchObject({
+    tags: [tag.id],
+    relatedRecords: [{ type: "academicRecord", id: recordId }],
+  });
+  expect(save.mock.calls[0][1]).toEqual([
+    expect.objectContaining({
+      title: "Prepare evidence",
+      description: "Draft a scholarly summary",
+    }),
+  ]);
+  expect(save.mock.calls[0][2]).toMatch(/^[a-zA-Z0-9]{20}$/);
+});
+
+it("retains a failed complete draft and reuses its creation ID on retry", async () => {
+  const save = vi
+    .fn()
+    .mockRejectedValueOnce(Error("Network response unavailable"))
+    .mockResolvedValue(undefined);
+  render(
+    <RequirementEditor
+      creating
+      initial={requirementInputSchema.parse({
+        title: "Retry objective",
+        area: "Research",
+      })}
+      areas={["Research"]}
+      onSave={save}
+      onClose={() => {}}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Add staged task" }));
+  fireEvent.change(screen.getByLabelText("Task 1 title"), {
+    target: { value: "Draft task" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Create Requirement" }));
+  await screen.findByText("Network response unavailable");
+  expect(screen.getByLabelText("Task 1 title")).toHaveValue("Draft task");
+  fireEvent.click(screen.getByRole("button", { name: "Create Requirement" }));
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+  expect(save.mock.calls[0][2]).toBe(save.mock.calls[1][2]);
+  expect(save.mock.calls[0][1]).toEqual(save.mock.calls[1][1]);
+});
+
+it("blocks duplicate complete saves and navigation while saving", async () => {
+  let finish!: () => void;
+  const save = vi.fn(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  render(
+    <RequirementEditor
+      creating
+      initial={requirementInputSchema.parse({
+        title: "Save once",
+        area: "Research",
+      })}
+      areas={["Research"]}
+      onSave={save}
+      onClose={() => {}}
+    />,
+  );
+  const submit = screen.getByRole("button", { name: "Create Requirement" });
+  fireEvent.click(submit);
+  fireEvent.click(submit);
+  expect(save).toHaveBeenCalledOnce();
+  expect(
+    screen.getByRole("button", { name: "Close working panel" }),
+  ).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  finish();
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Create Requirement" }),
+    ).toBeEnabled(),
+  );
+});
+
+it("reports an acknowledged creation with failed refresh as saved and closes the unsaved editor", async () => {
+  render(<WorkspaceRequirements workspaceId={wid} workspaceType="tenure" />);
+  await screen.findByRole("button", { name: /Publish three articles/ });
+  fireEvent.click(screen.getByRole("button", { name: "Add Requirement" }));
+  fireEvent.change(screen.getByLabelText("Title"), {
+    target: { value: "Committed objective" },
+  });
+  fetcher
+    .mockImplementationOnce(async () => response({ id: rid }))
+    .mockRejectedValueOnce(Error("Refresh failed"));
+  fireEvent.click(screen.getByRole("button", { name: "Create Requirement" }));
+  await screen.findByText(
+    "Requirement created. Reload requirements to view it.",
+  );
+  expect(
+    screen.queryByRole("complementary", { name: "New requirement" }),
+  ).not.toBeInTheDocument();
+  expect(
+    fetcher.mock.calls.filter(([, options]) => options?.method === "POST"),
+  ).toHaveLength(1);
 });

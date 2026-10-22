@@ -1,0 +1,179 @@
+"use client";
+import { useLayoutEffect, useRef, useState } from "react";
+import { useGuardedHistory } from "./guarded-history";
+import type { Confirmation } from "./confirmation";
+let activeEditors = 0;
+export const hasActivePanelDraft = () => activeEditors > 0;
+const navigationEvent = "dossierhub:guarded-navigation";
+/** Shared with non-link context changes. False means a draft owns the continuation. */
+export function requestPanelNavigation(proceed: () => void) {
+  return window.dispatchEvent(
+    new CustomEvent(navigationEvent, { cancelable: true, detail: proceed }),
+  );
+}
+export type DraftGuard = (proceed: () => void) => void;
+export function usePanelDraft<T>({
+  initial,
+  validate,
+  save,
+  onClose,
+}: {
+  initial: T;
+  validate: (draft: T) => T;
+  save: (draft: T) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState(() => structuredClone(initial));
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const [saved, setSaved] = useState(false),
+    [confirmation, setConfirmation] = useState<Confirmation>();
+  const submitting = useRef(false);
+  const approvedLeave = useRef(false);
+  const originURL = useRef("");
+  useLayoutEffect(() => {
+    originURL.current = location.pathname + location.search;
+  }, []);
+  useLayoutEffect(() => {
+    approvedLeave.current = false;
+  });
+  const [baseline, setBaseline] = useState(() => JSON.stringify(initial));
+  const dirty = JSON.stringify(draft) !== baseline;
+  useLayoutEffect(() => {
+    activeEditors++;
+    return () => {
+      activeEditors--;
+    };
+  }, []);
+  function requestLeave(proceed: () => void = onClose) {
+    if (submitting.current) return;
+    if (!dirty) return proceed();
+    setConfirmation({
+      title: "Discard changes?",
+      description: "Your unsaved edits and staged items will be lost.",
+      confirmLabel: "Discard Changes",
+      cancelLabel: "Keep Editing",
+      onCancel: () => setConfirmation(undefined),
+      onConfirm: () => {
+        setConfirmation(undefined);
+        approvedLeave.current = true;
+        proceed();
+      },
+    });
+  }
+  useGuardedHistory(
+    (url) => {
+      onClose();
+      const destination = new URL(url, location.href);
+      if (destination.pathname + destination.search !== originURL.current)
+        window.location.assign(destination.href);
+    },
+    (resume) => {
+      if (submitting.current) return false;
+      if (!dirty) return true;
+      requestLeave(() => {
+        resume?.();
+        onClose();
+      });
+      return false;
+    },
+    true,
+  );
+  useLayoutEffect(() => {
+    const unload = (event: BeforeUnloadEvent) => {
+      if (!approvedLeave.current && (dirty || submitting.current)) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    };
+    const contextual = (event: Event) => {
+      if (!dirty && !submitting.current) return;
+      event.preventDefault();
+      requestLeave(() => {
+        onClose();
+        (event as CustomEvent<() => void>).detail();
+      });
+    };
+    const link = (event: MouseEvent) => {
+      const anchor = (event.target as Element)?.closest?.("a[href]");
+      if (
+        !(anchor instanceof HTMLAnchorElement) ||
+        anchor.target === "_blank" ||
+        anchor.hasAttribute("download") ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
+      const next = new URL(anchor.href);
+      if (
+        next.pathname === location.pathname &&
+        next.search === location.search
+      )
+        return;
+      if (!dirty && !submitting.current) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      requestLeave(() => {
+        onClose();
+        window.location.assign(next.href);
+      });
+    };
+    window.addEventListener("beforeunload", unload);
+    window.addEventListener(navigationEvent, contextual);
+    document.addEventListener("click", link, true);
+    return () => {
+      window.removeEventListener("beforeunload", unload);
+      window.removeEventListener(navigationEvent, contextual);
+      document.removeEventListener("click", link, true);
+    };
+  });
+  async function submit() {
+    if (submitting.current) return;
+    let value: T;
+    try {
+      value = validate(draft);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Check the fields.");
+      return;
+    }
+    submitting.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      await save(value);
+      setDraft(value);
+      setBaseline(JSON.stringify(value));
+      setSaved(true);
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Unable to save. Your draft is retained.",
+      );
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  }
+  return {
+    draft,
+    setDraft,
+    dirty,
+    busy,
+    error,
+    saved,
+    confirmation,
+    requestLeave,
+    submit,
+    reset: () => {
+      if (!submitting.current) {
+        setDraft(structuredClone(initial));
+        setBaseline(JSON.stringify(initial));
+        setError("");
+        setSaved(false);
+      }
+    },
+  };
+}
