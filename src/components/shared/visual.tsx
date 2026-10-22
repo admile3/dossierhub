@@ -20,12 +20,14 @@ function Choices({
   value,
   onChange,
   panelId,
+  icons,
 }: {
   label: string;
   options: readonly string[];
   value: string;
   onChange: (value: string) => void;
   panelId?: string;
+  icons?: Record<string, ReactNode>;
 }) {
   const id = useId();
   return (
@@ -62,6 +64,11 @@ function Choices({
             document.getElementById(`${id}-${next}`)?.focus();
           }}
         >
+          {icons?.[option] && (
+            <span className="ui-choice-icon" aria-hidden="true">
+              {icons[option]}
+            </span>
+          )}
           {option}
         </button>
       ))}
@@ -78,6 +85,7 @@ export function Tabs(props: {
   return <Choices {...props} />;
 }
 export function SegmentedControl(props: {
+  icons?: Record<string, ReactNode>;
   label: string;
   options: readonly string[];
   value: string;
@@ -209,5 +217,26 @@ export function ExpandableGroup({
       </summary>
       <div>{children}</div>
     </details>
+  );
+}
+
+/** Directory composition only: callers keep their existing search/submit semantics. */
+export function DirectoryToolbar({
+  label,
+  search,
+  filters,
+  viewControl,
+}: {
+  label: string;
+  search: ReactNode;
+  filters: ReactNode;
+  viewControl?: ReactNode;
+}) {
+  return (
+    <div role="search" aria-label={label} className="ui-directory-toolbar">
+      <div className="ui-toolbar-search">{search}</div>
+      <div className="ui-toolbar-filters">{filters}</div>
+      {viewControl && <div className="ui-toolbar-view">{viewControl}</div>}
+    </div>
   );
 }

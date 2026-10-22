@@ -126,3 +126,45 @@ describe("statistic cards", () => {
     },
   );
 });
+
+it("composes the shared icon/value hierarchy and circular progress without inventing a count", () => {
+  const { container } = render(
+    <StatisticCard
+      data={{
+        ...base,
+        value: 0,
+        completionPercentage: 0,
+        progressLabel: "Verified completion",
+        progressPresentation: "circular",
+        supportingText: "No tasks completed",
+      }}
+    />,
+  );
+  expect(screen.getByText("0", { exact: true })).toHaveClass("statistic-value");
+  expect(
+    screen.getByRole("progressbar", { name: "Verified completion" }),
+  ).toHaveAttribute("aria-valuenow", "0");
+  expect(container.querySelectorAll(".statistic-main")).toHaveLength(1);
+  expect(screen.getByText("No tasks completed")).toBeVisible();
+});
+it.each(["loading", "unavailable"] as const)(
+  "suppresses stale circular progress and supporting metrics when %s",
+  (dataState) => {
+    render(
+      <StatisticCard
+        data={{
+          ...base,
+          value: 9,
+          dataState,
+          completionPercentage: 60,
+          progressLabel: "Stale progress",
+          progressPresentation: "circular",
+          supportingText: "Stale metric",
+        }}
+      />,
+    );
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(screen.queryByText("9", { exact: true })).not.toBeInTheDocument();
+    expect(screen.queryByText("Stale metric")).not.toBeInTheDocument();
+  },
+);

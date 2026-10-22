@@ -1,18 +1,26 @@
 "use client";
-import { useId, useRef, useState, type ReactNode } from "react";
+import {
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import {
   BookOpen,
   CheckCircle2,
   GraduationCap,
   ListChecks,
+  List,
+  CalendarDays,
   Plus,
   Search,
-  Target,
 } from "lucide-react";
 import { AuthenticatedShell } from "@/components/shared/authenticated-shell";
 import { PageHeader } from "@/components/shared/page-header";
 import {
   Badge,
+  DirectoryToolbar,
   ExpandableGroup,
   ProgressIndicator,
   SearchField,
@@ -27,9 +35,11 @@ import {
 import { useToast } from "@/components/shared/toast-provider";
 import { RecordModal } from "@/features/library/record-modal";
 import {
+  readableDate,
   RecordCategoryBadge,
   RecordStatusBadge,
 } from "@/features/library/record-detail";
+import { recordCategories } from "@/schemas/record";
 import { StatisticCard } from "@/features/dashboard/statistic-card";
 import {
   colorThemes,
@@ -46,29 +56,34 @@ const samples = [
     title: "Sample published article",
     category: "publication",
     status: "active",
+    date: "2026-10-21",
   },
   {
     id: "service",
     title: "Sample committee service",
     category: "service",
     status: "active",
+    date: "2026-10-28",
   },
   {
     id: "archived",
     title: "Sample archived research",
     category: "research",
     status: "archived",
+    date: "2026-11-03",
   },
 ] as const;
 function Section({
   id,
   title,
   description,
+  actions,
   children,
 }: {
   id: string;
   title: string;
   description?: string;
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -77,14 +92,24 @@ function Section({
       className="surface-card showcase-section"
       aria-labelledby={`${id}-heading`}
     >
-      <header>
-        <h2 id={`${id}-heading`}>{title}</h2>
-        {description && <p className="muted-text text-sm">{description}</p>}
+      <header className="showcase-section-heading">
+        <div>
+          <h2 id={`${id}-heading`}>{title}</h2>
+          {description && <p className="muted-text text-sm">{description}</p>}
+        </div>
+        {actions}
       </header>
       {children}
     </section>
   );
 }
+const desktopQuery = "(min-width: 1280px)";
+const subscribeDesktop = (notify: () => void) => {
+  const query = window.matchMedia(desktopQuery);
+  query.addEventListener("change", notify);
+  return () => query.removeEventListener("change", notify);
+};
+const desktopSnapshot = () => window.matchMedia(desktopQuery).matches;
 export function DesignSystem() {
   const id = useId();
   const toast = useToast(),
@@ -104,19 +129,36 @@ export function DesignSystem() {
   const [tab, setTab] = useState("Overview"),
     [visibility, setVisibility] = useState("All"),
     [search, setSearch] = useState(""),
+    [category, setCategory] = useState("all"),
     [percent, setPercent] = useState(60),
     [selected, setSelected] = useState("publication"),
-    [panel, setPanel] = useState(false);
+    [panelChoice, setPanelChoice] = useState<boolean | null>(null);
+  const desktop = useSyncExternalStore(
+    subscribeDesktop,
+    desktopSnapshot,
+    () => false,
+  );
+  const panel = panelChoice ?? desktop;
+  const [view, setView] = useState("List");
+  const [sampleDataState, setSampleDataState] = useState<
+    "ready" | "loading" | "unavailable"
+  >("ready");
+  const [reviewChecks, setReviewChecks] = useState([true, false]);
+  const completed = Number(checked) + reviewChecks.filter(Boolean).length;
+  const completion = Math.round((completed / 3) * 100);
   const [modal, setModal] = useState(false),
     [notes, setNotes] = useState(""),
     [savedNotes, setSavedNotes] = useState(""),
     [confirmation, setConfirmation] = useState<Confirmation>();
   const modalTrigger = useRef<HTMLElement | null>(null);
   const panelTrigger = useRef<HTMLButtonElement | null>(null);
+  const restorePanelFocus = useRef(false);
+  const panelOrigin = useRef<HTMLElement | null>(null);
   const selectedItem = samples.find((item) => item.id === selected)!;
   const filtered = samples.filter(
     (item) =>
       (visibility === "All" || item.status === visibility.toLowerCase()) &&
+      (category === "all" || item.category === category) &&
       item.title.toLowerCase().includes(search.toLowerCase()),
   );
   function report(message: string) {
@@ -141,6 +183,152 @@ export function DesignSystem() {
       },
     });
   }
+  function openPanel(itemId = selected) {
+    restorePanelFocus.current = false;
+    panelOrigin.current = document.activeElement as HTMLElement;
+    setSelected(itemId);
+    setPanelChoice(true);
+  }
+  function closePanel() {
+    restorePanelFocus.current = true;
+    setPanelChoice(false);
+  }
+  const workingPanel = panel ? (
+    <WorkingPanel
+      key={selected}
+      title={selectedItem.title}
+      eyebrow="SAMPLE RECORD"
+      autoFocus={panelChoice === true}
+      onClose={closePanel}
+      onAfterClose={() => {
+        if (restorePanelFocus.current) {
+          if (panelOrigin.current?.isConnected) panelOrigin.current.focus();
+          else panelTrigger.current?.focus();
+        }
+      }}
+      footer={
+        <>
+          <button className="button button-secondary" onClick={closePanel}>
+            Close sample panel
+          </button>
+          <button
+            className="button"
+            onClick={() => {
+              modalTrigger.current = document.activeElement as HTMLElement;
+              setModal(true);
+            }}
+          >
+            Inspect sample notes
+          </button>
+        </>
+      }
+    >
+      <div className="showcase-stack">
+        <div className="showcase-inline">
+          <RecordCategoryBadge category={selectedItem.category} />
+          <RecordStatusBadge status={selectedItem.status} />
+        </div>
+        <section>
+          <h3>Academic context</h3>
+          <p className="muted-text">
+            {selectedItem.category === "publication"
+              ? "A local example of a peer-reviewed contribution, organized for academic review and evidence collection."
+              : selectedItem.category === "service"
+                ? "A local example of committee service and academic leadership, retained alongside related contributions."
+                : "An archived sample contribution, preserved for historical review rather than removed from the library."}
+          </p>
+        </section>
+        <section>
+          <h3>Sample task progress</h3>
+          <ProgressIndicator
+            value={completion}
+            label="Panel sample progress"
+            tone="success"
+          />
+          <p className="muted-text text-sm">
+            {completed} of 3 local checklist tasks complete. This does not imply
+            academic fulfillment.
+          </p>
+        </section>
+        <section>
+          <h3>Review checklist</h3>
+          <label className="ui-choice">
+            <input
+              type="checkbox"
+              checked={checked}
+              onChange={(event) => setChecked(event.target.checked)}
+            />
+            Confirm record details
+          </label>
+          {["Collect supporting evidence", "Review academic category"].map(
+            (label, index) => (
+              <label key={label} className="ui-choice">
+                <input
+                  type="checkbox"
+                  checked={reviewChecks[index]}
+                  onChange={(event) =>
+                    setReviewChecks((old) =>
+                      old.map((value, i) =>
+                        i === index ? event.target.checked : value,
+                      ),
+                    )
+                  }
+                />
+                {label}
+              </label>
+            ),
+          )}
+        </section>
+        <section>
+          <h3>Related sample records</h3>
+          <p className="muted-text text-sm">
+            Selection changes only this local preview; no relationship is saved.
+          </p>
+          {samples.map((item) => (
+            <SelectableRow
+              key={item.id}
+              title={item.title}
+              selected={selected === item.id}
+              onSelect={() => openPanel(item.id)}
+              icon={<BookOpen size={20} />}
+            >
+              <RecordStatusBadge status={item.status} />
+            </SelectableRow>
+          ))}
+        </section>
+        <section>
+          <h3>Record information</h3>
+          <dl className="showcase-panel-metadata">
+            <div>
+              <dt>Accomplishment date</dt>
+              <dd>{readableDate(selectedItem.date)}</dd>
+            </div>
+            <div>
+              <dt>Academic path</dt>
+              <dd>{pathType === "tenure" ? "Tenure" : "PhD Defense"}</dd>
+            </div>
+            <div>
+              <dt>Priority</dt>
+              <dd>{priority}</dd>
+            </div>
+            <div>
+              <dt>Owner</dt>
+              <dd>Local demonstration only</dd>
+            </div>
+          </dl>
+        </section>
+        <section>
+          <h3>Review notes</h3>
+          <p className="muted-text">
+            Compare the contribution with the intended academic objective,
+            identify evidence still needed, and retain a clear description of
+            its context. All examples in this panel are local demonstration
+            content, not institutional requirements or real records.
+          </p>
+        </section>
+      </div>
+    </WorkingPanel>
+  ) : undefined;
   return (
     <AuthenticatedShell
       demonstration={{
@@ -172,686 +360,714 @@ export function DesignSystem() {
           report("Sample sign out only. Your real session is unchanged."),
       }}
     >
-      <div className="showcase">
-        <PageHeader
-          title="V2 UI Kit & Design System"
-          description="Shared components, patterns, and layouts for DossierHub."
-        >
-          <Badge tone="info">Interactive playground</Badge>
-        </PageHeader>
-        <p className="showcase-notice">
-          Development / Preview only. All names, counts and actions below are
-          local samples. No Firebase data is loaded or changed. Sidebar
-          destinations and sign out are simulations; appearance preferences use
-          your existing browser settings.
-        </p>
-        <nav className="showcase-index" aria-label="UI kit sections">
-          {[
-            "Foundations",
-            "Buttons",
-            "Forms",
-            "Navigation",
-            "Indicators",
-            "Statistics",
-            "Lists",
-            "Modals",
-            "Layouts",
-          ].map((label) => (
-            <a key={label} href={`#kit-${label.toLowerCase()}`}>
-              {label}
-            </a>
-          ))}
-        </nav>
-        <div className="showcase-preferences">
-          <div className="form-field">
-            <label htmlFor={`${id}-theme`}>Color theme</label>
-            <select
-              id={`${id}-theme`}
-              value={preferences.theme}
-              onChange={(event) =>
-                setAppearancePreferences({
-                  theme: event.target.value as typeof preferences.theme,
-                })
-              }
+      <div className="showcase-frame">
+        <WorkspaceFrame panel={workingPanel}>
+          <div className="showcase">
+            <PageHeader
+              title="V2 UI Kit & Design System"
+              description="Shared components, patterns, and layouts for DossierHub."
             >
-              {colorThemes.map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
-          </div>
-          <div className="form-field">
-            <label htmlFor={`${id}-density`}>Display density</label>
-            <select
-              id={`${id}-density`}
-              value={preferences.density}
-              onChange={(event) =>
-                setAppearancePreferences({
-                  density: event.target.value as typeof preferences.density,
-                })
-              }
-            >
-              {displayDensities.map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
-          </div>
-          <span className="muted-text text-sm">
-            Changes also apply to the application on this browser.
-          </span>
-        </div>
-        <Section
-          id="kit-foundations"
-          title="Foundations"
-          description="Existing tokens, serif headings, interface typography, Lucide icons and density-aware spacing."
-        >
-          <div className="showcase-foundations">
-            <div className="showcase-stack">
-              <p className="ui-eyebrow">TYPOGRAPHY</p>
-              <p className="showcase-type-title">Academic workspace</p>
-              <h3>Section heading</h3>
-              <p>Clear, readable academic information.</p>
-              <small className="muted-text">
-                Supporting text and metadata remain readable.
-              </small>
-              <div className="showcase-inline" aria-label="Sample Lucide icons">
-                <BookOpen aria-label="Record" />
-                <GraduationCap aria-label="Academic workspace" />
-                <ListChecks aria-label="Tasks" />
-                <Search aria-label="Search" />
-                <CheckCircle2 aria-label="Complete" />
-              </div>
-            </div>
-            <div className="showcase-swatches">
-              {[
-                "primary",
-                "navigation-active",
-                "background",
-                "surface",
-                "foreground",
-                "muted",
-                "border",
-                "success",
-                "warning",
-                "danger",
-              ].map((token) => (
-                <div key={token}>
-                  <span style={{ background: `var(--${token})` }} />
-                  <code>--{token}</code>
-                </div>
-              ))}
-            </div>
-            <div className="showcase-stack">
-              <h3>Spacing & surfaces</h3>
-              {["tight", "inline", "grid", "stack", "section"].map((token) => (
-                <div className="showcase-spacing" key={token}>
-                  <code>--space-{token}</code>
-                  <span style={{ width: `var(--space-${token})` }} />
-                </div>
-              ))}
-              <p className="muted-text text-sm">
-                Shared radius, quiet borders, subtle shadow. Compact changes
-                spacing, not touch targets.
-              </p>
-            </div>
-          </div>
-        </Section>
-        <div className="showcase-grid">
-          <Section
-            id="kit-buttons"
-            title="Buttons"
-            description="Native actions using the application's shared button styles."
-          >
-            <div className="showcase-inline">
-              <button
-                className="button"
-                onClick={() => {
-                  setClicks(clicks + 1);
-                  report(`Sample primary action ${clicks + 1}`);
-                }}
-              >
-                <Plus size={18} aria-hidden="true" />
-                Primary action
-              </button>
-              <button
-                className="button button-secondary"
-                onClick={() => report("Sample secondary action")}
-              >
-                Secondary
-              </button>
-              <button
-                className="button button-text"
-                onClick={() => report("Sample text action")}
-              >
-                Text action
-              </button>
-              <button
-                className="button button-danger"
-                onClick={() => {
-                  modalTrigger.current = document.activeElement as HTMLElement;
-                  setModal(true);
-                  setConfirmation({
-                    title: "Remove sample item?",
-                    description: "This demonstration cannot delete real data.",
-                    confirmLabel: "Remove Sample",
-                    cancelLabel: "Cancel",
-                    onCancel: () => {
-                      setConfirmation(undefined);
-                      setModal(false);
-                    },
-                    onConfirm: () => {
-                      report("Sample removal confirmed. No data changed.");
-                      setConfirmation(undefined);
-                      setModal(false);
-                    },
-                  });
-                }}
-              >
-                Destructive
-              </button>
-              <button className="button" disabled>
-                Disabled
-              </button>
-              <button
-                className="workspace-icon-button"
-                aria-label="Add sample item"
-                title="Add sample item"
-                onClick={() => report("Sample icon action")}
-              >
-                <Plus size={20} aria-hidden="true" />
-              </button>
-            </div>
-            <div className="showcase-inline">
-              <button
-                className="button"
-                disabled={pending}
-                aria-busy={pending}
-                onClick={() => setPending(true)}
-              >
-                {pending
-                  ? "Sample operation pending…"
-                  : "Simulate pending action"}
-              </button>
-              {pending && (
-                <button
-                  className="button button-secondary"
-                  onClick={() => {
-                    setPending(false);
-                    report("Sample operation finished");
-                  }}
-                >
-                  Finish sample operation
-                </button>
-              )}
-            </div>
-            <p role="status" className="muted-text text-sm">
-              {feedback || "Click an action to see local feedback."}
-            </p>
-          </Section>
-          <Section
-            id="kit-forms"
-            title="Inputs & controls"
-            description="Labeled native fields, validation, selection and toggles."
-          >
-            <form
-              className="showcase-stack"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!name.trim()) {
-                  setFormError("Enter a sample title.");
-                  return;
-                }
-                setFormError("");
-                report(`Sample form submitted: ${name.trim()}`);
-              }}
-              noValidate
-            >
-              <label className="form-field">
-                <span>Sample title</span>
-                <input
-                  value={name}
-                  maxLength={100}
-                  onChange={(event) => setName(event.target.value)}
-                  aria-invalid={!!formError}
-                  aria-describedby={
-                    formError ? "sample-title-error" : undefined
-                  }
-                />
-              </label>
-              {formError && (
-                <p id="sample-title-error" role="alert" className="auth-error">
-                  {formError}
-                </p>
-              )}
-              <div className="showcase-fields">
-                <div className="form-field">
-                  <label htmlFor={`${id}-priority`}>Sample priority</label>
-                  <select
-                    id={`${id}-priority`}
-                    value={priority}
-                    onChange={(event) => setPriority(event.target.value)}
-                  >
-                    <option value="normal">Normal</option>
-                    <option value="high">High</option>
-                    <option value="low">Low</option>
-                  </select>
-                </div>
-                <label className="form-field">
-                  <span>Sample target date</span>
-                  <input
-                    type="date"
-                    value={date}
-                    onChange={(event) => setDate(event.target.value)}
-                  />
-                </label>
-              </div>
-              <label className="ui-choice">
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={(event) => setChecked(event.target.checked)}
-                />
-                Sample task complete
-              </label>
-              <label className="ui-choice">
-                <input
-                  type="checkbox"
-                  role="switch"
-                  checked={enabled}
-                  onChange={(event) => setEnabled(event.target.checked)}
-                />
-                Show supporting information
-              </label>
-              <fieldset>
-                <legend className="muted-text text-sm">
-                  Sample academic path
-                </legend>
-                <div className="showcase-inline">
-                  {["tenure", "defense"].map((value) => (
-                    <label key={value} className="ui-choice">
-                      <input
-                        type="radio"
-                        name="sample-path"
-                        checked={pathType === value}
-                        onChange={() => setPathType(value)}
-                      />
-                      {value === "tenure" ? "Tenure" : "PhD Defense"}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-              {enabled && (
-                <p className="muted-text text-sm">
-                  Selected: {priority} priority,{" "}
-                  {pathType === "tenure" ? "Tenure" : "PhD Defense"}
-                  {date ? `, ${date}` : ""}.
-                </p>
-              )}
-              <button className="button" type="submit">
-                Submit sample form
-              </button>
-            </form>
-          </Section>
-        </div>
-        <Section
-          id="kit-navigation"
-          title="Tabs & segmented controls"
-          description="Arrow keys, Home/End, controlled selection and real view changes."
-        >
-          <Tabs
-            label="Sample views"
-            options={["Overview", "Components", "Layout"]}
-            value={tab}
-            onChange={setTab}
-            panelId="sample-view"
-          />
-          <section
-            id="sample-view"
-            role="tabpanel"
-            aria-label={`${tab} sample view`}
-            tabIndex={0}
-          >
-            <h3>{tab}</h3>
-            <p className="muted-text">
-              {tab === "Overview"
-                ? "A compact overview using actual shared components."
-                : tab === "Components"
-                  ? "Try buttons, fields, badges and progress controls above and below."
-                  : "The layout section demonstrates a contextual working panel with independent scrolling."}
-            </p>
-          </section>
-          <SegmentedControl
-            label="Sample record visibility"
-            options={["All", "Active", "Archived"]}
-            value={visibility}
-            onChange={setVisibility}
-          />
-          <p className="muted-text text-sm">
-            The directory below now shows {visibility.toLowerCase()} sample
-            records.
-          </p>
-        </Section>
-        <Section
-          id="kit-indicators"
-          title="Badges & progress"
-          description="Actual record badges and explicit semantic states. Sample progress is independent of real academic fulfillment."
-        >
-          <div className="showcase-inline">
-            <Badge>Not started</Badge>
-            <Badge tone="info">In progress</Badge>
-            <Badge tone="success">Complete</Badge>
-            <Badge tone="warning">Attention</Badge>
-            <Badge tone="danger">High priority</Badge>
-            <RecordCategoryBadge category="publication" />
-            <RecordCategoryBadge category="service" />
-            <RecordStatusBadge status="active" />
-            <RecordStatusBadge status="archived" />
-          </div>
-          <label className="form-field">
-            <span>Sample progress percentage: {percent}%</span>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              value={percent}
-              onChange={(event) => setPercent(Number(event.target.value))}
-            />
-          </label>
-          <div className="showcase-progress">
-            <ProgressIndicator
-              value={percent}
-              label="Sample task progress"
-              tone="success"
-            />
-            <ProgressIndicator
-              value={percent}
-              label="Sample circular progress"
-              circular
-            />
-            <ProgressIndicator
-              value={null}
-              label="Unavailable sample progress"
-            />
-          </div>
-        </Section>
-        <Section
-          id="kit-statistics"
-          title="Statistic cards"
-          description="The existing StatisticCard component, including honest loading and unavailable states."
-        >
-          <div className="dashboard-statistic-grid">
-            <StatisticCard
-              data={{
-                id: "sample-record-total",
-                title: "Sample records",
-                icon: BookOpen,
-                value: samples.length,
-                unavailableReason: "Sample unavailable",
-              }}
-            />
-            <StatisticCard
-              data={{
-                id: "sample-task-complete",
-                title: "Sample task completion",
-                icon: ListChecks,
-                value: checked ? 1 : 0,
-                completionPercentage: checked ? 100 : 0,
-                progressLabel: "Sample task",
-                unavailableReason: "Sample unavailable",
-              }}
-            />
-            <StatisticCard
-              data={{
-                id: "sample-loading",
-                title: "Loading example",
-                icon: Target,
-                dataState: "loading",
-                unavailableReason: "Not loaded",
-              }}
-            />
-            <StatisticCard
-              data={{
-                id: "sample-unavailable",
-                title: "Unavailable example",
-                icon: Target,
-                dataState: "unavailable",
-                unavailableReason: "No sample source connected.",
-              }}
-            />
-          </div>
-        </Section>
-        <Section
-          id="kit-lists"
-          title="Search toolbar & expandable directory"
-          description="Search, visibility filters and selection use only the three local sample records."
-        >
-          <form
-            className="ui-toolbar"
-            onSubmit={(event) => {
-              event.preventDefault();
-              report(`${filtered.length} local sample results`);
-            }}
-          >
-            <SearchField
-              label="Search sample records"
-              value={search}
-              onChange={setSearch}
-              placeholder="Search samples…"
-            />
-            <div className="form-field">
-              <label htmlFor={`${id}-visibility`}>Sample status filter</label>
-              <select
-                id={`${id}-visibility`}
-                value={visibility}
-                onChange={(event) => setVisibility(event.target.value)}
-              >
-                {["All", "Active", "Archived"].map((value) => (
-                  <option key={value}>{value}</option>
-                ))}
-              </select>
-            </div>
-            <button className="button button-secondary" type="submit">
-              Search samples
-            </button>
-            <button
-              className="button button-text"
-              type="button"
-              onClick={() => {
-                setSearch("");
-                setVisibility("All");
-              }}
-            >
-              Reset filters
-            </button>
-          </form>
-          <ExpandableGroup
-            title="Sample academic records"
-            description={`${filtered.length} matching local samples`}
-          >
-            {filtered.length ? (
-              filtered.map((item) => (
-                <SelectableRow
-                  key={item.id}
-                  title={item.title}
-                  description="Local sample · Academic Record"
-                  icon={<BookOpen size={20} />}
-                  selected={selected === item.id}
-                  onSelect={() => {
-                    setSelected(item.id);
-                    report(`Selected ${item.title}`);
-                  }}
-                >
-                  <RecordCategoryBadge category={item.category} />
-                  <RecordStatusBadge status={item.status} />
-                </SelectableRow>
-              ))
-            ) : (
-              <div className="showcase-empty">
-                <Search size={28} aria-hidden="true" />
-                <h3>No matching sample records</h3>
-                <p className="muted-text">
-                  Clear the search or change visibility to see the samples.
-                </p>
-              </div>
-            )}
-          </ExpandableGroup>
-        </Section>
-        <Section
-          id="kit-modals"
-          title="Shared modal & confirmations"
-          description="RecordModal supplies native isolation, one body scroller, focus handling and a stable footer."
-        >
-          <button
-            className="button"
-            onClick={() => {
-              modalTrigger.current = document.activeElement as HTMLElement;
-              setModal(true);
-            }}
-          >
-            Open sample modal
-          </button>
-          <p className="muted-text text-sm">
-            Edit local notes to exercise guarded dismissal. The modal never
-            requests a real record.
-          </p>
-        </Section>
-        <Section
-          id="kit-layouts"
-          title="Contextual working layout"
-          description="WorkspaceFrame and WorkingPanel are visual primitives. Requirements & Tasks has not been restructured in this stage."
-        >
-          <div className="showcase-working-layout">
-            <WorkspaceFrame
-              panel={
-                panel ? (
-                  <WorkingPanel
-                    title={selectedItem.title}
-                    eyebrow="LOCAL SAMPLE"
-                    onClose={() => setPanel(false)}
-                    onAfterClose={() => panelTrigger.current?.focus()}
-                    footer={
-                      <button
-                        className="button button-secondary"
-                        onClick={() => setPanel(false)}
-                      >
-                        Close sample panel
-                      </button>
-                    }
-                  >
-                    <div className="showcase-stack">
-                      <div className="showcase-inline">
-                        <RecordCategoryBadge category={selectedItem.category} />
-                        <RecordStatusBadge status={selectedItem.status} />
-                      </div>
-                      <p>
-                        A nonmodal context for the selected sample. Main content
-                        remains available on wide screens.
-                      </p>
-                      <ProgressIndicator
-                        value={percent}
-                        label="Panel sample progress"
-                        tone="success"
-                      />
-                      {Array.from({ length: 10 }, (_, index) => (
-                        <section key={index}>
-                          <h3>Sample section {index + 1}</h3>
-                          <p className="muted-text">
-                            This deliberately repeated sample content
-                            demonstrates the single scrolling panel body. The
-                            header and footer stay available.
-                          </p>
-                        </section>
-                      ))}
-                    </div>
-                  </WorkingPanel>
-                ) : undefined
-              }
-            >
-              <div className="showcase-stack">
-                <h3>Sample main workspace</h3>
-                <p className="muted-text">
-                  The panel starts beside this heading, not below its toolbar or
-                  list. On narrow screens it becomes the working view; closing
-                  returns here without losing state.
-                </p>
+              <div className="showcase-inline">
+                <Badge tone="info">Interactive playground</Badge>
                 <button
                   ref={panelTrigger}
-                  className="button"
-                  onClick={() => setPanel(true)}
+                  className="button button-secondary"
+                  onClick={() => (panel ? closePanel() : openPanel())}
                 >
-                  Open selected working panel
+                  {panel ? "Hide working panel" : "Open selected working panel"}
                 </button>
-                <ExpandableGroup title="Local sample directory">
-                  {samples.map((item) => (
+              </div>
+            </PageHeader>
+            <p className="showcase-notice">
+              Local samples only. No Firebase data or real account actions.
+              Theme and density use your existing browser preferences.{" "}
+            </p>
+            <details className="showcase-guide">
+              <summary>Playground controls & component index</summary>{" "}
+              <nav className="showcase-index" aria-label="UI kit sections">
+                {[
+                  "Foundations",
+                  "Buttons",
+                  "Forms",
+                  "Navigation",
+                  "Indicators",
+                  "Statistics",
+                  "Lists",
+                  "Modals",
+                  "Layouts",
+                ].map((label) => (
+                  <a key={label} href={`#kit-${label.toLowerCase()}`}>
+                    {label}
+                  </a>
+                ))}
+              </nav>
+              <div className="showcase-preferences">
+                <div className="form-field">
+                  <label htmlFor={`${id}-theme`}>Color theme</label>
+                  <select
+                    id={`${id}-theme`}
+                    value={preferences.theme}
+                    onChange={(event) =>
+                      setAppearancePreferences({
+                        theme: event.target.value as typeof preferences.theme,
+                      })
+                    }
+                  >
+                    {colorThemes.map((value) => (
+                      <option key={value}>{value}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="form-field">
+                  <label htmlFor={`${id}-density`}>Display density</label>
+                  <select
+                    id={`${id}-density`}
+                    value={preferences.density}
+                    onChange={(event) =>
+                      setAppearancePreferences({
+                        density: event.target
+                          .value as typeof preferences.density,
+                      })
+                    }
+                  >
+                    {displayDensities.map((value) => (
+                      <option key={value}>{value}</option>
+                    ))}
+                  </select>
+                </div>
+                <span className="muted-text text-sm">
+                  Changes also apply to the application on this browser.
+                </span>
+              </div>
+            </details>
+            <Section
+              id="kit-foundations"
+              title="Foundations"
+              description="Existing tokens, serif headings, interface typography, Lucide icons and density-aware spacing."
+            >
+              <div className="showcase-foundations">
+                <div className="showcase-stack">
+                  <p className="ui-eyebrow">TYPOGRAPHY</p>
+                  <p className="showcase-type-title">Academic workspace</p>
+                  <h3>Section heading</h3>
+                  <p>Clear, readable academic information.</p>
+                  <small className="muted-text">
+                    Supporting text and metadata remain readable.
+                  </small>
+                  <div
+                    className="showcase-inline"
+                    aria-label="Sample Lucide icons"
+                  >
+                    <BookOpen aria-label="Record" />
+                    <GraduationCap aria-label="Academic workspace" />
+                    <ListChecks aria-label="Tasks" />
+                    <Search aria-label="Search" />
+                    <CheckCircle2 aria-label="Complete" />
+                  </div>
+                </div>
+                <div className="showcase-swatches">
+                  {[
+                    "primary",
+                    "navigation-active",
+                    "background",
+                    "surface",
+                    "foreground",
+                    "muted",
+                    "border",
+                    "success",
+                    "warning",
+                    "danger",
+                  ].map((token) => (
+                    <div key={token}>
+                      <span style={{ background: `var(--${token})` }} />
+                      <code>--{token}</code>
+                    </div>
+                  ))}
+                </div>
+                <div className="showcase-stack">
+                  <h3>Spacing & surfaces</h3>
+                  {["tight", "inline", "grid", "stack", "section"].map(
+                    (token) => (
+                      <div className="showcase-spacing" key={token}>
+                        <code>--space-{token}</code>
+                        <span style={{ width: `var(--space-${token})` }} />
+                      </div>
+                    ),
+                  )}
+                  <p className="muted-text text-sm">
+                    Shared radius, quiet borders, subtle shadow. Compact changes
+                    spacing, not touch targets.
+                  </p>
+                </div>
+              </div>
+            </Section>
+            <Section
+              id="kit-statistics"
+              title="Statistic cards"
+              description="Shared icon, value and progress hierarchy. Counts come from the local samples."
+              actions={
+                <div className="form-field">
+                  <label htmlFor={`${id}-data-state`}>Sample data state</label>
+                  <select
+                    id={`${id}-data-state`}
+                    value={sampleDataState}
+                    onChange={(event) =>
+                      setSampleDataState(
+                        event.target.value as typeof sampleDataState,
+                      )
+                    }
+                  >
+                    <option value="ready">Ready</option>
+                    <option value="loading">Loading</option>
+                    <option value="unavailable">Unavailable</option>
+                  </select>
+                </div>
+              }
+            >
+              <div className="dashboard-statistic-grid">
+                <StatisticCard
+                  data={{
+                    dataState: sampleDataState,
+                    id: "sample-task-complete",
+                    title: "Sample tasks complete",
+                    icon: ListChecks,
+                    value: completed,
+                    supportingText: "of 3 local checklist tasks",
+                    completionPercentage: completion,
+                    progressLabel: "Sample checklist completion",
+                    progressPresentation: "circular",
+                    unavailableReason: "Sample unavailable",
+                  }}
+                />
+                <StatisticCard
+                  data={{
+                    dataState: sampleDataState,
+                    id: "sample-record-total",
+                    title: "Sample records",
+                    icon: BookOpen,
+                    value: samples.length,
+                    statusBreakdown: [
+                      {
+                        label: "Active",
+                        count: samples.filter(
+                          (item) => item.status === "active",
+                        ).length,
+                      },
+                      {
+                        label: "Archived",
+                        count: samples.filter(
+                          (item) => item.status === "archived",
+                        ).length,
+                      },
+                    ],
+                    unavailableReason: "Sample unavailable",
+                  }}
+                />
+                <StatisticCard
+                  data={{
+                    dataState: sampleDataState,
+                    id: "sample-task-total",
+                    title: "Sample tasks",
+                    icon: ListChecks,
+                    value: 3,
+                    completionPercentage: completion,
+                    progressLabel: "Tasks complete",
+                    unavailableReason: "Sample unavailable",
+                  }}
+                />
+                <StatisticCard
+                  data={{
+                    dataState: sampleDataState,
+                    id: "sample-active-total",
+                    title: "Active sample records",
+                    icon: CheckCircle2,
+                    value: samples.filter((item) => item.status === "active")
+                      .length,
+                    supportingText: "Ready for local inspection",
+                    unavailableReason: "Sample unavailable",
+                  }}
+                />
+              </div>
+            </Section>
+            <div className="showcase-grid">
+              <Section
+                id="kit-buttons"
+                title="Buttons"
+                description="Native actions using the application's shared button styles."
+              >
+                <div className="showcase-inline">
+                  <button
+                    className="button"
+                    onClick={() => {
+                      setClicks(clicks + 1);
+                      report(`Sample primary action ${clicks + 1}`);
+                    }}
+                  >
+                    <Plus size={18} aria-hidden="true" />
+                    Primary action
+                  </button>
+                  <button
+                    className="button button-secondary"
+                    onClick={() => report("Sample secondary action")}
+                  >
+                    Secondary
+                  </button>
+                  <button
+                    className="button button-text"
+                    onClick={() => report("Sample text action")}
+                  >
+                    Text action
+                  </button>
+                  <button
+                    className="button button-danger"
+                    onClick={() => {
+                      modalTrigger.current =
+                        document.activeElement as HTMLElement;
+                      setModal(true);
+                      setConfirmation({
+                        title: "Remove sample item?",
+                        description:
+                          "This demonstration cannot delete real data.",
+                        confirmLabel: "Remove Sample",
+                        cancelLabel: "Cancel",
+                        onCancel: () => {
+                          setConfirmation(undefined);
+                          setModal(false);
+                        },
+                        onConfirm: () => {
+                          report("Sample removal confirmed. No data changed.");
+                          setConfirmation(undefined);
+                          setModal(false);
+                        },
+                      });
+                    }}
+                  >
+                    Destructive
+                  </button>
+                  <button className="button" disabled>
+                    Disabled
+                  </button>
+                  <button
+                    className="workspace-icon-button"
+                    aria-label="Add sample item"
+                    title="Add sample item"
+                    onClick={() => report("Sample icon action")}
+                  >
+                    <Plus size={20} aria-hidden="true" />
+                  </button>
+                </div>
+                <div className="showcase-inline">
+                  <button
+                    className="button"
+                    disabled={pending}
+                    aria-busy={pending}
+                    onClick={() => setPending(true)}
+                  >
+                    {pending
+                      ? "Sample operation pending…"
+                      : "Simulate pending action"}
+                  </button>
+                  {pending && (
+                    <button
+                      className="button button-secondary"
+                      onClick={() => {
+                        setPending(false);
+                        report("Sample operation finished");
+                      }}
+                    >
+                      Finish sample operation
+                    </button>
+                  )}
+                </div>
+                <p role="status" className="muted-text text-sm">
+                  {feedback || "Click an action to see local feedback."}
+                </p>
+              </Section>
+              <Section
+                id="kit-forms"
+                title="Inputs & controls"
+                description="Labeled native fields, validation, selection and toggles."
+              >
+                <form
+                  className="showcase-stack"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (!name.trim()) {
+                      setFormError("Enter a sample title.");
+                      return;
+                    }
+                    setFormError("");
+                    report(`Sample form submitted: ${name.trim()}`);
+                  }}
+                  noValidate
+                >
+                  <label className="form-field">
+                    <span>Sample title</span>
+                    <input
+                      value={name}
+                      maxLength={100}
+                      onChange={(event) => setName(event.target.value)}
+                      aria-invalid={!!formError}
+                      aria-describedby={
+                        formError ? "sample-title-error" : undefined
+                      }
+                    />
+                  </label>
+                  {formError && (
+                    <p
+                      id="sample-title-error"
+                      role="alert"
+                      className="auth-error"
+                    >
+                      {formError}
+                    </p>
+                  )}
+                  <div className="showcase-fields">
+                    <div className="form-field">
+                      <label htmlFor={`${id}-priority`}>Sample priority</label>
+                      <select
+                        id={`${id}-priority`}
+                        value={priority}
+                        onChange={(event) => setPriority(event.target.value)}
+                      >
+                        <option value="normal">Normal</option>
+                        <option value="high">High</option>
+                        <option value="low">Low</option>
+                      </select>
+                    </div>
+                    <label className="form-field">
+                      <span>Sample target date</span>
+                      <input
+                        type="date"
+                        value={date}
+                        onChange={(event) => setDate(event.target.value)}
+                      />
+                    </label>
+                  </div>
+                  <label className="ui-choice">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(event) => setChecked(event.target.checked)}
+                    />
+                    Sample task complete
+                  </label>
+                  <label className="ui-choice">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={enabled}
+                      onChange={(event) => setEnabled(event.target.checked)}
+                    />
+                    Show supporting information
+                  </label>
+                  <fieldset>
+                    <legend className="muted-text text-sm">
+                      Sample academic path
+                    </legend>
+                    <div className="showcase-inline">
+                      {["tenure", "defense"].map((value) => (
+                        <label key={value} className="ui-choice">
+                          <input
+                            type="radio"
+                            name="sample-path"
+                            checked={pathType === value}
+                            onChange={() => setPathType(value)}
+                          />
+                          {value === "tenure" ? "Tenure" : "PhD Defense"}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                  {enabled && (
+                    <p className="muted-text text-sm">
+                      Selected: {priority} priority,{" "}
+                      {pathType === "tenure" ? "Tenure" : "PhD Defense"}
+                      {date ? `, ${date}` : ""}.
+                    </p>
+                  )}
+                  <div className="showcase-inline">
+                    <button className="button" type="submit">
+                      Submit sample form
+                    </button>
+                  </div>
+                </form>
+              </Section>
+            </div>
+            <Section
+              id="kit-navigation"
+              title="Tabs & segmented controls"
+              description="Arrow keys, Home/End, controlled selection and real view changes."
+            >
+              <Tabs
+                label="Sample views"
+                options={["Overview", "Components", "Layout"]}
+                value={tab}
+                onChange={setTab}
+                panelId="sample-view"
+              />
+              <section
+                id="sample-view"
+                role="tabpanel"
+                aria-label={`${tab} sample view`}
+                tabIndex={0}
+              >
+                <h3>{tab}</h3>
+                <p className="muted-text">
+                  {tab === "Overview"
+                    ? "A compact overview using actual shared components."
+                    : tab === "Components"
+                      ? "Try buttons, fields, badges and progress controls above and below."
+                      : "The layout section demonstrates a contextual working panel with independent scrolling."}
+                </p>
+              </section>
+              <SegmentedControl
+                label="Sample record visibility"
+                options={["All", "Active", "Archived"]}
+                value={visibility}
+                onChange={setVisibility}
+              />
+              <p className="muted-text text-sm">
+                The directory below now shows {visibility.toLowerCase()} sample
+                records.
+              </p>
+            </Section>
+            <Section
+              id="kit-indicators"
+              title="Badges & progress"
+              description="Actual record badges and explicit semantic states. Sample progress is independent of real academic fulfillment."
+            >
+              <div className="showcase-inline">
+                <Badge>Not started</Badge>
+                <Badge tone="info">In progress</Badge>
+                <Badge tone="success">Complete</Badge>
+                <Badge tone="warning">Attention</Badge>
+                <Badge tone="danger">High priority</Badge>
+                <RecordCategoryBadge category="publication" />
+                <RecordCategoryBadge category="service" />
+                <RecordStatusBadge status="active" />
+                <RecordStatusBadge status="archived" />
+              </div>
+              <label className="form-field">
+                <span>Sample progress percentage: {percent}%</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={percent}
+                  onChange={(event) => setPercent(Number(event.target.value))}
+                />
+              </label>
+              <div className="showcase-progress">
+                <ProgressIndicator
+                  value={percent}
+                  label="Sample task progress"
+                  tone="success"
+                />
+                <ProgressIndicator
+                  value={percent}
+                  label="Sample circular progress"
+                  circular
+                />
+                <ProgressIndicator
+                  value={null}
+                  label="Unavailable sample progress"
+                />
+              </div>
+            </Section>
+            <Section
+              id="kit-lists"
+              title="Search toolbar & expandable directory"
+              description="Search, visibility filters and selection use only the three local sample records."
+            >
+              <DirectoryToolbar
+                label="Sample record directory"
+                search={
+                  <SearchField
+                    label="Search sample records"
+                    value={search}
+                    onChange={setSearch}
+                    placeholder="Search samples…"
+                  />
+                }
+                filters={
+                  <>
+                    <div className="form-field">
+                      <label htmlFor={`${id}-visibility`}>Status</label>
+                      <select
+                        id={`${id}-visibility`}
+                        value={visibility}
+                        onChange={(event) => setVisibility(event.target.value)}
+                      >
+                        {["All", "Active", "Archived"].map((value) => (
+                          <option key={value}>{value}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="form-field">
+                      <label htmlFor={`${id}-category`}>Category</label>
+                      <select
+                        id={`${id}-category`}
+                        value={category}
+                        onChange={(event) => setCategory(event.target.value)}
+                      >
+                        <option value="all">All categories</option>
+                        {[...new Set(samples.map((item) => item.category))].map(
+                          (value) => (
+                            <option key={value} value={value}>
+                              {recordCategories[value]}
+                            </option>
+                          ),
+                        )}
+                      </select>
+                    </div>
+                  </>
+                }
+                viewControl={
+                  <SegmentedControl
+                    label="Sample directory view"
+                    options={["List", "Timeline"]}
+                    icons={{
+                      List: <List size={16} />,
+                      Timeline: <CalendarDays size={16} />,
+                    }}
+                    value={view}
+                    onChange={setView}
+                  />
+                }
+              />
+              <p className="muted-text text-sm" role="status">
+                {filtered.length} matching local samples · {view} view
+              </p>
+              <ExpandableGroup
+                title={
+                  view === "Timeline"
+                    ? "Sample accomplishment timeline"
+                    : "Sample academic records"
+                }
+                description={`${filtered.length} matching local samples`}
+              >
+                {filtered.length ? (
+                  filtered.map((item) => (
                     <SelectableRow
                       key={item.id}
                       title={item.title}
-                      selected={selected === item.id}
-                      onSelect={() => setSelected(item.id)}
+                      description={
+                        view === "Timeline"
+                          ? readableDate(item.date)
+                          : "Local sample · Academic Record"
+                      }
                       icon={<BookOpen size={20} />}
+                      selected={selected === item.id}
+                      onSelect={() => {
+                        openPanel(item.id);
+                        report(`Selected ${item.title}`);
+                      }}
                     >
+                      <RecordCategoryBadge category={item.category} />
                       <RecordStatusBadge status={item.status} />
                     </SelectableRow>
-                  ))}
-                </ExpandableGroup>
-              </div>
-            </WorkspaceFrame>
-          </div>
-        </Section>
-        {modal && (
-          <RecordModal
-            titleId="sample-modal-title"
-            eyebrow="LOCAL SAMPLE"
-            className="showcase-modal"
-            onRequestClose={closeModal}
-            onAfterClose={() => modalTrigger.current?.focus()}
-            message=""
-            confirmation={confirmation}
-            footer={
-              <>
-                <button
-                  className="button button-secondary"
-                  onClick={closeModal}
-                >
-                  Close sample modal
-                </button>
+                  ))
+                ) : (
+                  <div className="showcase-empty">
+                    <Search size={28} aria-hidden="true" />
+                    <h3>No matching sample records</h3>
+                    <p className="muted-text">
+                      Clear the search or change visibility to see the samples.
+                    </p>
+                  </div>
+                )}
+              </ExpandableGroup>
+            </Section>
+            <Section
+              id="kit-modals"
+              title="Shared modal & confirmations"
+              description="RecordModal supplies native isolation, one body scroller, focus handling and a stable footer."
+            >
+              <div className="showcase-inline">
+                {" "}
                 <button
                   className="button"
                   onClick={() => {
-                    setSavedNotes(notes);
-                    report("Sample notes saved in local component state only");
-                    setModal(false);
+                    modalTrigger.current =
+                      document.activeElement as HTMLElement;
+                    setModal(true);
                   }}
                 >
-                  Save sample notes
+                  Open sample modal
                 </button>
-              </>
-            }
-          >
-            <h2 id="sample-modal-title" className="record-title" tabIndex={-1}>
-              Sample academic record
-            </h2>
-            <div className="showcase-stack">
-              <div className="showcase-inline">
-                <RecordCategoryBadge category="publication" />
-                <RecordStatusBadge status="active" />
               </div>
-              <label className="form-field">
-                <span>Sample notes</span>
-                <textarea
-                  rows={4}
-                  maxLength={500}
-                  value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
-                />
-              </label>
-              <p className="muted-text">
-                Unsaved sample notes trigger a discard confirmation on Close,
-                Escape or backdrop dismissal.
+              <p className="muted-text text-sm">
+                Edit local notes to exercise guarded dismissal. The modal never
+                requests a real record.
               </p>
-            </div>
-          </RecordModal>
-        )}
+            </Section>
+            <Section
+              id="kit-layouts"
+              title="Contextual layout"
+              description="The page itself demonstrates sidebar + workspace + working panel."
+            >
+              <p className="muted-text text-sm">
+                Select a sample row to inspect its context. The main workspace
+                and panel scroll independently. Close and reopen the panel from
+                the page header; narrow screens show one working view at a time.
+                Actual Requirements & Tasks remains unchanged.
+              </p>
+            </Section>
+          </div>
+        </WorkspaceFrame>
       </div>
+      {modal && (
+        <RecordModal
+          titleId="sample-modal-title"
+          eyebrow="LOCAL SAMPLE"
+          className="showcase-modal"
+          onRequestClose={closeModal}
+          onAfterClose={() => modalTrigger.current?.focus()}
+          message=""
+          confirmation={confirmation}
+          footer={
+            <>
+              <button className="button button-secondary" onClick={closeModal}>
+                Close sample modal
+              </button>
+              <button
+                className="button"
+                onClick={() => {
+                  setSavedNotes(notes);
+                  report("Sample notes saved in local component state only");
+                  setModal(false);
+                }}
+              >
+                Save sample notes
+              </button>
+            </>
+          }
+        >
+          <h2 id="sample-modal-title" className="record-title" tabIndex={-1}>
+            Sample academic record
+          </h2>
+          <div className="showcase-stack">
+            <div className="showcase-inline">
+              <RecordCategoryBadge category="publication" />
+              <RecordStatusBadge status="active" />
+            </div>
+            <label className="form-field">
+              <span>Sample notes</span>
+              <textarea
+                rows={4}
+                maxLength={500}
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+              />
+            </label>
+            <p className="muted-text">
+              Unsaved sample notes trigger a discard confirmation on Close,
+              Escape or backdrop dismissal.
+            </p>
+          </div>
+        </RecordModal>
+      )}
     </AuthenticatedShell>
   );
 }

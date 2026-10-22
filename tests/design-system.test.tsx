@@ -113,7 +113,12 @@ it("switches keyboard tabs and segmented filters and shows a real empty state", 
   expect(
     within(directory).getByText("No matching sample records"),
   ).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Reset filters" }));
+  fireEvent.change(screen.getByLabelText("Search sample records"), {
+    target: { value: "" },
+  });
+  fireEvent.change(screen.getByLabelText("Status", { selector: "select" }), {
+    target: { value: "All" },
+  });
   expect(
     within(directory).getByRole("button", { name: /Sample published article/ }),
   ).toBeVisible();
@@ -157,7 +162,12 @@ it("opens a nonmodal working panel, preserves selection, scrolls its body and re
   expect(
     within(panel).getByRole("heading", { name: "Sample published article" }),
   ).toHaveFocus();
-  expect(within(panel).getAllByText(/Sample section/)).toHaveLength(10);
+  expect(
+    within(panel).getByRole("heading", { name: "Review checklist" }),
+  ).toBeVisible();
+  expect(
+    within(panel).getByRole("heading", { name: "Related sample records" }),
+  ).toBeVisible();
   expect(panel.querySelector(".working-panel-body")).not.toBeNull();
   fireEvent.click(
     within(panel).getByRole("button", { name: "Close working panel" }),
@@ -169,6 +179,7 @@ it("opens a nonmodal working panel, preserves selection, scrolls its body and re
 });
 it("updates real appearance preferences and keeps shell navigation, workspace and sign out simulated", () => {
   setup();
+  fireEvent.click(screen.getByText("Playground controls & component index"));
   fireEvent.change(
     screen.getByLabelText("Color theme", { selector: "select" }),
     { target: { value: "dark" } },
@@ -198,4 +209,90 @@ it("never fabricates progress for invalid values", () => {
   render(<ProgressIndicator value={120} label="Invalid sample" />);
   expect(screen.getByText("Invalid sample: unavailable")).toBeVisible();
   expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+});
+
+it("uses the shared compact toolbar with live List/Timeline views and no submit/reset fixtures", () => {
+  setup();
+  const directory = document.getElementById("kit-lists")!;
+  expect(
+    within(directory).getByRole("search", { name: "Sample record directory" }),
+  ).toBeVisible();
+  expect(
+    within(directory).queryByRole("button", { name: "Search samples" }),
+  ).not.toBeInTheDocument();
+  expect(
+    within(directory).queryByRole("button", { name: "Reset filters" }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(within(directory).getByRole("radio", { name: "Timeline" }));
+  expect(
+    within(directory).getByText("Sample accomplishment timeline"),
+  ).toBeVisible();
+  expect(within(directory).getByText("October 21, 2026")).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Search sample records"), {
+    target: { value: "committee" },
+  });
+  expect(
+    within(directory).getByRole("button", { name: /Sample committee service/ }),
+  ).toBeVisible();
+  expect(
+    within(directory).queryByRole("button", {
+      name: /Sample published article/,
+    }),
+  ).not.toBeInTheDocument();
+});
+it("opens desktop context by default without taking focus and preserves it through local selection", () => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: true,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  setup();
+  const panel = screen.getByRole("complementary", {
+    name: "Sample published article",
+  });
+  expect(
+    within(panel).getByRole("heading", { name: "Sample published article" }),
+  ).not.toHaveFocus();
+  fireEvent.click(
+    within(document.getElementById("kit-lists")!).getByRole("button", {
+      name: /Sample committee service/,
+    }),
+  );
+  expect(
+    screen.getByRole("complementary", { name: "Sample committee service" }),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Close working panel" }));
+  expect(
+    screen.queryByRole("complementary", { name: "Sample committee service" }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Open selected working panel" }),
+  );
+  expect(
+    screen.getByRole("complementary", { name: "Sample committee service" }),
+  ).toBeVisible();
+});
+
+it("demonstrates truthful shared card states without exposing stale sample metrics", () => {
+  setup();
+  const stats = document.getElementById("kit-statistics")!;
+  fireEvent.change(screen.getByLabelText("Sample data state"), {
+    target: { value: "loading" },
+  });
+  expect(within(stats).getAllByText("Loading summary…")).toHaveLength(4);
+  expect(stats.querySelector(".statistic-value")).toBeNull();
+  expect(within(stats).queryByRole("progressbar")).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Sample data state"), {
+    target: { value: "unavailable" },
+  });
+  expect(within(stats).getAllByText("Sample unavailable")).toHaveLength(4);
+  fireEvent.change(screen.getByLabelText("Sample data state"), {
+    target: { value: "ready" },
+  });
+  expect(stats.querySelectorAll(".statistic-value")).toHaveLength(4);
+  expect(
+    within(stats).getByRole("progressbar", {
+      name: "Sample checklist completion",
+    }),
+  ).toHaveAttribute("aria-valuenow", "33");
 });

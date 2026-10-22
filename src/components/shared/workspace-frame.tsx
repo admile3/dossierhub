@@ -25,6 +25,7 @@ export function WorkingPanel({
   footer,
   onClose,
   onAfterClose,
+  autoFocus = true,
 }: {
   title: string;
   eyebrow?: string;
@@ -32,17 +33,21 @@ export function WorkingPanel({
   footer?: ReactNode;
   onClose: () => void;
   onAfterClose: () => void;
+  autoFocus?: boolean;
 }) {
   const id = useId(),
     heading = useRef<HTMLHeadingElement>(null);
   const restore = useRef(onAfterClose);
   useEffect(() => {
     const restoreFocus = restore.current;
-    heading.current?.focus({ preventScroll: true });
+
     return () => {
       restoreFocus();
     };
   }, []);
+  useEffect(() => {
+    if (autoFocus) heading.current?.focus({ preventScroll: true });
+  }, [autoFocus]);
   return (
     <aside className="ui-working-panel" aria-labelledby={id}>
       <header>
