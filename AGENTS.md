@@ -18,6 +18,7 @@ DossierHub serves graduate students preparing for defense and university faculty
 - Build from a centralized token system and shared accessible components.
 - Reuse established page layouts, templates, form patterns, loading states, and error states before adding new ones.
 - Avoid hard-coded colors, typography, or inconsistent spacing within feature modules.
+- Shared visual/interaction patterns belong to the application design system. Working panels are generic viewing/creation/editing containers; modules own content, actions, validation and state. Panel infrastructure must not depend on module models, statuses, routes or Firebase collections. Prefer panels when surrounding workspace context is useful; retain dialogs for confirmations and focused selections.
 
 ## Security and data integrity
 

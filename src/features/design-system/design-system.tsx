@@ -427,7 +427,7 @@ export function DesignSystem() {
       }}
     >
       <div className="showcase-frame">
-        <WorkspaceFrame panel={workingPanel}>
+        <WorkspaceFrame panel={workingPanel} resizable>
           <div className="showcase">
             <PageHeader
               title="V2 UI Kit & Design System"

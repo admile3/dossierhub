@@ -5076,3 +5076,51 @@ body:has(.appearance-dialog[open]) {
     justify-self: start;
   }
 }
+
+/* Opt-in application-level panel sizing; narrow layouts retain one working view. */
+.ui-workspace-frame.is-resizable {
+  position: relative;
+}
+.working-panel-resizer {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  right: calc(var(--working-panel-width, 24rem) - 6px);
+  width: 12px;
+  cursor: col-resize;
+  touch-action: none;
+  border-radius: var(--radius);
+}
+.working-panel-resizer::after {
+  content: "";
+  position: absolute;
+  top: 40%;
+  bottom: 40%;
+  left: 5px;
+  width: 2px;
+  background: var(--input-border);
+  border-radius: var(--radius);
+}
+.working-panel-resizer:is(:hover, :focus-visible)::after,
+.is-resizing .working-panel-resizer::after {
+  background: var(--primary);
+}
+.working-panel-resizer:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.ui-workspace-frame.is-resizing,
+.ui-workspace-frame.is-resizing * {
+  user-select: none;
+  cursor: col-resize;
+}
+@container (min-width: 960px) {
+  .academic-shell .ui-workspace-frame.has-panel.is-resizable {
+    grid-template-columns: minmax(0, 1fr) var(--working-panel-width, 24rem);
+  }
+  .working-panel-resizer {
+    display: block;
+  }
+}

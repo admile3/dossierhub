@@ -1,6 +1,6 @@
 # V2 visual foundation — specification and implementation plan
 
-**Status after Stage V2-C.1:** The shared visual foundation and interactive UI kit are implemented. The V2 UI Kit is authoritative for component styling; the owner-approved Requirements & Tasks mockup is authoritative for spatial composition. Requirements' full-height working-panel migration remains the next stage. Mockup names, counts and destinations are not feature specifications. Existing behavior/security remain authoritative. See the [Design Standard](dossierhub-design-standard.md).
+**Status after Stage V2-C.3:** The shared visual foundation and interactive UI kit are implemented. The V2 UI Kit is authoritative for component styling; the owner-approved Requirements & Tasks mockup is authoritative for spatial composition. Requirements' full-height working-panel migration remains the next stage. Mockup names, counts and destinations are not feature specifications. Existing behavior/security remain authoritative. See the [Design Standard](dossierhub-design-standard.md).
 
 ## Implemented shared foundation (V2-C)
 
@@ -88,3 +88,35 @@ Each implementation stage needs explicit scope approval, targeted behavior/integ
 The local showcase now defaults to a requirement-style context on desktop, with a selected example directory directly after the page header. The academic-record example remains selectable; the real Requirements & Tasks module is unchanged. Local task rows use 44px circular completion controls, date-only human-readable dates, text status pills and a native completed-task disclosure. Task progress never implies requirement fulfillment. These sample rows remain showcase-specific rather than introducing a parallel task model.
 
 Shared `WorkingPanel` retains its stable header/footer and independently scrolling body, with a restrained left shadow, header divider and display-serif title. Interface descriptions, task text and controls use the existing sans-serif stack; no fonts were added. Native thin scrollbars inherit theme tokens throughout the authenticated shell, with stronger thumb contrast on hover/focus; unsupported browsers retain their native scrolling. Approved statistic cards, directory toolbar, badges/progress, shell and route isolation are preserved. V2-D migration remains pending visual approval.
+
+## Stage V2-C.3 — application-wide working panels
+
+Working panels belong to the shared application design system, not Requirements & Tasks. They are generic containers for viewing, creating and editing; modules supply their content, actions, validation, selection, authorization and draft state. The infrastructure has no module data/status/route/collection dependencies. Prefer contextual panels where interacting with the surrounding workspace helps; retain dialogs for confirmations, focused selections and guarded modal workflows.
+
+`WorkspaceFrame` accepts optional `resizable` (default `false`). The showcase opts in; neither Requirements & Tasks nor Calendar has migrated. Desktop panel default/minimum is the approved 24rem (384px at the existing 16px root). Maximum is the smaller of 720px and container width minus the actual grid gap minus a 480px main-workspace reserve. This uses the available container, not a fixed viewport percentage. `ResizeObserver` reclamps on sidebar/container resizing. Below the existing 960px container breakpoint the handle disappears and the existing single working-view presentation remains; child drafts stay mounted.
+
+Drag the panel's left-edge separator left to widen, right to narrow. Left/Right Arrow adjust by 16px (Shift: 64px), End expands to the available maximum, Home or double-click resets. The focusable separator exposes pixel bounds/value and instructions to assistive technology. Pointer capture and temporary selection suppression prevent accidental text selection; pointer cancellation, lost capture and window blur end a drag. Shared browser preference `dossierhub.working-panel-width` stores pixels, without Firebase. Saved widths are clamped for the current container; the preferred width returns when space permits. Invalid or inaccessible storage falls back safely; resizing is optional and storage failure does not block work.
+
+Cross-module adoption uses the existing composition:
+
+```tsx
+<WorkspaceFrame
+  resizable
+  panel={
+    selected ? (
+      <WorkingPanel
+        title={title}
+        onClose={requestClose}
+        onAfterClose={restoreOriginFocus}
+        footer={moduleActions}
+      >
+        {moduleContent}
+      </WorkingPanel>
+    ) : undefined
+  }
+>
+  {moduleWorkspace}
+</WorkspaceFrame>
+```
+
+Modules retain responsibility for dirty/in-flight close guards and explicit return-focus handling; resizing never remounts panel content. A future Calendar editor could sit beside the calendar, preserving navigation, event visibility, draft values, validation and unsaved-change protections while open. This is an adoption example, not an implemented migration. V2-D awaits approval.
