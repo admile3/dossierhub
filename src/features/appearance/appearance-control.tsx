@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
-import { Palette, X } from "lucide-react";
+import { Palette, Settings, X } from "lucide-react";
 import { keepDialogFocus } from "@/components/shared/dialog-focus";
 import {
   colorThemes,
@@ -12,7 +12,15 @@ import {
   useAppearancePreferences,
 } from "./use-appearance";
 
-export function AppearanceControl({ sidebar = false }: { sidebar?: boolean }) {
+export function AppearanceControl({
+  sidebar = false,
+  settings = false,
+}: {
+  sidebar?: boolean;
+  settings?: boolean;
+}) {
+  const label = settings ? "Settings" : "Appearance";
+  const Icon = settings ? Settings : Palette;
   const preferences = useAppearancePreferences();
   const panel = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -32,16 +40,14 @@ export function AppearanceControl({ sidebar = false }: { sidebar?: boolean }) {
     <>
       <button
         type="button"
-        className="button appearance-trigger"
-        title="Appearance"
+        className="button appearance-trigger workspace-nav-item"
+        title={label}
         aria-haspopup="dialog"
         aria-controls={id}
         onClick={() => panel.current?.showModal()}
       >
-        <Palette aria-hidden="true" size={20} />
-        <span className={sidebar ? "workspace-label" : undefined}>
-          Appearance
-        </span>
+        <Icon aria-hidden="true" size={20} />
+        <span className={sidebar ? "workspace-label" : undefined}>{label}</span>
       </button>
       <dialog
         ref={panel}
@@ -52,12 +58,12 @@ export function AppearanceControl({ sidebar = false }: { sidebar?: boolean }) {
       >
         <header className="appearance-panel-header">
           <h2 id={`${id}-title`} className="text-xl font-semibold">
-            Appearance
+            {label}
           </h2>
           <button
             type="button"
             className="workspace-icon-button"
-            aria-label="Close appearance"
+            aria-label={settings ? "Close settings" : "Close appearance"}
             onClick={() => panel.current?.close()}
           >
             <X aria-hidden="true" size={20} />

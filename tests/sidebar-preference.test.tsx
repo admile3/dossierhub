@@ -63,7 +63,7 @@ describe("desktop sidebar preference", () => {
     );
     expect(localStorage.getItem(key)).toBe("true");
     const rail = within(screen.getByRole("complementary"));
-    const logout = rail.getByRole("button", { name: "Sign out" });
+    const logout = rail.getByRole("button", { name: "Profile" });
     expect(logout.querySelector("svg")).not.toBeNull();
     expect(logout.querySelector("span")).toHaveClass("workspace-label");
     expect(rail.getByRole("link", { name: "Record Library" })).toHaveAttribute(
@@ -74,9 +74,9 @@ describe("desktop sidebar preference", () => {
       "title",
       "Dashboard",
     );
-    expect(rail.getByRole("button", { name: "Sign out" })).toHaveAttribute(
+    expect(rail.getByRole("button", { name: "Profile" })).toHaveAttribute(
       "title",
-      "Sign out",
+      "Profile",
     );
     expect(
       screen.getByRole("button", { name: "Expand sidebar" }),
@@ -130,7 +130,7 @@ describe("desktop sidebar preference", () => {
   it("keeps the same label and icon nodes through rapid toggles", () => {
     const view = shell();
     const rail = within(screen.getByRole("complementary"));
-    const button = rail.getByRole("button", { name: "Sign out" });
+    const button = rail.getByRole("button", { name: "Profile" });
     const icon = button.querySelector("svg");
     const label = button.querySelector("span");
     for (let index = 0; index < 7; index++) {

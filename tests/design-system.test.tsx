@@ -206,7 +206,11 @@ it("updates real appearance preferences and keeps shell navigation, workspace an
   expect(
     sidebar.getByRole("button", { name: "Sample PhD Defense" }),
   ).toBeVisible();
-  fireEvent.click(sidebar.getByRole("button", { name: "Sample sign out" }));
+  fireEvent.click(sidebar.getByRole("button", { name: "Profile" }));
+  const profile = screen.getByRole("dialog", { name: "Profile" });
+  fireEvent.click(
+    within(profile).getByRole("button", { name: "Sample sign out" }),
+  );
   expect(network).not.toHaveBeenCalled();
 });
 it("never fabricates progress for invalid values", () => {

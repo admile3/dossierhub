@@ -8,6 +8,8 @@ import {
 } from "react";
 import {
   BookOpen,
+  UserRound,
+  Settings,
   CheckCircle2,
   GraduationCap,
   ListChecks,
@@ -16,6 +18,8 @@ import {
   Plus,
   Search,
 } from "lucide-react";
+import { SidebarItem } from "@/components/shared/sidebar-item";
+import { destinations } from "@/components/shared/navigation";
 import { AuthenticatedShell } from "@/components/shared/authenticated-shell";
 import { PageHeader } from "@/components/shared/page-header";
 import {
@@ -112,6 +116,7 @@ const subscribeDesktop = (notify: () => void) => {
 const desktopSnapshot = () => window.matchMedia(desktopQuery).matches;
 export function DesignSystem() {
   const id = useId();
+  const [previewDestination, setPreviewDestination] = useState("/dashboard");
   const toast = useToast(),
     preferences = useAppearancePreferences();
   const [path, setPath] = useState("/dashboard"),
@@ -474,10 +479,72 @@ export function DesignSystem() {
                 <RecordStatusBadge status={selectedItem.status} />
               </SelectableRow>
             </Section>
+            <Section
+              id="kit-sidebar"
+              title="Navigation & Sidebar"
+              description="The shared rows below show expanded and collapsed presentation. Hover or Tab to inspect interactive states. Use the surrounding shell for real drawer, collapse, Profile and Settings demonstrations."
+            >
+              <div className="sidebar-preview-grid">
+                {[false, true].map((compact) => (
+                  <div
+                    key={String(compact)}
+                    className="sidebar-preview"
+                    data-collapsed={compact}
+                    role="group"
+                    aria-label={
+                      compact
+                        ? "Collapsed sidebar preview"
+                        : "Expanded sidebar preview"
+                    }
+                  >
+                    <div className="workspace-brand">
+                      <GraduationCap size={24} aria-hidden="true" />
+                      <span className="workspace-label">DossierHub</span>
+                    </div>
+                    <div className="workspace-navigation-items">
+                      {destinations.map((item) => (
+                        <SidebarItem
+                          key={item.id}
+                          {...item}
+                          demonstration
+                          active={previewDestination === item.href}
+                          onClick={(event) => {
+                            event.preventDefault();
+                            setPreviewDestination(item.href);
+                          }}
+                        />
+                      ))}
+                    </div>
+                    <div className="workspace-account">
+                      {[
+                        { label: "Profile", icon: UserRound },
+                        { label: "Settings", icon: Settings },
+                      ].map(({ label, icon: Icon }) => (
+                        <button
+                          key={label}
+                          type="button"
+                          className="workspace-nav-item"
+                          title={label}
+                          onClick={() => setPreviewDestination(label)}
+                        >
+                          <Icon size={20} aria-hidden="true" />
+                          <span className="workspace-label">{label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p role="status" className="muted-text text-sm">
+                Local preview selection: {previewDestination}. No navigation or
+                account changes.
+              </p>
+            </Section>
             <details className="showcase-guide">
               <summary>Playground controls & component index</summary>{" "}
               <nav className="showcase-index" aria-label="UI kit sections">
                 {[
+                  "Sidebar",
                   "Foundations",
                   "Buttons",
                   "Forms",

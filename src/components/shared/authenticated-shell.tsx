@@ -8,13 +8,13 @@ import {
   ChevronLeft,
   ChevronRight,
   GraduationCap,
-  LogOut,
   Menu,
   X,
 } from "lucide-react";
 import { AppearanceControl } from "@/features/appearance/appearance-control";
 import { keepDialogFocus } from "./dialog-focus";
-import { SignOut } from "@/features/auth/sign-out";
+import { ProfileControl } from "./profile-control";
+import { SidebarItem } from "./sidebar-item";
 
 import { destinations } from "./navigation";
 
@@ -139,16 +139,13 @@ export function AuthenticatedShell({
         <nav aria-label="Main navigation" className="workspace-navigation">
           <div className="workspace-navigation-items">
             {destinations.map(({ id, href, label, icon: Icon }) => (
-              <Link
+              <SidebarItem
                 key={id}
-                href={demonstration ? "#workspace" : href}
-                prefetch={demonstration ? false : undefined}
-                title={label}
-                aria-current={
-                  pathname === href || pathname.startsWith(`${href}/`)
-                    ? "page"
-                    : undefined
-                }
+                href={href}
+                label={label}
+                icon={Icon}
+                demonstration={!!demonstration}
+                active={pathname === href || pathname.startsWith(`${href}/`)}
                 onClick={(event) => {
                   if (demonstration) {
                     event.preventDefault();
@@ -156,30 +153,16 @@ export function AuthenticatedShell({
                   }
                   closeForNavigation();
                 }}
-              >
-                <Icon aria-hidden="true" size={20} />
-                <span className="workspace-label">{label}</span>
-              </Link>
+              />
             ))}
           </div>
         </nav>
         <div className="workspace-account">
-          <AppearanceControl sidebar={sidebar} />
-          {demonstration ? (
-            <button
-              type="button"
-              className="button"
-              title="Sample sign out"
-              onClick={demonstration.onSignOut}
-            >
-              <LogOut size={20} aria-hidden="true" />
-              <span className={sidebar ? "workspace-label" : undefined}>
-                Sample sign out
-              </span>
-            </button>
-          ) : (
-            <SignOut sidebar={sidebar} />
-          )}
+          <ProfileControl
+            sidebar={sidebar}
+            onSampleSignOut={demonstration?.onSignOut}
+          />
+          <AppearanceControl sidebar={sidebar} settings />
         </div>
       </>
     );

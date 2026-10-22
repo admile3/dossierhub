@@ -5124,3 +5124,107 @@ body:has(.appearance-dialog[open]) {
     display: block;
   }
 }
+
+/* V2-C.4: quiet application-wide navigation; shared with the local kit preview. */
+.academic-shell .workspace-brand {
+  font-size: 1.5rem;
+  letter-spacing: -0.04em;
+}
+.academic-shell .workspace-navigation-items {
+  gap: 0.125rem;
+}
+.academic-shell .workspace-nav-item,
+.academic-shell .workspace-account > :is(.button, button),
+.academic-shell .workspace-account .appearance-trigger {
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+  color: var(--muted);
+  border-radius: var(--control-radius);
+  font-family: var(--font-workspace);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  height: 48px;
+  min-height: 48px;
+  text-align: left;
+}
+.academic-shell .workspace-nav-item:hover,
+.academic-shell
+  .workspace-navigation
+  a.workspace-nav-item:not([aria-disabled="true"]):hover,
+.academic-shell
+  .workspace-account
+  .button.workspace-nav-item:not(:disabled):not([aria-disabled="true"]):hover {
+  background: var(--secondary-surface);
+  border-color: transparent;
+  box-shadow: none;
+  transform: none;
+  color: var(--foreground);
+}
+.academic-shell .workspace-nav-item[aria-current="page"],
+.academic-shell .workspace-nav-item[aria-current="page"]:hover,
+.academic-shell
+  .workspace-navigation
+  a.workspace-nav-item[aria-current="page"]:not([aria-disabled="true"]):hover {
+  background: var(--navigation-active);
+  border-color: transparent;
+  color: var(--primary);
+  font-weight: 600;
+}
+.academic-shell .workspace-nav-item:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.academic-shell .workspace-sidebar .workspace-account > .workspace-nav-item {
+  padding-left: 15px;
+}
+.academic-shell .workspace-account {
+  gap: 0.125rem;
+  padding-top: 0.75rem;
+}
+.academic-shell .workspace-account .profile-dialog .button {
+  display: inline-flex;
+  height: auto;
+  width: auto;
+  padding: var(--control-padding-y) 1rem;
+}
+.profile-dialog > p {
+  margin-bottom: var(--space-stack);
+}
+.sidebar-preview-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-grid);
+  align-items: start;
+}
+.sidebar-preview {
+  width: 250px;
+  background: var(--sidebar-surface);
+  border: 1px solid var(--sidebar-border);
+  border-radius: var(--radius);
+  padding: 0.5rem;
+}
+.sidebar-preview .workspace-brand {
+  margin: 0.75rem;
+}
+.sidebar-preview .workspace-nav-item {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0 15px;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.sidebar-preview .workspace-label {
+  white-space: nowrap;
+}
+.sidebar-preview[data-collapsed="true"] {
+  width: 72px;
+}
+.sidebar-preview[data-collapsed="true"] .workspace-label {
+  opacity: 0;
+}
+.sidebar-preview .workspace-account {
+  margin-top: 0.75rem;
+}

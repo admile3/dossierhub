@@ -1,6 +1,6 @@
 # V2 visual foundation — specification and implementation plan
 
-**Status after Stage V2-C.3:** The shared visual foundation and interactive UI kit are implemented. The V2 UI Kit is authoritative for component styling; the owner-approved Requirements & Tasks mockup is authoritative for spatial composition. Requirements' full-height working-panel migration remains the next stage. Mockup names, counts and destinations are not feature specifications. Existing behavior/security remain authoritative. See the [Design Standard](dossierhub-design-standard.md).
+**Status after Stage V2-C.4:** The shared visual foundation and interactive UI kit are implemented. The V2 UI Kit is authoritative for component styling; the owner-approved Requirements & Tasks mockup is authoritative for spatial composition. Requirements' full-height working-panel migration remains the next stage. Mockup names, counts and destinations are not feature specifications. Existing behavior/security remain authoritative. See the [Design Standard](dossierhub-design-standard.md).
 
 ## Implemented shared foundation (V2-C)
 
@@ -120,3 +120,11 @@ Cross-module adoption uses the existing composition:
 ```
 
 Modules retain responsibility for dirty/in-flight close guards and explicit return-focus handling; resizing never remounts panel content. A future Calendar editor could sit beside the calendar, preserving navigation, event visibility, draft values, validation and unsaved-change protections while open. This is an adoption example, not an implemented migration. V2-D awaits approval.
+
+## Stage V2-C.4 — finalized shared navigation
+
+The actual `AuthenticatedShell` uses shared `SidebarItem` rows: quiet transparent inactive surfaces, compact interface typography, consistent 20px icons and stable 48px rows, soft blue active state and visible focus. The 250px/72px expanded/collapsed widths, delayed label reveal, edge toggle, workspace switching, route matching and mobile drawer remain unchanged. Account entries sit below a subtle separator toward the bottom. The available destinations remain the source of truth; mockup-only destinations were not added.
+
+Profile opens shared `ProfileControl`, a minimal account-action dialog containing the existing `SignOut` component; no profile fields or account data are fabricated or fetched. Settings opens the existing `AppearanceControl` with its Settings label/gear, retaining theme, density, browser persistence and storage-failure behavior. No new routes or Auth contracts are introduced. Native dialogs retain keyboard focus containment, Escape dismissal and trigger restoration, including within the mobile drawer; hidden desktop/mobile copies close at the breakpoint. The isolated showcase substitutes sample sign-out only.
+
+The Navigation & Sidebar showcase section composes actual `SidebarItem` rows in bounded 250px/72px previews; selection is local, and Profile/Settings preview rows report local selections. Use the surrounding real demonstration shell to exercise account surfaces, persistence, drawer and sidebar transitions. Hover/focus are actual interactive states rather than painted examples. Existing working-panel resizing remains opt-in and responds to shell width changes. Calendar and Requirements & Tasks migrations remain deferred pending approval.
