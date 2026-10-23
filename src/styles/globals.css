@@ -5824,3 +5824,155 @@ body:has(.appearance-dialog[open]) {
 .academic-shell .calendar-event[aria-pressed="true"] {
   box-shadow: inset 0 0 0 1px var(--primary);
 }
+
+/* V2-E.1: week-aware event lanes above interactive date cells. */
+.academic-shell .calendar-page-header {
+  padding: 0 0 var(--space-grid);
+  gap: var(--space-inline);
+}
+.academic-shell .calendar-page-header > div {
+  min-width: 0;
+}
+.academic-shell .calendar-page-header p {
+  margin-top: var(--space-tight);
+}
+.academic-shell .calendar-toolbar {
+  gap: var(--space-inline);
+}
+.academic-shell .calendar-view-label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: var(--space-inline);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  box-shadow: inset 0 0 0 3px var(--surface);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.academic-shell .calendar-filter-heading {
+  align-items: center;
+  padding-block: var(--space-tight);
+  border-bottom: 1px solid var(--border);
+}
+.academic-shell .calendar-filter-heading > .form-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-inline);
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.academic-shell .calendar-filter-heading > .form-field label {
+  flex-shrink: 0;
+}
+.academic-shell .calendar-filter-heading > .form-field select {
+  min-width: 0;
+}
+.academic-shell .calendar-filter-heading > .button {
+  margin-left: auto;
+}
+.academic-shell .calendar-filter-details[open] {
+  order: 3;
+}
+.academic-shell .calendar-grid .calendar-outside {
+  background: color-mix(in srgb, var(--border) 32%, var(--surface));
+}
+.academic-shell .calendar-outside .calendar-day {
+  color: var(--muted);
+}
+.academic-shell .calendar-grid .calendar-week {
+  position: relative;
+}
+.academic-shell .calendar-event-space {
+  height: 96px;
+}
+.academic-shell .calendar-overflow-slot {
+  min-height: 32px;
+}
+.academic-shell .calendar-week-events {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(44px + 0.3rem);
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: repeat(2, 44px);
+  row-gap: 4px;
+  pointer-events: none;
+  z-index: 1;
+}
+.academic-shell .calendar-week-events .calendar-event {
+  pointer-events: auto;
+  width: auto;
+  min-width: 0;
+  margin-inline: 0.3rem;
+}
+.academic-shell .calendar-event-span {
+  border-radius: 0.35rem;
+}
+.academic-shell .calendar-event-span.continues-before {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left: 2px dashed var(--primary);
+}
+.academic-shell .calendar-event-span.continues-after {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-right: 2px dashed var(--primary);
+}
+@container (max-width:420px) {
+  .academic-shell .calendar-week-events,
+  .academic-shell .calendar-event-space,
+  .academic-shell .calendar-overflow-slot {
+    display: none;
+  }
+  .academic-shell .calendar-filter-heading > .form-field {
+    flex-basis: 100%;
+  }
+  .academic-shell .calendar-toolbar h2 {
+    font-size: 1.125rem;
+  }
+}
+.academic-shell .calendar-grid .calendar-outside.calendar-selected {
+  background: color-mix(
+    in srgb,
+    var(--navigation-active) 60%,
+    var(--secondary-surface)
+  );
+}
+.academic-shell .calendar-day-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+}
+.academic-shell .calendar-day[aria-current="date"] {
+  background: transparent;
+  color: var(--foreground);
+}
+.academic-shell .calendar-day[aria-current="date"] .calendar-day-number {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+@container (max-width:420px) {
+  .academic-shell .calendar-day {
+    flex-direction: column;
+    gap: 2px;
+    min-height: 52px;
+  }
+  .academic-shell .calendar-mobile-count {
+    position: static;
+    transform: none;
+    color: var(--muted);
+  }
+  .academic-shell .calendar-toolbar h2 {
+    flex-basis: calc(100% - 7rem);
+  }
+}
+@media (max-width: 767px) {
+  .academic-shell .calendar-page-header {
+    align-items: flex-start;
+  }
+}

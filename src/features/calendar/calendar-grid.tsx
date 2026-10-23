@@ -1,4 +1,5 @@
 "use client";
+import { calendarDisplayLabel, calendarWeeks } from "./week-layout";
 import { dayLabel, isDateOnly } from "./dates";
 export type DisplayCalendarEntry = {
   id: string;
@@ -7,6 +8,9 @@ export type DisplayCalendarEntry = {
   label: string;
   kind: string;
   time?: string;
+  /** Effective occupied dates in the event’s stored timezone; never record ranges. */
+  spanStart?: string;
+  spanEnd?: string;
   eventId?: string;
   recordId?: string;
   category?: import("@/schemas/record").AcademicRecord["category"];
@@ -53,9 +57,9 @@ export function CalendarGrid({
         </tr>
       </thead>
       <tbody>
-        {Array.from({ length: days.length / 7 }, (_, week) => (
-          <tr key={week}>
-            {days.slice(week * 7, week * 7 + 7).map((day, offset) => {
+        {calendarWeeks(days, byDay).map(({ dates, segments, hidden }, week) => (
+          <tr key={week} className="calendar-week">
+            {dates.map((day, offset) => {
               const entries = byDay.get(day) ?? [];
               return (
                 <td
@@ -94,7 +98,9 @@ export function CalendarGrid({
                       }
                     }}
                   >
-                    {Number(day.split("-")[2])}
+                    <span className="calendar-day-number">
+                      {Number(day.split("-")[2])}
+                    </span>
                     {!!entries.length && (
                       <span
                         className="calendar-mobile-count"
@@ -104,32 +110,59 @@ export function CalendarGrid({
                       </span>
                     )}
                   </button>
-                  <div className="calendar-cell-events">
-                    {entries.slice(0, 2).map((entry) => (
-                      <button
-                        key={entry.id}
-                        className={`calendar-event calendar-event-${entry.kind}`}
-                        aria-pressed={
-                          !!entry.eventId && entry.eventId === selectedEvent
-                        }
-                        title={`${entry.label}: ${entry.title}`}
-                        aria-label={`${entry.label}: ${entry.title}`}
-                        onClick={() => onEntry(entry)}
-                      >
-                        <span className="calendar-event-time">
-                          <i aria-hidden="true" />
-                          {entry.time ?? entry.label.replace("Record ", "")}
-                        </span>
-                        <strong>{entry.title}</strong>
-                      </button>
-                    ))}
-                    {entries.length > 2 && (
+                  <div className="calendar-event-space" aria-hidden="true" />
+                  {offset === 0 && (
+                    <div className="calendar-week-events">
+                      {segments
+                        .filter((segment) => segment.lane < 2)
+                        .map((segment) => {
+                          const { entry } = segment;
+                          const spanning =
+                            !!entry.spanStart &&
+                            entry.spanStart < entry.spanEnd!;
+                          const accessible = `${calendarDisplayLabel(entry.label)}: ${entry.title}${spanning ? `; ${dayLabel(entry.spanStart!)} through ${dayLabel(entry.spanEnd!)}${segment.continuesBefore ? "; continues from previous week" : ""}${segment.continuesAfter ? "; continues next week" : ""}` : `; ${dayLabel(entry.date)}`}`;
+                          return (
+                            <button
+                              key={entry.id}
+                              className={`calendar-event calendar-event-${entry.kind}${spanning ? " calendar-event-span" : ""}${segment.continuesBefore ? " continues-before" : ""}${segment.continuesAfter ? " continues-after" : ""}`}
+                              style={{
+                                gridColumn: `${segment.start + 1} / ${segment.end + 2}`,
+                                gridRow: segment.lane + 1,
+                              }}
+                              aria-pressed={
+                                !!entry.eventId &&
+                                entry.eventId === selectedEvent
+                              }
+                              title={accessible}
+                              aria-label={accessible}
+                              onClick={() => onEntry(entry)}
+                            >
+                              <span className="calendar-event-time">
+                                <i aria-hidden="true" />
+                                {segment.continuesBefore
+                                  ? "Continues"
+                                  : (entry.time ??
+                                    calendarDisplayLabel(entry.label, true))}
+                              </span>
+                              <strong>{entry.title}</strong>
+                              {segment.continuesAfter && (
+                                <span className="sr-only">
+                                  Continues next week
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                    </div>
+                  )}
+                  <div className="calendar-overflow-slot">
+                    {hidden[offset] > 0 && (
                       <button
                         className="calendar-more"
                         aria-label={`Show all ${entries.length} events on ${dayLabel(day)}`}
                         onClick={() => onDay(day)}
                       >
-                        +{entries.length - 2} more
+                        +{hidden[offset]} more
                       </button>
                     )}
                   </div>

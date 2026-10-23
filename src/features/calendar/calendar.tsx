@@ -39,6 +39,8 @@ import { TagPicker } from "@/features/tags/tag-picker";
 import { useAcademicWorkspaces } from "@/features/workspaces/workspace-context";
 import {
   dayLabel,
+  dateOnlyUTC,
+  dateKey,
   isDateOnly,
   localToday,
   monthDays,
@@ -50,6 +52,7 @@ import { useCalendarData } from "./use-calendar-data";
 import { CalendarGrid, type DisplayCalendarEntry } from "./calendar-grid";
 import { WorkspaceFrame } from "@/components/shared/workspace-frame";
 import type { DraftGuard } from "@/components/shared/use-panel-draft";
+import { calendarDisplayLabel } from "./week-layout";
 import { timeLabel } from "./scheduling-controls";
 import { EventEditor } from "./event-editor";
 import type { Confirmation } from "@/components/shared/confirmation";
@@ -167,7 +170,7 @@ export function Calendar() {
       id: entry.id,
       date: entry.date,
       title: entry.title,
-      label: calendarDateTypes[entry.dateField],
+      label: calendarDisplayLabel(calendarDateTypes[entry.dateField]),
       kind: entry.dateField,
       recordId: entry.sourceId,
       category: entry.category,
@@ -195,29 +198,31 @@ export function Calendar() {
               (!nativeFilters.get("tag") ||
                 event.tags.includes(nativeFilters.get("tag")!)),
           );
-    for (const event of events)
+    for (const event of events) {
+      const end = dateOnlyUTC(event.endDate || event.startDate);
+      if (
+        !event.allDay &&
+        event.endTime === "00:00" &&
+        event.endDate > event.startDate
+      )
+        end.setUTCDate(end.getUTCDate() - 1);
+      const spanEnd = dateKey(end);
       for (const day of days)
-        if (
-          day >= event.startDate &&
-          day <= (event.endDate || event.startDate) &&
-          !(
-            !event.allDay &&
-            day === event.endDate &&
-            event.endTime === "00:00" &&
-            day !== event.startDate
-          )
-        )
+        if (day >= event.startDate && day <= spanEnd)
           projected.push({
             id: `calendar:${event.id}:${day}`,
             date: day,
             title: event.title,
             label: event.allDay
-              ? "Calendar appointment · all day"
+              ? "Calendar appointment · All day"
               : `Calendar appointment · ${event.startTime} ${event.timeZone}`,
             time: event.allDay ? "All day" : timeLabel(event.startTime),
+            spanStart: event.startDate,
+            spanEnd,
             kind: "native",
             eventId: event.id,
           });
+    }
     return projected.sort(
       (a, b) =>
         a.date.localeCompare(b.date) ||
@@ -456,27 +461,15 @@ export function Calendar() {
                   <ChevronRight size={18} aria-hidden="true" />
                 </button>
               </div>
-              <button
-                className="button button-secondary"
-                disabled={records.loading || natives.loading}
-                onClick={() => {
-                  void records.load(undefined, true);
-                  void natives.load(undefined, true).then((page) => {
-                    if (page) setNativeOverrides(new Map());
-                  });
-                }}
-              >
-                <RefreshCw size={16} aria-hidden="true" />
-                <span>Refresh</span>
-              </button>
-            </div>
-            <div className="calendar-filter-heading">
+
               <span
                 className="calendar-view-label"
                 aria-label="Current calendar view"
               >
                 Month view
               </span>
+            </div>
+            <div className="calendar-filter-heading">
               <div className="form-field">
                 <label htmlFor="calendar-source">Show</label>
                 <select
@@ -543,7 +536,7 @@ export function Calendar() {
                           {Object.entries(calendarDateTypes).map(
                             ([id, label]) => (
                               <option key={id} value={id}>
-                                {label}
+                                {calendarDisplayLabel(label)}
                               </option>
                             ),
                           )}
@@ -628,6 +621,19 @@ export function Calendar() {
                   )}
                 </div>
               </details>
+              <button
+                className="button button-secondary"
+                disabled={records.loading || natives.loading}
+                onClick={() => {
+                  void records.load(undefined, true);
+                  void natives.load(undefined, true).then((page) => {
+                    if (page) setNativeOverrides(new Map());
+                  });
+                }}
+              >
+                <RefreshCw size={16} aria-hidden="true" />
+                <span>Refresh</span>
+              </button>
             </div>
             <div className="calendar-coverage" aria-live="polite" role="status">
               {records.error || natives.error

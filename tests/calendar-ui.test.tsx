@@ -302,7 +302,7 @@ it("supports direct record links and browser Back/Forward while keeping loaded m
   fireEvent.click(dayButton());
   fireEvent.click(
     within(screen.getByRole("dialog")).getByRole("button", {
-      name: /Record accomplishment.*Research paper/,
+      name: /Record Accomplishment.*Research paper/,
     }),
   );
   await screen.findByRole("dialog", { name: record.title });
@@ -1105,4 +1105,53 @@ it("preserves keyboard date navigation, Today and selected-event highlighting", 
   fireEvent.click(screen.getByRole("button", { name: "Next month" }));
   fireEvent.click(screen.getByRole("button", { name: "Today" }));
   await screen.findByRole("heading", { name: "October 2026" });
+});
+
+it("joins real multi-day native events, excludes midnight end dates and opens the original event panel", async () => {
+  const fields = calendarEventInputSchema.parse({
+    title: "Testing",
+    startDate: "2026-10-08",
+    endDate: "2026-10-10",
+    allDay: false,
+    startTime: "09:00",
+    endTime: "00:00",
+    timeZone: "America/New_York",
+  });
+  appointment = { ...appointment, ...fields, ...eventTemporal(fields) };
+  fetches();
+  render(<Calendar />);
+  await ready();
+  const bars = screen.getAllByRole("button", {
+    name: /Calendar appointment.*Testing;/,
+  });
+  expect(bars).toHaveLength(1);
+  expect(bars[0]).toHaveStyle({ gridColumn: "5 / 7", gridRow: "1" });
+  expect(bars[0]).toHaveAccessibleName(
+    /October 8, 2026 through Friday, October 9, 2026/,
+  );
+  expect(
+    screen.getByRole("button", { name: /Saturday, October 10, 2026;/ }),
+  ).toHaveAccessibleName(/0 loaded events/);
+  fireEvent.click(bars[0]);
+  await screen.findByRole("complementary", { name: "Testing" });
+  expect(location.search).toContain(`event=${appointment.id}`);
+});
+
+it("distinguishes both adjacent-month edges and keeps their date controls interactive", async () => {
+  window.history.replaceState({}, "", "/calendar?month=2026-12");
+  fetches();
+  render(<Calendar />);
+  await ready();
+  const before = screen.getByRole("button", {
+    name: /Sunday, November 29, 2026;/,
+  });
+  const after = screen.getByRole("button", {
+    name: /Friday, January 1, 2027;/,
+  });
+  expect(before.closest("td")).toHaveClass("calendar-outside");
+  expect(after.closest("td")).toHaveClass("calendar-outside");
+  fireEvent.click(after);
+  expect(
+    screen.getByRole("dialog", { name: "Friday, January 1, 2027" }),
+  ).toBeInTheDocument();
 });
