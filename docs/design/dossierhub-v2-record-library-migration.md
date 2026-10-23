@@ -1,11 +1,41 @@
 # V2-G.1 — Record Library audit and V2-G.2 plan
 
-Status: **architecture proposal; no V2-G.2 runtime changes implemented**. Audited on
-`feature/supporting-documents` at `1fcdba79cc884784944837e48177a0d0e582f19e`.
-The approved Record Library mockup governs the target, with compact useful
-statistics and attachment indicators in both views. The supplied G.1 text defines
-that target; no new Library mockup image accompanied this request. Confirm the
-specific image before G.2 visual acceptance rather than inventing its details.
+Status: **V2-G.2 implemented; awaiting Preview approval.** The source audit below
+records the pre-migration implementation at
+`1fcdba79cc884784944837e48177a0d0e582f19e`; proposed sections remain the G.1 plan,
+not a description of that older code. G.2 began from
+`4a492e4bb434116bacbd04eaa72b226b609bdcda` with the supplied approved Library
+mockup and explicit approval for parent-first in-place recovery.
+
+## G.2 implementation outcome
+
+- The existing V2-F header remains. Total/Active aggregates drive two compact cards;
+  no document total is fabricated. List/cards share page data, query, selection and
+  cursor semantics. View preference is browser-local; true evidence presence opens
+  Attachments without a count; unknown stays explicit.
+- Library uses one resizable record workspace with four sections and a mounted,
+  controlled draft/file queue. Existing modal previews and stable ID/deep-link
+  contracts remain. Links exposes existing external URLs and Copy Link, not new
+  persisted relationships. Registry creation is staged until Save, with confirmed
+  tag identities cached for retry. Metadata/auth/lifecycle services are unchanged.
+- Shared `externalDirty` covers files and pending document renames; `saveAndLeave`
+  uses the same pending intent as confirmation Save & Exit. `saveAvailable` retains
+  safe Keep/Discard decisions for a pending rename requiring its own action. Existing
+  `externalHistory` keeps Library's URL controller as the only Back/Forward owner.
+- The parent ID is retained and its URL replaced immediately after confirmed save.
+  Failed uploads remain selected; retry reuses the original reservation/grant or
+  verification step and recognizes ready metadata after an ambiguous completion.
+  Successful files are not uploaded again. Unknown reservation/create responses
+  block blind recreation and require inspection; expired grants/terminal failures
+  require explicit recovery/deletion and reselection. Discard never rolls back saved
+  records, registry tags or successful evidence. Local files do not survive reload.
+- Validation is targeted tests, scoped lint/format, typecheck and actual-component
+  synthetic browser checks at 1920/1280/768/375px across theme/density settings.
+  No live Firebase/cloud verification, full test suite or production build is
+  implied. See [current UI behavior](../record-library-ui.md).
+
+## Historical G.1 plan
+
 Use the [official standard](dossierhub-design-standard.md) and
 [existing V2 foundation](dossierhub-v2-visual-foundation.md), not a parallel system.
 
@@ -281,4 +311,4 @@ Storage, server idempotency schema or scheduled cleanup change is proposed.
   work. G.2 requires no schema, rules, index, bucket/lifecycle or infrastructure
   change; propose any unexpected requirement for approval rather than deploying it.
 
-This stage changes documentation only. V2-G.2 begins after architecture approval.
+The historical G.1 stage changed documentation only. G.2 is now implemented as summarized above; pause for Preview approval before further migration.

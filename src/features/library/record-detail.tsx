@@ -93,7 +93,13 @@ export function LocalTimestamp({
     </time>
   );
 }
-export function RecordContent({ record }: { record: AcademicRecord }) {
+export function RecordContent({
+  record,
+  detailsOnly = false,
+}: {
+  record: AcademicRecord;
+  detailsOnly?: boolean;
+}) {
   return (
     <>
       <dl className="record-metadata record-overview">
@@ -148,7 +154,11 @@ export function RecordContent({ record }: { record: AcademicRecord }) {
             <p className="muted-text text-sm">None added.</p>
           )}
         </section>
-        <section className="record-chip-column" aria-label="Tags">
+        <section
+          hidden={detailsOnly}
+          className="record-chip-column"
+          aria-label="Tags"
+        >
           <h3>
             <Tag size={21} aria-hidden="true" />
             Tags
@@ -174,6 +184,7 @@ export function RecordContent({ record }: { record: AcademicRecord }) {
         </section>
         {!!record.legacyTags?.length && (
           <section
+            hidden={detailsOnly}
             className="record-chip-column legacy-labels"
             aria-label="Legacy tag labels (not assigned)"
           >
@@ -191,7 +202,7 @@ export function RecordContent({ record }: { record: AcademicRecord }) {
           </section>
         )}
       </div>
-      {record.externalUrl && (
+      {!detailsOnly && record.externalUrl && (
         <section className="record-section" aria-label="External reference">
           <h3>External reference</h3>
           <a

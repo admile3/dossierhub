@@ -1,30 +1,85 @@
 "use client";
+import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
 import { TagPicker } from "@/features/tags/tag-picker";
 import type { TagLabel } from "@/schemas/tag";
+import { normalizeTagName } from "@/schemas/tag";
 import { useToast } from "@/components/shared/toast-provider";
+import {
+  usePanelDraft,
+  type DraftGuard,
+} from "@/components/shared/use-panel-draft";
+import type { Confirmation } from "@/components/shared/confirmation";
+import { WorkingPanel } from "@/components/shared/workspace-frame";
+import { Tabs } from "@/components/shared/visual";
+import { RecordModal } from "./record-modal";
 import { FileSelection } from "@/features/attachments/file-selection";
-import { uploadEvidence } from "@/features/attachments/upload-files";
-import { useEffect, useState } from "react";
+import { Attachments } from "@/features/attachments/attachments";
+import {
+  uploadEvidence,
+  fileSelectionError,
+  type UploadAttempt,
+} from "@/features/attachments/upload-files";
+import { CopyReferenceLink } from "@/features/references/copy-reference-link";
+import { LocalTimestamp, RecordBadges, RecordContent } from "./record-detail";
 import {
   academicRecordInputSchema,
+  recordIdSchema,
   recordCategories,
   type AcademicRecord,
   type AcademicRecordInput,
 } from "@/schemas/record";
 
+export type RecordSection = "details" | "attachments" | "links" | "tags";
+export type RecordEditorGuard = {
+  dirty: boolean;
+  busy: boolean;
+  leave: DraftGuard;
+  openSection: (section: RecordSection, edit?: boolean) => void;
+};
 type Props = {
   record?: AcademicRecord;
+  onPersisted?: (id: string) => void;
   onSaved: (id: string) => Promise<void>;
   onCancel: () => void;
   onStateChange?: (state: { dirty: boolean; busy: boolean }) => void;
+  onGuardChange?: (guard: RecordEditorGuard | null) => void;
+  panel?: boolean;
+  readOnly?: boolean;
+  initialSection?: RecordSection;
+  targetId?: string;
+  onAfterClose?: () => void;
+  onConfirmationChange?: (value: Confirmation | undefined) => void;
 };
 export function RecordForm({
   record,
   onSaved,
+  onPersisted,
   onCancel,
   onStateChange,
+  onGuardChange,
+  panel = false,
+  readOnly = false,
+  initialSection = "details",
+  targetId,
+  onAfterClose = () => {},
+  onConfirmationChange,
 }: Props) {
   const toast = useToast();
+  const formId = useId();
+  const [editing, setEditing] = useState(!readOnly);
+  const [sectionChoice, setSectionChoice] = useState({
+    origin: initialSection,
+    value: initialSection,
+  });
+  const section =
+    sectionChoice.origin === initialSection
+      ? sectionChoice.value
+      : initialSection;
+  function setSection(value: RecordSection) {
+    if (value === "attachments" || section === "attachments")
+      setAttachmentsVisited(true);
+    setSectionChoice({ origin: initialSection, value });
+  }
   const [selectedTags, setSelectedTags] = useState<TagLabel[]>(
     record?.resolvedTags ??
       record?.tags.map((id) => ({
@@ -34,99 +89,228 @@ export function RecordForm({
       })) ??
       [],
   );
-  const [tagBusy, setTagBusy] = useState(false);
-  const [dirty, setDirty] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
-  const [savedId, setSavedId] = useState<string | null>(null);
+  const attempts = useRef(new Map<File, UploadAttempt>());
+  const parentId = useRef(record?.id);
+  const unconfirmedCreate = useRef(false);
+  const [contributors, setContributors] = useState(
+    record?.collaborators.join(", ") ?? "",
+  );
+  const parentFields = useRef<string | null>(null);
+  const createdTags = useRef(new Map<string, TagLabel>());
+  const [durableId, setDurableId] = useState(record?.id);
   const [progress, setProgress] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [attachmentState, setAttachmentState] = useState({
+    dirty: false,
+    busy: false,
+  });
+  const [attachmentsVisited, setAttachmentsVisited] = useState(
+    initialSection === "attachments",
+  );
+
+  const [refresh, setRefresh] = useState(0);
   const [fields, setFields] = useState<Record<string, string[] | undefined>>(
     {},
   );
-  useEffect(() => {
-    onStateChange?.({
-      dirty: !savedId && (dirty || files.length > 0),
-      busy: busy || tagBusy,
-    });
-    return () => onStateChange?.({ dirty: false, busy: false });
-  }, [dirty, busy, files.length, savedId, tagBusy, onStateChange]);
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy || tagBusy || savedId) return;
-    setError("");
-    setFields({});
-    const values = new FormData(event.currentTarget);
-    const input = Object.fromEntries(values);
-    const split = (name: string) =>
-      String(values.get(name) ?? "")
-        .split(",")
-        .map((value) => value.trim())
-        .filter(Boolean);
-    const parsed = academicRecordInputSchema.safeParse({
-      ...input,
-      tags: selectedTags.map((tag) => tag.id),
-      collaborators: split("collaborators"),
-    });
-    if (!parsed.success) {
-      setFields(parsed.error.flatten().fieldErrors);
-      setError("Check the highlighted fields.");
-      return;
-    }
-    setBusy(true);
-    let persistedId: string | null = null;
-    try {
-      const response = await fetch(
-        record ? `/api/academic-records/${record.id}` : "/api/academic-records",
-        {
-          method: record ? "PUT" : "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(parsed.data),
-        },
-      );
-      const result = await response.json();
-      if (!response.ok) {
-        toast.error("Unable to save record");
-        setError(result.error ?? "Unable to save the record.");
-        setFields(result.fields ?? {});
-        return;
+  const [tagBusy, setTagBusy] = useState(false);
+  const [persisted, setPersisted] = useState(false);
+  const initial: AcademicRecordInput = {
+    category: record?.category ?? "publication",
+    title: record?.title ?? "",
+    description: record?.description ?? "",
+    accomplishmentDate: record?.accomplishmentDate ?? "",
+    startDate: record?.startDate ?? "",
+    endDate: record?.endDate ?? "",
+    organization: record?.organization ?? "",
+    collaborators: record?.collaborators ?? [],
+    externalUrl: record?.externalUrl ?? "",
+    tags: record?.tags ?? [],
+  };
+  const lifecycle = usePanelDraft({
+    initial,
+    onClose: onCancel,
+    externalHistory: true,
+    externalDirty: files.length > 0 || attachmentState.dirty,
+    externalBusy: tagBusy || attachmentState.busy,
+    saveAvailable: !attachmentState.dirty,
+    leaveDescription: persisted
+      ? "Your record and successful documents are already saved. Discard abandons only unsaved edits and selected files; it does not delete saved data."
+      : "Keep editing, discard unsaved edits and locally selected files, or save everything before leaving. Selected files do not survive a browser restart.",
+    validate(value) {
+      if (attachmentState.dirty) {
+        setSection("attachments");
+        throw Error(
+          "Finish or cancel the document rename before saving or leaving.",
+        );
       }
-      // The record is durable before files are reserved; never resubmit its POST.
-      persistedId = result.id;
-      setSavedId(result.id);
-      toast.success(record ? "Record saved" : "Record created");
-      if (!record && files.length) {
-        const outcome = await uploadEvidence(result.id, files, setProgress);
-        setFiles([]);
-        if (outcome.failures.length) {
-          toast.error(
-            "Some supporting documents could not upload",
-            "Your record is saved. Review the recovery instructions below.",
-          );
-          setProgress("");
-          setError(
-            `Record saved. ${outcome.uploaded.length} files uploaded and verified; ${outcome.failures.length} failed. ${outcome.failures.map((failure) => failure.message).join(" ")}`,
-          );
-          return;
+      const validated = academicRecordInputSchema.safeParse({
+        ...value,
+        tags: selectedTags
+          .filter((t) => !t.id.startsWith("draft:"))
+          .map((t) => t.id),
+      });
+      if (!validated.success) {
+        const errors = validated.error.flatten().fieldErrors;
+        setFields(errors);
+        const name = Object.keys(errors)[0];
+        setSection(
+          name === "externalUrl"
+            ? "links"
+            : name === "tags"
+              ? "tags"
+              : "details",
+        );
+        setTimeout(() => document.getElementById(`record-${name}`)?.focus(), 0);
+        throw Error("Check the highlighted fields.");
+      }
+      const fileError = fileSelectionError(files);
+      if (fileError) {
+        setSection("attachments");
+        throw Error(fileError);
+      }
+      if (selectedTags.length > 30) {
+        setSection("tags");
+        throw Error("Choose at most 30 tags.");
+      }
+      setFields({});
+      return { ...validated.data, tags: value.tags };
+    },
+    async save(value) {
+      if (!parentId.current && unconfirmedCreate.current)
+        throw Error(
+          "Creation was not confirmed. Check your library before creating another record; automatic retry is blocked to avoid duplicates.",
+        );
+      const tags: string[] = [];
+      for (const tag of selectedTags) {
+        if (!tag.id.startsWith("draft:")) {
+          tags.push(tag.id);
+          continue;
         }
+        let confirmed = createdTags.current.get(normalizeTagName(tag.name));
+        if (!confirmed) {
+          const response = await fetch("/api/tags", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: tag.name }),
+          });
+          const body = await response.json();
+          if (!response.ok) {
+            setSection("tags");
+            throw Error(
+              body.error ??
+                "Unable to create tag. Confirmed tags remain in your registry.",
+            );
+          }
+          confirmed = body as TagLabel;
+          createdTags.current.set(normalizeTagName(tag.name), confirmed);
+        }
+        tags.push(confirmed.id);
       }
-      await onSaved(result.id);
-    } catch {
-      toast.error(
-        persistedId
-          ? "Record saved, but the operation could not finish"
-          : "Unable to save record",
-      );
-      setError(
-        persistedId
-          ? "Your record was saved, but the operation could not finish. Open the saved record below to review its attachments."
-          : "Unable to save the record. Check your connection and your library before trying again.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
+      const input = academicRecordInputSchema.parse({
+        ...value,
+        tags: [...new Set(tags)],
+      });
+      const signature = JSON.stringify(input);
+      if (parentFields.current !== signature) {
+        setProgress("Saving your record…");
+        if (!parentId.current) unconfirmedCreate.current = true;
+        const response = await fetch(
+          parentId.current
+            ? `/api/academic-records/${parentId.current}`
+            : "/api/academic-records",
+          {
+            method: parentId.current ? "PUT" : "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: signature,
+          },
+        ).catch(() => {
+          throw Error(
+            parentId.current
+              ? "Check your connection. The record update could not be confirmed; inspect it before retrying."
+              : "Check your connection and your library before retrying. A creation response may have been lost.",
+          );
+        });
+        const body = await response.json();
+        if (!response.ok) {
+          if (response.status < 500) unconfirmedCreate.current = false;
+          setFields(body.fields ?? {});
+          const invalid = Object.keys(body.fields ?? {})[0];
+          setSection(
+            invalid === "externalUrl"
+              ? "links"
+              : invalid === "tags"
+                ? "tags"
+                : "details",
+          );
+          throw Error(
+            body.error ??
+              "Unable to save record. Check your library before retrying an unconfirmed creation.",
+          );
+        }
+        const confirmed = recordIdSchema.safeParse(body.id);
+        if (!confirmed.success)
+          throw Error(
+            "The save response could not identify the record. Inspect your library before retrying.",
+          );
+        parentId.current = confirmed.data;
+        unconfirmedCreate.current = false;
+        parentFields.current = signature;
+        setDurableId(body.id);
+        setPersisted(true);
+        onPersisted?.(body.id);
+      }
+      const id = parentId.current!;
+      if (files.length) {
+        setSection("attachments");
+        const outcome = await uploadEvidence(
+          id,
+          files,
+          setProgress,
+          attempts.current,
+        );
+        setFiles(outcome.failures.map((failure) => failure.file));
+        setRefresh((v) => v + 1);
+        if (outcome.failures.length)
+          throw Error(
+            `Record saved. ${outcome.uploaded.length} files uploaded and verified; ${outcome.failures.length} failed. ${outcome.failures.map((failure) => failure.message).join(" ")} Retry Save record to resume; successful files are preserved.`,
+          );
+      }
+      setProgress("Record and selected documents saved.");
+      toast.success(record ? "Record saved" : "Record created");
+      await onSaved(id);
+    },
+  });
+  useLayoutEffect(() => {
+    onConfirmationChange?.(lifecycle.confirmation);
+  }, [lifecycle.confirmation, onConfirmationChange]);
+  useLayoutEffect(
+    () => () => onConfirmationChange?.(undefined),
+    [onConfirmationChange],
+  );
+  useLayoutEffect(() => {
+    onGuardChange?.({
+      dirty: lifecycle.dirty,
+      busy: lifecycle.busy,
+      leave: lifecycle.requestLeave,
+      openSection: (next, edit = false) => {
+        setSection(next);
+        if (edit) setEditing(true);
+      },
+    });
+  });
+  useLayoutEffect(() => () => onGuardChange?.(null), [onGuardChange]);
+  useEffect(() => {
+    onStateChange?.({ dirty: lifecycle.dirty, busy: lifecycle.busy });
+  }, [lifecycle.dirty, lifecycle.busy, onStateChange]);
+  useEffect(
+    () => () => onStateChange?.({ dirty: false, busy: false }),
+    [onStateChange],
+  );
+
+  const change = (name: keyof AcademicRecordInput, value: string | string[]) =>
+    lifecycle.setDraft((old) => ({ ...old, [name]: value }));
   function field(
     name: keyof AcademicRecordInput,
     label: string,
@@ -134,7 +318,7 @@ export function RecordForm({
     required = false,
     maxLength?: number,
   ) {
-    const value = record?.[name];
+    const value = lifecycle.draft[name];
     return (
       <div className="form-field">
         <label htmlFor={`record-${name}`}>
@@ -147,7 +331,25 @@ export function RecordForm({
           type={type}
           required={required}
           maxLength={maxLength}
-          defaultValue={Array.isArray(value) ? value.join(", ") : (value ?? "")}
+          value={
+            name === "collaborators"
+              ? contributors
+              : Array.isArray(value)
+                ? value.join(", ")
+                : value
+          }
+          onChange={(e) => {
+            if (name === "collaborators") setContributors(e.target.value);
+            change(
+              name,
+              name === "collaborators"
+                ? e.target.value
+                    .split(",")
+                    .map((v) => v.trim())
+                    .filter(Boolean)
+                : e.target.value,
+            );
+          }}
           aria-invalid={!!fields[name]}
           aria-describedby={fields[name] ? `error-${name}` : undefined}
         />
@@ -159,168 +361,339 @@ export function RecordForm({
       </div>
     );
   }
-  return (
-    <section className="surface-card" aria-labelledby="record-form-heading">
-      <h2
-        id="record-form-heading"
-        tabIndex={-1}
-        className="ui-heading-gap text-xl font-semibold"
-      >
-        {record ? "Edit record" : "Add academic record"}
-      </h2>
-      <form
-        onSubmit={submit}
-        onChangeCapture={() => setDirty(true)}
-        aria-busy={busy || tagBusy}
-      >
-        <fieldset
-          disabled={busy || tagBusy || !!savedId}
-          className="grid min-w-0 grid-cols-1 ui-grid"
+  const footer = (
+    <div className="record-workspace-footer">
+      {record && (
+        <div className="muted-text text-sm">
+          Created: <LocalTimestamp value={record.createdAt} compact />
+          <br />
+          Updated: <LocalTimestamp value={record.updatedAt} compact />
+        </div>
+      )}
+      <div className="record-footer-actions">
+        <button
+          type="button"
+          className="button button-secondary"
+          onClick={() => lifecycle.requestLeave(onCancel)}
+          disabled={lifecycle.busy}
         >
-          <div className="form-field">
-            <label htmlFor="record-category">Category (required)</label>
-            <select
-              id="record-category"
-              name="category"
-              defaultValue={record?.category ?? "publication"}
-              required
-              aria-invalid={!!fields.category}
-              aria-describedby={fields.category ? "error-category" : undefined}
+          {editing ? "Cancel" : "Close"}
+        </button>
+        {(editing || files.length > 0) && (
+          <>
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={lifecycle.busy}
+              onClick={() => lifecycle.saveAndLeave(onCancel)}
             >
-              {Object.entries(recordCategories).map(([id, label]) => (
-                <option value={id} key={id}>
-                  {label}
-                </option>
-              ))}
-            </select>
-            {fields.category && (
-              <p className="auth-error text-sm" id="error-category">
-                {fields.category.join(" ")}
-              </p>
-            )}
-          </div>
-          {field("title", "Title", "text", true, 300)}
-          <div className="form-field">
-            <label htmlFor="record-description">Description</label>
-            <textarea
-              id="record-description"
-              name="description"
-              rows={4}
-              maxLength={10000}
-              defaultValue={record?.description ?? ""}
-              aria-invalid={!!fields.description}
-              aria-describedby={
-                fields.description ? "error-description" : undefined
-              }
-            />
-            {fields.description && (
-              <p id="error-description" className="auth-error text-sm">
-                {fields.description.join(" ")}
-              </p>
-            )}
-          </div>
-          <div className="grid ui-grid sm:grid-cols-3">
-            {field("accomplishmentDate", "Accomplishment date", "date", true)}
-            {field("startDate", "Start date", "date")}
-            {field("endDate", "End date", "date")}
-          </div>
-          {field(
-            "organization",
-            "Organization, institution, publisher, or venue",
-            "text",
-            false,
-            300,
-          )}
-          {field(
-            "collaborators",
-            "Collaborators or contributors (comma-separated)",
-          )}
-          {field("externalUrl", "External reference URL", "url", false, 2048)}
-          <TagPicker
-            disabled={busy || !!savedId}
-            value={selectedTags}
-            onChange={(tags) => {
-              setSelectedTags(tags);
-              setDirty(true);
-            }}
-            onBusyChange={setTagBusy}
-          />
-          {fields.tags && (
-            <p role="alert" className="auth-error">
-              {fields.tags.join(" ")}
-            </p>
-          )}
-          {!!record?.legacyTags?.length && (
-            <p className="muted-text text-sm">
-              Legacy labels retained for reference:{" "}
-              {record.legacyTags.join(", ")}. Select or create registry tags to
-              assign them; labels are not converted automatically.
-            </p>
-          )}
-          <p className="muted-text text-sm">
-            Up to 50 contributors (200 characters each) and 30 reusable tags.
-            Dates are calendar dates with no time zone.
-          </p>
-          {!record && (
-            <section
-              className="record-section"
-              aria-labelledby="creation-evidence-heading"
-            >
-              <h3 id="creation-evidence-heading">
-                Supporting documents (optional)
-              </h3>
-              <p className="muted-text ui-message text-sm">
-                Choose evidence now or add it later. Files upload after the
-                record is saved. A file failure does not undo the saved record
-                or successful uploads.
-              </p>
-              <FileSelection
-                files={files}
-                onChange={setFiles}
-                disabled={busy || tagBusy || !!savedId}
-              />
-            </section>
-          )}
-          <div className="flex flex-wrap ui-inline">
-            <button className="button" type="submit">
-              {busy ? "Saving…" : "Save record"}
+              Save & Exit
             </button>
             <button
-              className="button button-secondary"
-              type="button"
-              onClick={onCancel}
+              type="submit"
+              form={formId}
+              className="button"
+              disabled={lifecycle.busy}
             >
-              Cancel
+              {lifecycle.busy ? "Saving…" : "Save record"}
             </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+  const body = (
+    <>
+      {record && <RecordBadges record={record} />}
+      <Tabs
+        label="Record sections"
+        value={section[0].toUpperCase() + section.slice(1)}
+        onChange={(v) => setSection(v.toLowerCase() as RecordSection)}
+        options={["Details", "Attachments", "Links", "Tags"]}
+        panelId={formId}
+      />
+      {lifecycle.error && (
+        <p role="alert" className="auth-error ui-message">
+          {lifecycle.error}
+        </p>
+      )}
+      {persisted && (
+        <p role="status" className="muted-text text-sm">
+          Record saved. Successful documents remain saved even if another file
+          fails.
+        </p>
+      )}
+      <p role="status" aria-live="polite" className="text-sm">
+        {lifecycle.busy
+          ? `${attachmentState.busy ? "Updating a supporting document…" : progress || "Saving your record…"} Please wait before closing or navigating away.`
+          : progress}
+      </p>
+      <form
+        role="tabpanel"
+        aria-label={`${section} section`}
+        id={formId}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void lifecycle.submit();
+        }}
+        aria-busy={lifecycle.busy}
+        noValidate
+      >
+        <fieldset disabled={lifecycle.busy} className="min-w-0">
+          <div hidden={section !== "details"} className="ui-stack">
+            {record && !editing ? (
+              <>
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() => setEditing(true)}
+                >
+                  Edit record
+                </button>
+                <RecordContent record={record} detailsOnly />
+              </>
+            ) : (
+              <>
+                <h3>Basic information</h3>
+                {field("title", "Title", "text", true, 300)}
+                <div className="form-field">
+                  <label htmlFor="record-category">Category (required)</label>
+                  <select
+                    id="record-category"
+                    value={lifecycle.draft.category}
+                    onChange={(e) => change("category", e.target.value)}
+                    aria-invalid={!!fields.category}
+                    aria-describedby={
+                      fields.category ? "error-category" : undefined
+                    }
+                  >
+                    {Object.entries(recordCategories).map(([id, label]) => (
+                      <option key={id} value={id}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                  {fields.category && (
+                    <p id="error-category" className="auth-error">
+                      {fields.category.join(" ")}
+                    </p>
+                  )}
+                </div>
+                <div className="form-field">
+                  <label htmlFor="record-description">Description</label>
+                  <textarea
+                    id="record-description"
+                    rows={4}
+                    aria-invalid={!!fields.description}
+                    aria-describedby={
+                      fields.description ? "error-description" : undefined
+                    }
+                    maxLength={10000}
+                    value={lifecycle.draft.description}
+                    onChange={(e) => change("description", e.target.value)}
+                  />
+                  {fields.description && (
+                    <p id="error-description" className="auth-error">
+                      {fields.description.join(" ")}
+                    </p>
+                  )}
+                </div>
+                <div className="record-edit-dates">
+                  {field(
+                    "accomplishmentDate",
+                    "Accomplishment date",
+                    "date",
+                    true,
+                  )}
+                  {field("startDate", "Start date", "date")}
+                  {field("endDate", "End date", "date")}
+                </div>
+                {field(
+                  "organization",
+                  "Organization, institution, publisher, or venue",
+                  "text",
+                  false,
+                  300,
+                )}
+                {field(
+                  "collaborators",
+                  "Collaborators or contributors (comma-separated)",
+                )}
+                <p className="muted-text text-sm">
+                  Up to 50 contributors (200 characters each). Dates are
+                  calendar dates with no time zone.
+                </p>
+              </>
+            )}
+          </div>
+          <div hidden={section !== "attachments"} className="ui-stack">
+            <h3>Supporting documents</h3>
+            <p className="muted-text text-sm">
+              {durableId
+                ? "Select files, then Save record to upload. Retry resumes confirmed reservations."
+                : "Locally selected files upload after the record is saved."}{" "}
+              Selected files do not survive refresh or restart.
+            </p>
+            <FileSelection
+              files={files}
+              onChange={setFiles}
+              disabled={lifecycle.busy}
+            />
+            {!!files.length && (
+              <p className="muted-text text-sm">
+                {files.length} selected files awaiting upload or recovery.
+                Removing a selection does not delete an existing upload journal.
+              </p>
+            )}
+          </div>
+          <div hidden={section !== "links"} className="ui-stack">
+            <h3>Links</h3>
+            {editing ? (
+              field("externalUrl", "External reference URL", "url", false, 2048)
+            ) : record?.externalUrl ? (
+              <a
+                className="text-link break-all"
+                href={record.externalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {record.externalUrl}
+              </a>
+            ) : (
+              <p className="muted-text">No external reference provided.</p>
+            )}
+            {durableId && (
+              <CopyReferenceLink
+                reference={{ type: "academicRecord", id: durableId }}
+                title={lifecycle.draft.title}
+              />
+            )}
+            <p className="muted-text text-sm">
+              Other modules reference this canonical record by ID. Finding a
+              record opens it; it does not create a saved relationship.
+            </p>
+          </div>
+          <div hidden={section !== "tags"} className="ui-stack">
+            <h3>Global Tags</h3>
+            {editing ? (
+              <TagPicker
+                value={selectedTags}
+                onChange={(tags) => {
+                  setSelectedTags(tags);
+                  change(
+                    "tags",
+                    tags.map((t) => t.id),
+                  );
+                }}
+                onBusyChange={setTagBusy}
+                stagedIds={selectedTags
+                  .filter((t) => t.id.startsWith("draft:"))
+                  .map((t) => t.id)}
+                onCreate={(name) => ({
+                  id: `draft:${normalizeTagName(name)}`,
+                  name,
+                  status: "active",
+                })}
+                creationHint="New tags are saved with the record. Confirmed registry tags remain if a later save fails."
+              />
+            ) : (
+              <>
+                <ul className="record-chips">
+                  {selectedTags.map((tag) => (
+                    <li key={tag.id}>
+                      {tag.name}
+                      {tag.status === "archived" ? " (archived)" : ""}
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() => setEditing(true)}
+                >
+                  Edit tags
+                </button>
+              </>
+            )}
+            {fields.tags && (
+              <p role="alert" className="auth-error">
+                {fields.tags.join(" ")}
+              </p>
+            )}
+            {!!record?.legacyTags?.length && (
+              <p className="muted-text text-sm">
+                Legacy labels (not assigned): {record.legacyTags.join(", ")}.
+                Labels are not converted automatically.
+              </p>
+            )}
           </div>
         </fieldset>
-        {savedId && !busy && (
-          <button
-            className="button ui-space-top-sm"
-            type="button"
-            onClick={() => {
-              setBusy(true);
-              void onSaved(savedId)
-                .catch(() =>
-                  setError(
-                    "Unable to open the saved record. Reload your library to review it.",
-                  ),
-                )
-                .finally(() => setBusy(false));
-            }}
-          >
-            Open saved record
-          </button>
-        )}
-        {error && (
-          <p role="alert" className="auth-error ui-space-top-sm">
-            {error}
-          </p>
-        )}
-        <p className="text-sm" role="status" aria-live="polite">
-          {busy ? progress || "Saving your record…" : ""}
-        </p>
+        {!panel && footer}
       </form>
-    </section>
+      {durableId && (attachmentsVisited || section === "attachments") && (
+        <div hidden={section !== "attachments"}>
+          <fieldset disabled={lifecycle.busy} className="min-w-0">
+            <Attachments
+              key={`${durableId}-${refresh}`}
+              recordId={durableId}
+              targetId={targetId}
+              hideUpload
+              onStateChange={setAttachmentState}
+            />
+          </fieldset>
+        </div>
+      )}
+    </>
+  );
+  const title = record
+    ? editing
+      ? "Edit record"
+      : record.title
+    : "Add academic record";
+  return (
+    <>
+      {panel ? (
+        <div
+          className="record-workspace-host"
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && !event.defaultPrevented) {
+              event.preventDefault();
+              lifecycle.requestLeave(onCancel);
+            }
+          }}
+        >
+          <WorkingPanel
+            title={title}
+            eyebrow="ACADEMIC RECORD"
+            onClose={() => lifecycle.requestLeave(onCancel)}
+            onAfterClose={onAfterClose}
+            closeDisabled={lifecycle.busy}
+            footer={footer}
+          >
+            {body}
+          </WorkingPanel>
+        </div>
+      ) : (
+        <section aria-labelledby="record-form-heading">
+          <h2 id="record-form-heading" tabIndex={-1} className="record-title">
+            {title}
+          </h2>
+          {body}
+        </section>
+      )}
+      {lifecycle.confirmation && !onConfirmationChange && (
+        <RecordModal
+          titleId="app-confirmation-title"
+          eyebrow=""
+          className="record-confirmation-modal"
+          message=""
+          onRequestClose={lifecycle.confirmation.onCancel}
+          onAfterClose={() => {}}
+          confirmation={lifecycle.confirmation}
+        >
+          <span />
+        </RecordModal>
+      )}
+    </>
   );
 }

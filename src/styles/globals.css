@@ -5936,3 +5936,264 @@ body:has(.appearance-dialog[open]) {
     color: var(--muted);
   }
 }
+
+/* Record Library V2: the same directory data drives both presentations. */
+.academic-shell {
+  .library-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-inline);
+  }
+  .library-summary-card {
+    padding: var(--space-inline);
+  }
+  .library-summary-card h2 {
+    font-family: var(--font-workspace);
+    font-size: 0.8rem;
+  }
+  .library-summary-card .library-summary-number {
+    font-size: 1.5rem;
+    line-height: 1.2;
+  }
+  .library-filter-card {
+    width: 100%;
+    padding: var(--space-inline);
+  }
+  .library-filter-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: var(--space-inline);
+    align-items: end;
+  }
+  .library-filter-fields > .flex {
+    grid-column: 1 / -1;
+  }
+  .library-directory-bar {
+    display: flex;
+    gap: var(--space-inline);
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    padding: var(--space-inline);
+    border-bottom: 1px solid var(--border);
+  }
+  .library-directory-bar .library-directory-heading {
+    padding: 0;
+    margin: 0;
+    border: 0;
+  }
+  .record-directory-table tr.is-selected {
+    background: var(--navigation-active);
+    box-shadow: inset 3px 0 var(--primary);
+  }
+  .directory-record-name {
+    min-width: 0;
+  }
+  .directory-record-icon {
+    flex-shrink: 0;
+    color: var(--primary);
+  }
+  .directory-record-organization {
+    font-size: 0.8rem;
+    font-weight: 400;
+    margin: 0.25rem 0 0;
+  }
+  .directory-record-tags {
+    margin-top: 0.35rem;
+    font-weight: 400;
+  }
+  .directory-record-tags li {
+    font-size: 0.7rem;
+    padding: 0.15rem 0.4rem;
+  }
+  .record-directory-table.record-directory-cards {
+    display: block;
+  }
+  .record-directory-cards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .record-directory-cards tbody {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: var(--space-inline);
+    padding: var(--space-inline);
+  }
+  .record-directory-cards tr {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: var(--space-inline);
+    gap: var(--space-tight);
+  }
+  .record-directory-cards th,
+  .record-directory-cards td {
+    display: block;
+    padding: 0;
+    border: 0;
+    width: auto;
+  }
+  .record-directory-cards td:last-child {
+    margin-top: auto;
+    padding-top: var(--space-inline);
+  }
+  .record-workspace-footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-inline);
+    justify-content: space-between;
+    width: 100%;
+  }
+  .record-workspace-footer .record-footer-actions {
+    margin-left: auto;
+  }
+  .working-panel-body > form fieldset {
+    display: grid;
+    gap: var(--space-stack);
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .working-panel-body .record-metadata.record-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .working-panel-body .record-chip-columns {
+    display: block;
+  }
+  .record-edit-dates {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: var(--space-inline);
+  }
+  .working-panel-body .record-evidence-heading {
+    flex-wrap: wrap;
+  }
+  .working-panel-body .document-row {
+    flex-wrap: wrap;
+  }
+  .working-panel-body .document-actions {
+    flex-wrap: wrap;
+    margin-left: auto;
+  }
+  .working-panel-body .file-dropzone {
+    flex-wrap: wrap;
+  }
+  .working-panel-body .ui-tabs {
+    flex-wrap: wrap;
+  }
+  .working-panel-body [hidden],
+  .record-modal [hidden] {
+    display: none !important;
+  }
+  @media (max-width: 480px) {
+    .library-summary {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .library-summary-icon {
+      display: none;
+    }
+    .library-summary-card .text-sm {
+      font-size: 0.7rem;
+    }
+    .record-workspace-footer .record-footer-actions {
+      flex-wrap: wrap;
+      margin: 0;
+    }
+    .working-panel-body .record-metadata.record-overview {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+.academic-shell .record-library-workspace {
+  container: record-library / inline-size;
+}
+.academic-shell .library-filter-fields {
+  grid-template-columns: minmax(12rem, 2fr) repeat(4, minmax(8rem, 1fr));
+}
+.academic-shell .library-record-title {
+  text-align: left;
+}
+.academic-shell .record-directory-table tr.is-selected:focus-within {
+  background: var(--navigation-active);
+}
+@container record-library (max-width: 55rem) {
+  .academic-shell .library-filter-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .academic-shell .library-filter-fields > .form-field:has(#library-search) {
+    grid-column: 1 / -1;
+  }
+  .academic-shell .record-directory-list,
+  .academic-shell .record-directory-list tbody {
+    display: block;
+  }
+  .academic-shell .record-directory-list thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .academic-shell .record-directory-list tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-tight);
+    padding: var(--space-inline);
+  }
+  .academic-shell .record-directory-list th,
+  .academic-shell .record-directory-list td {
+    display: block;
+    padding: 0;
+  }
+  .academic-shell .record-directory-list .directory-title-cell {
+    grid-column: 1 / -1;
+  }
+  .academic-shell .record-directory-list td[data-label="Status"] {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .academic-shell .record-directory-list td[data-label="Actions"] {
+    grid-column: 2;
+  }
+}
+@container record-library (max-width: 25rem) {
+  .academic-shell .library-filter-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .academic-shell .record-directory-list td[data-label="Actions"] {
+    grid-column: 1 / -1;
+  }
+}
+.academic-shell .record-workspace-host {
+  display: contents;
+}
+.academic-shell .working-panel-body .record-technical > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-tight);
+  list-style: none;
+}
+.academic-shell
+  .working-panel-body
+  .record-technical
+  > summary::-webkit-details-marker {
+  display: none;
+}
+.library-module {
+  --workspace-frame-height: calc(100dvh - 2 * var(--page-padding-block) - 3rem);
+}
+@media (max-width: 767px) {
+  .library-module {
+    --workspace-frame-height: calc(
+      100dvh - 69px - 2 * var(--page-padding-block) - 3rem
+    );
+  }
+}
+.academic-shell .working-panel-body .auth-error {
+  overflow-wrap: anywhere;
+}

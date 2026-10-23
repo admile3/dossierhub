@@ -1,8 +1,8 @@
 # V2 visual foundation — specification and implementation plan
 
-## Record Library migration plan (V2-G.1)
+## Record Library migration (V2-G.2)
 
-The [Record Library architecture audit and V2-G.2 plan](dossierhub-v2-record-library-migration.md) records the approved target and existing lifecycle constraints. This is **documentation only**: Library still uses its existing directory/form/modal implementation. Planned list/cards, attachment-section targeting and Details/Attachments/Links/Tags working-panel adoption are not yet implemented. Reuse the foundation below, preserving account-wide scope, honest aggregate/presence data, contextual previews and parent-first private uploads. Architecture approval precedes G.2; no Firebase/schema/index change is proposed.
+Record Library now adopts `WorkspaceFrame`/`WorkingPanel` with Details, Attachments, Links and Tags; list/cards share unchanged server query results. The approved Library mockup supplied with G.2 governs the module layout, refined with compact authoritative Total/Active cards and presence-only paperclips. Existing Active/Archived semantics, categories, private transfers and cross-module modal previews remain. The [audit and migration plan](dossierhub-v2-record-library-migration.md) distinguishes its historical audit from the shipped migration. `/dev/design-system` uses actual directory, statistics, section controls, file selection and resizable panel components with local samples; it never reserves or transfers evidence.
 
 **Status after Stage V2-D.1:** The shared visual foundation and interactive UI kit are implemented. The V2 UI Kit is authoritative for component styling; the owner-approved Requirements & Tasks mockup is authoritative for spatial composition. Requirements & Tasks now adopts the full-height shared working-panel composition; Calendar adoption remains future work. Mockup names, counts and destinations are not feature specifications. Existing behavior/security remain authoritative. See the [Design Standard](dossierhub-design-standard.md).
 

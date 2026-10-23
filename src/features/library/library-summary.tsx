@@ -1,4 +1,4 @@
-import { BookOpen, CircleCheck, Paperclip } from "lucide-react";
+import { BookOpen, CircleCheck } from "lucide-react";
 export type LibrarySummary = { total: number | null; active: number | null };
 export function LibrarySummaryCards({
   summary,
@@ -20,12 +20,6 @@ export function LibrarySummaryCards({
             value: summary?.active,
             icon: CircleCheck,
             note: "Current academic records",
-          },
-          {
-            label: "Supporting Documents",
-            value: null,
-            icon: Paperclip,
-            note: "Count not yet available.",
           },
         ] as const
       ).map(({ label, value, icon: Icon, note }) => (

@@ -12,7 +12,7 @@ V2 calls for a fluid authenticated workspace and a full-height working panel bes
 
 Working panels are application-level containers, independent of module models, statuses, routes and Firebase collections. Modules own content, actions, validation and state. Use them where surrounding workspace context benefits the workflow; retain dialogs for confirmations and focused selections. Optional shared resizing and cross-module adoption are documented in the V2 specification; do not duplicate that behavior per module.
 
-**Record Library target (V2-G.1; not implemented):** the approved Library direction adds functional list/card views, compact authoritative Total/Active statistics and presence-only attachment indicators opening Attachments. One shared record workspace provides Details, Attachments, Links and Tags; preserve contextual modal previews and account-wide ownership. The [Record Library audit and V2-G.2 implementation plan](dossierhub-v2-record-library-migration.md) records current source behavior, parent-first evidence uploads, shared draft extensions and approval gates. It does not authorize schema changes or describe the migration as shipped.
+**Record Library migration (V2-G.2 implemented):** Library now composes the existing header, compact authoritative Total/Active statistics, functional list/cards and presence-only attachment indicators opening Attachments. One resizable working panel provides Details, Attachments, Links and Tags; contextual previews retain their modal host. The [audit and migration plan](dossierhub-v2-record-library-migration.md) preserves the pre-migration source audit and records implementation/recovery limits. No schema, security-rule, index or storage configuration changes accompany this migration.
 
 Shared navigation uses `SidebarItem` for quiet inactive rows, soft-blue active states, 20px icons and stable 48px targets. Keep Profile and Settings below the account separator: Profile exposes the existing sign-out action; Settings reuses appearance/density preferences. These are minimal shared dialogs, not comprehensive account modules. Preserve routes, workspace switching, collapsed labels/tooltips and the mobile drawer.
 
@@ -97,6 +97,8 @@ Shared unsaved-change decisions use the compact V2 confirmation surface and thre
 ## Files and evidence
 
 The baseline uses a paperclip heading with restrained format/size guidance, a short horizontal drop zone, and compact document rows. Keep Browse Files obvious. Selection is **not** upload: the explicit Upload files control appears after selection in the modal. Selected filenames/sizes and removal controls remain available before transfer.
+
+In the migrated Library working panel, Save record coordinates locally selected files with parent persistence; contextual read modals retain their independent Upload files action. Selection and ready documents must remain clearly distinguished.
 
 Document rows group file icon, display name/status and secondary type/size/upload date, with View/Download/Copy link and an accessible More menu. Show original filename when it differs from the display name. Do not fabricate dates, sizes, availability or actions for unsupported file states.
 

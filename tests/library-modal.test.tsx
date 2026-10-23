@@ -65,8 +65,8 @@ it("places Add in the module header, shows authorized global counts, and keeps t
   expect(within(summary).getByText("103")).toBeInTheDocument();
   expect(within(summary).getByText("82")).toBeInTheDocument();
   expect(
-    within(summary).getByLabelText("Count unavailable"),
-  ).toBeInTheDocument();
+    within(summary).queryByText("Supporting Documents"),
+  ).not.toBeInTheDocument();
   expect(
     screen.getByRole("button", { name: "Add Record" }).closest("header"),
   ).toHaveClass("page-header-card");
@@ -90,18 +90,22 @@ it("protects dirty forms on close and Escape, preserves unrelated URL state, and
   const add = screen.getByRole("button", { name: "Add Record" });
   add.focus();
   fireEvent.click(add);
-  const dialog = screen.getByRole("dialog", { name: "Add academic record" });
-  expect(document.body.style.overflow).toBe("hidden");
+  expect(
+    screen.getByRole("complementary", { name: "Add academic record" }),
+  ).toBeInTheDocument();
+  expect(document.body.style.overflow).not.toBe("hidden");
   fireEvent.change(screen.getByLabelText("Title (required)"), {
     target: { value: "Unsaved" },
   });
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-  fireEvent(dialog, new Event("cancel", { cancelable: true }));
-  expect(confirm).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "Close working panel" }));
+  const confirmation = screen.getByRole("dialog", {
+    name: "Save your changes?",
+  });
+  fireEvent(confirmation, new Event("cancel", { cancelable: true }));
   expect(screen.getByLabelText("Title (required)")).toHaveValue("Unsaved");
-  confirm.mockReturnValue(true);
-  fireEvent.click(screen.getByRole("button", { name: "Close record dialog" }));
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Close working panel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
+  expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
   expect(location.search).toBe("?category=research&source=dashboard");
   expect(location.hash).toBe("#records");
   expect(add).toHaveFocus();
@@ -124,41 +128,41 @@ it("blocks dismissal during a save, then switches to the saved record without re
     target: { value: record.accomplishmentDate },
   });
   fireEvent.click(screen.getByRole("button", { name: "Save record" }));
-  fireEvent.click(screen.getByRole("button", { name: "Close record dialog" }));
-  expect(screen.getByRole("dialog")).toBeInTheDocument();
   expect(
-    screen.getByText(/Please wait for the current save/),
-  ).toBeInTheDocument();
+    screen.getByRole("button", { name: "Close working panel" }),
+  ).toBeDisabled();
+  expect(screen.getByRole("complementary")).toBeInTheDocument();
   await act(async () => release(response({ id: record.id })));
-  await screen.findByRole("dialog", { name: record.title });
+  await screen.findByRole("complementary", { name: record.title });
   expect(location.search).toBe(`?record=${record.id}`);
   expect(
     fetcher.mock.calls.filter(([url]) => url === "/api/academic-records"),
   ).toHaveLength(1);
 });
-it("uses browser Back/Forward to close and reopen the authorized record modal", async () => {
+it("uses browser Back/Forward to close and reopen the authorized record panel", async () => {
   mount();
   fireEvent.click(screen.getByRole("button", { name: record.title }));
-  await screen.findByRole("dialog", { name: record.title });
+  await screen.findByRole("complementary", { name: record.title });
   await act(async () => window.history.back());
   await waitFor(() =>
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    expect(screen.queryByRole("complementary")).not.toBeInTheDocument(),
   );
   await act(async () => window.history.forward());
-  await screen.findByRole("dialog", { name: record.title });
+  await screen.findByRole("complementary", { name: record.title });
 });
-it("keeps selected document files on a rejected modal dismissal", async () => {
+it("keeps selected document files on a rejected panel dismissal", async () => {
   mount();
   fireEvent.click(screen.getByRole("button", { name: record.title }));
-  await screen.findByRole("dialog", { name: record.title });
+  await screen.findByRole("complementary", { name: record.title });
+  fireEvent.click(screen.getByRole("tab", { name: "Attachments" }));
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "Browse Files" })).toBeEnabled(),
   );
   fireEvent.change(screen.getByLabelText("Choose supporting documents"), {
     target: { files: [new File(["pdf"], "evidence.pdf")] },
   });
-  vi.spyOn(window, "confirm").mockReturnValue(false);
-  fireEvent.click(screen.getByRole("button", { name: "Close record dialog" }));
+  fireEvent.click(screen.getByRole("button", { name: "Close working panel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Keep Editing" }));
   expect(
     screen.getByRole("button", { name: "Remove evidence.pdf" }),
   ).toBeInTheDocument();
@@ -182,26 +186,29 @@ it("cancels Back navigation without losing the draft, then allows a confirmed Ba
   fireEvent.change(screen.getByLabelText("Title (required)"), {
     target: { value: "Keep this draft" },
   });
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   await act(async () => window.history.back());
-  await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+  await screen.findByRole("dialog", { name: "Save your changes?" });
+  fireEvent.click(screen.getByRole("button", { name: "Keep Editing" }));
   await waitFor(() => expect(location.search).toBe("?action=create"));
   expect(screen.getByLabelText("Title (required)")).toHaveValue(
     "Keep this draft",
   );
-  confirm.mockReturnValue(true);
   await act(async () => window.history.back());
+  await screen.findByRole("dialog", { name: "Save your changes?" });
+  fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
   await waitFor(() =>
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    expect(screen.queryByRole("complementary")).not.toBeInTheDocument(),
   );
   expect(location.search).toBe("");
 });
 it("keeps view/editor close controls outside the scrolling body and uses the same guarded dismissal", async () => {
   mount();
   fireEvent.click(screen.getByRole("button", { name: `View ${record.title}` }));
-  const dialog = await screen.findByRole("dialog", { name: record.title });
-  const footer = dialog.querySelector(".record-modal-footer")!;
-  expect(footer.closest(".record-modal-body")).toBeNull();
+  const dialog = await screen.findByRole("complementary", {
+    name: record.title,
+  });
+  const footer = dialog.querySelector("footer")!;
+  expect(footer.closest(".working-panel-body")).toBeNull();
   expect(
     within(footer as HTMLElement).getByRole("button", { name: "Close" }),
   ).toBeInTheDocument();
@@ -212,21 +219,13 @@ it("keeps view/editor close controls outside the scrolling body and uses the sam
   expect(footer.querySelector(".record-footer-actions")).toContainElement(
     within(footer as HTMLElement).getByRole("button", { name: "Close" }),
   );
-  expect(footer.querySelector(".record-footer-timestamps")).toHaveTextContent(
-    "Created:",
-  );
-  expect(footer.querySelector(".record-footer-timestamps")).toHaveTextContent(
-    "Updated:",
-  );
+  expect(footer.querySelector(".muted-text")).toHaveTextContent("Created:");
+  expect(footer.querySelector(".muted-text")).toHaveTextContent("Updated:");
   fireEvent.click(within(dialog).getByRole("button", { name: "Edit record" }));
-  expect(
-    within(dialog).getByRole("button", { name: "Close editor" }),
-  ).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Title (required)"), {
     target: { value: "Unsaved" },
   });
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-  fireEvent.click(screen.getByRole("button", { name: "Close editor" }));
-  expect(confirm).toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Close working panel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Keep Editing" }));
   expect(screen.getByLabelText("Title (required)")).toHaveValue("Unsaved");
 });

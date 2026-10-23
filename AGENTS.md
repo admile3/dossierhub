@@ -19,6 +19,7 @@ DossierHub serves graduate students preparing for defense and university faculty
 - Reuse established page layouts, templates, form patterns, loading states, and error states before adding new ones. Use `PageHeader` for the approved Record Library-style identity card, with breadcrumbs and an eyebrow as appropriate; compose module navigation/utilities beneath it using `ModuleToolbar`. Keep module controls in slots rather than duplicating header styling.
 - Avoid hard-coded colors, typography, or inconsistent spacing within feature modules.
 - Shared visual/interaction patterns belong to the application design system. Working panels are generic viewing/creation/editing containers; modules own content, actions, validation and state. Panel infrastructure must not depend on module models, statuses, routes or Firebase collections. Prefer panels when surrounding workspace context is useful; retain dialogs for confirmations and focused selections.
+- Non-JSON draft resources must participate through shared `externalDirty`/`externalBusy` guards. Resolve save only after required follow-up work succeeds; retain confirmed identities for safe retries. Keep one history owner and delegate pending navigation through the shared lifecycle.
 - For contextual create/edit flows, reuse `usePanelDraft` for independent drafts, validation, save state and guarded navigation; stage related entities until the complete parent save. Future Calendar adoption must preserve navigation, drafts and unsaved/in-flight protections.
 
 ## Security and data integrity

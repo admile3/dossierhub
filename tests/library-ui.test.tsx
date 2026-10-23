@@ -75,9 +75,7 @@ describe("academic library UI", () => {
     expect(
       screen.getByRole("heading", { name: "Add academic record" }),
     ).toBeInTheDocument();
-    fireEvent.submit(
-      screen.getByRole("button", { name: "Save record" }).closest("form")!,
-    );
+    fireEvent.submit(document.querySelector("form[aria-busy]")!);
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "highlighted fields",
     );
@@ -109,10 +107,10 @@ describe("academic library UI", () => {
         onCancel={() => undefined}
       />,
     );
+    fireEvent.click(screen.getByRole("tab", { name: "Tags" }));
     expect(screen.getByRole("combobox", { name: "Tags" })).toBeInTheDocument();
-    fireEvent.submit(
-      screen.getByRole("button", { name: "Save record" }).closest("form")!,
-    );
+    fireEvent.click(screen.getByRole("tab", { name: "Details" }));
+    fireEvent.submit(document.querySelector("form[aria-busy]")!);
     expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Check your record.",
@@ -134,9 +132,7 @@ describe("academic library UI", () => {
         onCancel={() => undefined}
       />,
     );
-    fireEvent.submit(
-      screen.getByRole("button", { name: "Save record" }).closest("form")!,
-    );
+    fireEvent.submit(document.querySelector("form[aria-busy]")!);
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Check your connection",
     );
@@ -155,9 +151,7 @@ describe("academic library UI", () => {
     fireEvent.change(screen.getByLabelText("Accomplishment date (required)"), {
       target: { value: "2026-10-19" },
     });
-    fireEvent.submit(
-      screen.getByRole("button", { name: "Save record" }).closest("form")!,
-    );
+    fireEvent.submit(document.querySelector("form[aria-busy]")!);
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(record.id));
   });
   it("paginates with the returned cursor and supports going back", async () => {

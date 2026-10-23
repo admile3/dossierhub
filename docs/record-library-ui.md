@@ -1,6 +1,8 @@
 # Record Library module
 
-The authenticated Library uses an academic blue/slate module header with Add Record, three account summary cards, one search/filter card and a compact directory. The directory is a compact table on desktop and condensed rows on narrow screens. Clickable titles and separate View/Edit/Copy Link icon buttons preserve the existing modals. More contains Archive/Restore; focus returns to the directory heading after those actions refresh the list. The Reference Picker and resolver remain reusable but have no demonstration control on this page. No data schema, authentication, document lifecycle or workspace ownership changes accompany this redesign.
+The authenticated Library preserves its V2-F header and now uses two compact account summary cards, one search/filter toolbar, functional List/Card views and a resizable working panel. Both presentations share the same loaded records, query, selection and cursor history; the browser remembers the view. Titles and View/Edit/Copy Link actions remain independent. More contains Archive/Restore; successful status changes restart pagination and return focus to the directory. No schema, authorization, storage or workspace-ownership change accompanies this migration.
+
+The panel starts beside the header on wide screens and becomes the working view on narrow screens, retaining the mounted directory context. Details, Attachments, Links and Tags preserve one controlled draft and selected files. Links offers the existing external URL and Copy Link; it does not invent persistent record-to-record relationships. Existing contextual previews in Calendar, Requirements and Search keep their modal host and focus safeguards. The Reference Picker/resolver remain reusable without a demonstration picker competing with primary Library actions.
 
 ## Summary counts
 
@@ -8,7 +10,7 @@ The authenticated Library uses an academic blue/slate module header with Add Rec
 
 Counts load in parallel with the first bounded list page and refresh after this UI saves, archives or restores a record. They are point-in-time reads, not real-time subscriptions; changes in other tabs may require a page refresh. Aggregate/index failures display a dash with an accessible unavailable label rather than zero. Session/account failures remain errors. The no-store `GET /api/academic-records/summary` accepts no ownership selector and returns only the two counts.
 
-Supporting Documents shows a neutral dash with “Count not yet available.” No account-wide attachment aggregation or counter persistence has been added. Actual evidence remains visible in each record modal.
+Only Total Records and Active Records cards are shown. No authoritative Supporting Documents total exists, so no account-wide attachment count is displayed. Actual evidence remains available in Attachments.
 
 ## Current-page evidence indicators
 
@@ -39,7 +41,7 @@ Minimum browser-only verification/deployment procedure:
 3. If absent, obtain explicit approval before deployment, then **Add index** with those exact settings. No CLI, security-rule change, client-read permission or data reset is needed.
 4. Wait for Enabled, reload the Preview Library with known ready evidence, and check for paperclips. If unavailable remains, inspect Vercel runtime logs for the fixed diagnostic reason. `index-or-query-precondition` is not exclusive proof of a missing index; confirm the project/database and exact index before taking further action.
 
-This work does not deploy an index, modify cloud settings, or access Firebase data. Until live verification, no claim is made that Preview is fixed. The account-wide Supporting Documents card remains uncounted regardless of this index.
+This work does not deploy an index, modify cloud settings, or access Firebase data. Until live verification, no claim is made that Preview is fixed. There is no account-wide Supporting Documents card/count regardless of this index.
 
 ## Search and directory
 
@@ -47,24 +49,46 @@ Status, category and sort changes apply immediately and reset pagination. Keywor
 
 Existing server-side category/status/global ordering, stable cursors, 25-result pages and at most 200 keyword candidates per segment remain unchanged. Page information describes only the current page/segment and whether more traversal remains; it never uses the global summary as a filtered-result total. Empty keyword segments offer continuation when more records remain.
 
-## Modal management and History
+## Working panel, creation and History
 
-`RecordModal` uses native `dialog.showModal`, the shared focus-wrapping helper, a dimmed/blurred backdrop, a scrollable responsive surface and body scroll locking. View, Create and Edit use the same dialog. Its context/close bar and footer sit outside a single scrolling content body; footer dismissal uses the same dirty/in-flight guards. View mode follows the compact reference layout: title/badges with primary actions, four-cell metadata, Description, grouped contributor/registry/legacy chips, collapsed Details and evidence. Footer dates use real local-date presentation; Details retains full localized timestamps. Legacy labels remain separate, with archived registry tags preserved. The horizontal evidence selector shows the explicit Upload files action after selection; selection still does not start a transfer. Create/Edit retain the existing form, tags, save/cancel and recovery flow inside the same scrolling shell. Focus enters the appropriate heading, and native modal isolation prevents background interaction. Close, safe Escape and outside-backdrop clicks request the same guarded dismissal. Closing restores focus to the opening control when it still exists, with Add Record as the fallback for direct links.
+Library uses shared `WorkspaceFrame`/`WorkingPanel` sizing, keyboard/pointer resizing,
+one body scroller and a stable footer. Section changes retain the draft; validation
+reveals the relevant section. `usePanelDraft` owns field/file dirtiness, save state,
+Keep Editing/Discard/Save & Exit, native unload protection and contextual navigation.
+The existing URL controller owns Back/Forward and resumes the original intent once
+approved; no second history guard is mounted. Cross-module previews retain native
+modal isolation, guarded close/Escape/backdrop and focus restoration.
 
-Uncontrolled form changes and selected files mark a draft dirty. Unsaved form fields, pending rename fields and selected evidence require confirmation before discard. Saves and document mutations/transfers block dismissal until they finish; the dialog explains why. Browser reload/leave uses the platform's beforeunload warning when there is unsaved or in-flight work. Confirmed saved records and successful evidence are never rolled back on a file failure. Open saved record resumes the existing verification/deletion/reselection workflow without posting a duplicate parent. No automatic transfer retry is introduced.
+File selection is local, not a transfer. On Save, validate first, resolve staged
+registry tags, persist the parent, retain its ID/replace the URL, then use the
+existing reserve → signed transfer → verify pipeline. Successful files remain saved;
+failed files stay selected with recovery instructions. Retry checks the same journal,
+recognizes already-ready completion, and reuses its grant/verification step rather
+than reserving successful files again. Expired grants or terminal failed journals
+need explicit recovery/deletion and reselection. Unconfirmed reservation/create
+responses block automatic recreation: inspect the saved Library/journals first.
+Confirmed registry tags survive a later record failure and are cached for retry.
 
-Opening a directory item pushes its ID-based URL; entering Create pushes `action=create`. Saving replaces the current modal URL with its saved record ID. UI close replaces only record/attachment/create parameters, preserving unrelated query parameters and fragments. Back closes a modal and Forward reopens its validated, authorized target. Dirty Back navigation is confirmed and a rejected navigation restores the current draft/history position. Entries created outside this module have no reliable ordinal; cancellation safely restores the current URL rather than assuming a history distance. Newer modal requests abort older record reads. No file is downloaded simply by opening a modal or deep link.
+Save & Exit completes the pending Close/selection/navigation only after selected
+uploads succeed. Active writes block dismissal; partial persistence is disclosed.
+Discard abandons unsaved edits/selections, never a saved parent/successful document.
+Local files do not survive refresh/restart. Existing document rename retains its own
+Save/Cancel action; while unfinished, shared exit offers Keep/Discard rather than
+pretending the parent save can finish the rename.
 
-Existing `/library?record=<id>` and `/library?record=<id>&attachment=<id>` URLs remain refreshable. Documents beyond the first metadata page are fetched by exact ID and highlighted. Renames do not change IDs. Missing/foreign/malformed targets stay unavailable, and every content or mutation endpoint independently rechecks authorization.
+Record/document URL formats are unchanged. Exact document deep links select
+Attachments and pin an authorized target beyond the first metadata page. Newer
+record reads abort older ones; mutations/content endpoints still authorize separately.
+Attachment operations load metadata, never file contents, on section entry.
 
 ## Preview review
 
 Use authorized disposable beta data; these are manual review steps, not authorization for an agent to access or delete Firebase data.
 
-1. Check header, real record totals, unavailable document total, single filter card and directory in each theme/density at mobile, tablet and desktop widths.
+1. Check header, real record totals, single filter toolbar and both directory views in each theme/density at mobile, tablet and desktop widths.
 2. Search by text, change category/status/sort and traverse pages/keyword segments. Verify filtering resets cursors and sparse segments never imply complete results.
-3. Click a title or View icon, test Edit/Copy Link and More → Archive/Restore separately, close by Escape/close button/backdrop, and verify background isolation, focus return and body scroll restoration.
-4. In Create/Edit, change fields or select evidence. Cancel discard, then confirm discard. Use Back/Forward with clean and dirty dialogs. Verify URLs preserve unrelated state.
+3. Click a title or View icon, test Edit/Copy Link and More → Archive/Restore separately, close by Escape/close button and verify focus return; verify backdrop/isolation for contextual modal previews.
+4. In Create/Edit, change fields or select evidence. Cancel discard, then confirm discard. Use Back/Forward with clean and dirty editors. Verify URLs preserve unrelated state.
 5. Create with optional files, including a controlled failed upload; verify the saved parent/successful files remain, dismissal is blocked during transfers, and recovery uses the saved record without duplicate creation. Retry verification or remove an incomplete attempt before reselecting that file.
 6. Open copied record/document links in a fresh tab, refresh, rename and reopen. Check archived parents, exact documents beyond 25 metadata rows, unavailable targets, file actions and no automatic content requests.
 
@@ -73,3 +97,13 @@ Automated coverage uses synthetic stores and local browser fixtures; it does not
 ## Global Tags
 
 [Stage 3H](global-tags.md) adds owner-scoped registry IDs, record tag selection, a single tag filter and lightweight Manage tags navigation. Names resolve in batches; legacy free-text labels remain separately visible and are not inferred to be IDs. Tag filtering is server-side before pagination and uses the additional collection indexes documented there; no indexes have been deployed by this change.
+
+## V2-G.2 verification scope
+
+Focused tests cover query/authorization integrations, list/card/paperclip selection,
+section/file draft retention, parent-first partial failure/retry, pending selection,
+Save & Exit, unknown responses and document operations. Browser fixtures render the
+actual production components with synthetic APIs and compare open/closed layouts
+at 1920, 1280, 768 and 375px, across Light/Dark/System and Comfortable/Compact.
+They are not live Firebase signing, CORS, IAM or reconciliation verification. The
+worker, rules, indexes and Storage configuration were not modified.

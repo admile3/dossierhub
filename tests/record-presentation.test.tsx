@@ -118,7 +118,7 @@ it("continues a bounded selected batch after a transfer failure, preserving succ
       return response({});
     reservations++;
     return response({
-      id: String(reservations),
+      id: String(reservations).repeat(32),
       upload: { url: `/upload/${reservations}`, fields: {} },
     });
   });
@@ -141,7 +141,7 @@ it("reports verification and unconfirmed-reservation failures without retrying o
     .fn()
     .mockResolvedValueOnce(response({ error: "Denied" }, false))
     .mockResolvedValueOnce(
-      response({ id: "2", upload: { url: "/upload", fields: {} } }),
+      response({ id: "2".repeat(32), upload: { url: "/upload", fields: {} } }),
     )
     .mockResolvedValueOnce(response({}))
     .mockResolvedValueOnce(response({ error: "Verification failed" }, false));
@@ -185,15 +185,18 @@ it("creates the record before optional evidence and prevents duplicate creation 
     "Record saved. 0 files uploaded and verified; 1 failed",
   );
   expect(onSaved).not.toHaveBeenCalled();
-  expect(screen.getByRole("button", { name: "Save record" })).toBeDisabled();
-  fireEvent.submit(
-    screen.getByRole("button", { name: "Save record" }).closest("form")!,
+  expect(screen.getByRole("button", { name: "Save record" })).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "Save record" }));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Save record" })).toBeEnabled(),
   );
   expect(
     fetcher.mock.calls.filter(([url]) => url === "/api/academic-records"),
   ).toHaveLength(1);
-  fireEvent.click(screen.getByRole("button", { name: "Open saved record" }));
-  await waitFor(() => expect(onSaved).toHaveBeenCalledWith(record.id));
+  expect(onSaved).not.toHaveBeenCalled();
+  expect(
+    screen.getByRole("button", { name: "Remove evidence.pdf" }),
+  ).toBeVisible();
 });
 it("supports creating without evidence and editing without changing stored tags or contributors", async () => {
   const onSaved = vi.fn().mockResolvedValue(undefined);
@@ -252,8 +255,11 @@ it.each([false, true])(
     fireEvent.click(screen.getByRole("button", { name: "Save record" }));
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(record.id));
     expect(events[0]).toBe("/api/academic-records");
-    expect(events.at(-1)).toBe("opened");
-    if (withEvidence) expect(events.at(-2)).toContain("/complete");
+    expect(events).toContain("opened");
+    if (withEvidence)
+      expect(events.findIndex((url) => url.endsWith("/complete"))).toBeLessThan(
+        events.indexOf("opened"),
+      );
     else expect(events).toHaveLength(2);
   },
 );

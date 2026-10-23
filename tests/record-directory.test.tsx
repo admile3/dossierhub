@@ -42,7 +42,7 @@ it("has labeled columns, a verified evidence indicator, and independent accessib
     screen.getAllByRole("columnheader").map((th) => th.textContent),
   ).toEqual(["Record", "Category", "Date", "Status", "Actions"]);
   expect(
-    screen.getByRole("img", { name: "Available supporting documents" }),
+    screen.getByRole("button", { name: "Open attachments for Research paper" }),
   ).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Research paper" }));
   fireEvent.click(screen.getByRole("button", { name: "View Research paper" }));

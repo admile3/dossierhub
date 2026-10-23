@@ -19,6 +19,9 @@ export function usePanelDraft<T>({
   onClose,
   externalHistory = false,
   externalBusy = false,
+  externalDirty = false,
+  leaveDescription,
+  saveAvailable = true,
 }: {
   initial: T;
   validate: (draft: T) => T;
@@ -28,6 +31,11 @@ export function usePanelDraft<T>({
   externalHistory?: boolean;
   /** Other editor-owned writes, such as confirmed deletion, share in-flight guards. */
   externalBusy?: boolean;
+  /** Non-JSON draft resources, such as local files or unfinished recovery. */
+  externalDirty?: boolean;
+  leaveDescription?: string;
+  /** Omit Save & Exit when another dirty resource has no compatible save operation. */
+  saveAvailable?: boolean;
 }) {
   const [draft, setDraft] = useState(() => structuredClone(initial));
   const [busy, setBusy] = useState(false),
@@ -45,16 +53,16 @@ export function usePanelDraft<T>({
     approvedLeave.current = false;
   });
   const [baseline, setBaseline] = useState(() => JSON.stringify(initial));
-  const dirty = JSON.stringify(draft) !== baseline;
+  const dirty = externalDirty || JSON.stringify(draft) !== baseline;
   useLayoutEffect(() => {
     activeEditors++;
     return () => {
       activeEditors--;
     };
   }, []);
-  function requestLeave(proceed: () => void = onClose) {
+  function requestLeave(proceed: () => void = onClose, saveFirst = false) {
     if (submitting.current || externalBusy || pendingExit.current) return;
-    if (!dirty) return proceed();
+    if (!dirty && !saveFirst) return proceed();
     pendingExit.current = proceed;
     const finish = () => {
       const intent = pendingExit.current;
@@ -63,10 +71,19 @@ export function usePanelDraft<T>({
       approvedLeave.current = true;
       intent?.();
     };
+    const saveAndFinish = async () => {
+      if (submitting.current || !pendingExit.current) return;
+      setConfirmation((old) =>
+        old ? { ...old, busy: true, error: undefined } : old,
+      );
+      if (await submit()) finish();
+      else setConfirmation((old) => (old ? { ...old, busy: false } : old));
+    };
     setConfirmation({
       kind: "unsaved",
       title: "Save your changes?",
       description:
+        leaveDescription ??
         "Keep editing, discard your unsaved changes, or save before leaving.",
       confirmLabel: "Discard Changes",
       cancelLabel: "Keep Editing",
@@ -78,15 +95,9 @@ export function usePanelDraft<T>({
       onConfirm: () => {
         if (!submitting.current) finish();
       },
-      onSave: async () => {
-        if (submitting.current || !pendingExit.current) return;
-        setConfirmation((old) =>
-          old ? { ...old, busy: true, error: undefined } : old,
-        );
-        if (await submit()) finish();
-        else setConfirmation((old) => (old ? { ...old, busy: false } : old));
-      },
+      onSave: saveAvailable ? saveAndFinish : undefined,
     });
+    if (saveFirst && saveAvailable) void saveAndFinish();
   }
   useGuardedHistory(
     (url) => {
@@ -219,6 +230,8 @@ export function usePanelDraft<T>({
     saved,
     confirmation,
     requestLeave,
+    saveAndLeave: (proceed: () => void = onClose) =>
+      requestLeave(proceed, true),
     submit,
     reset: () => {
       if (!submitting.current) {

@@ -397,6 +397,7 @@ describe("deep-linked Library targets", () => {
       ).toBeInTheDocument();
       expect(screen.getByLabelText("View")).toHaveValue("archived");
       expect(screen.getByText(/This record is archived/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("tab", { name: "Attachments" }));
       await screen.findByText(/No attachments in this loaded set/);
       view.unmount();
     }
@@ -579,7 +580,7 @@ it("keeps the directory mounted behind the authorized deep-linked record modal",
       }}
     />,
   );
-  const detail = screen.getByRole("region", { name: record.title });
+  const detail = screen.getByRole("complementary", { name: record.title });
   for (const control of [
     screen.getByLabelText("Search your library"),
     screen.getByRole("heading", { name: "Your records" }),
@@ -595,7 +596,7 @@ it("keeps the directory mounted behind the authorized deep-linked record modal",
     screen.getByRole("heading", { name: record.title, level: 2 }),
   ).toHaveFocus();
   expect(
-    screen.getByRole("dialog", { name: record.title }),
+    screen.getByRole("complementary", { name: record.title }),
   ).toBeInTheDocument();
   expect(
     screen.queryByRole("button", { name: "Find a Record or Document" }),

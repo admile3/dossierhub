@@ -18,9 +18,11 @@ export function Attachments({
   recordId,
   targetId,
   onStateChange,
+  hideUpload = false,
 }: {
   recordId: string;
   targetId?: string;
+  hideUpload?: boolean;
   onStateChange?: (state: { dirty: boolean; busy: boolean }) => void;
 }) {
   const [items, setItems] = useState<Attachment[]>([]);
@@ -203,23 +205,25 @@ export function Attachments({
         Private files for this record. Archiving a record preserves its
         attachments.
       </p>
-      <form onSubmit={upload}>
-        <fieldset
-          disabled={busy || loading}
-          className="grid min-w-0 grid-cols-1 ui-inline"
-        >
-          <FileSelection
-            files={files}
-            onChange={setFiles}
+      {!hideUpload && (
+        <form onSubmit={upload}>
+          <fieldset
             disabled={busy || loading}
-          />
-          <div className="evidence-upload-submit">
-            <button className="button" type="submit">
-              Upload files
-            </button>
-          </div>
-        </fieldset>
-      </form>
+            className="grid min-w-0 grid-cols-1 ui-inline"
+          >
+            <FileSelection
+              files={files}
+              onChange={setFiles}
+              disabled={busy || loading}
+            />
+            <div className="evidence-upload-submit">
+              <button className="button" type="submit">
+                Upload files
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      )}
       <p role="status" aria-live="polite" className="ui-message text-sm">
         {loading ? "Loading attachments…" : notice}
       </p>

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { Pencil } from "lucide-react";
+import { LayoutGrid, List, Pencil } from "lucide-react";
 import { TagPicker } from "@/features/tags/tag-picker";
 import type { TagLabel } from "@/schemas/tag";
 import { useToast } from "@/components/shared/toast-provider";
@@ -19,6 +19,7 @@ import {
   useImperativeHandle,
   useRef,
   useState,
+  useSyncExternalStore,
   type Ref,
 } from "react";
 import {
@@ -27,7 +28,15 @@ import {
   type RecordPage,
 } from "@/schemas/record";
 import { LocalTimestamp, RecordBadges, RecordContent } from "./record-detail";
-import { RecordForm } from "./record-form";
+import {
+  RecordForm,
+  type RecordEditorGuard,
+  type RecordSection,
+} from "./record-form";
+import type { Confirmation } from "@/components/shared/confirmation";
+import { WorkspaceFrame } from "@/components/shared/workspace-frame";
+import { ModuleToolbar } from "@/components/shared/page-header";
+import { SegmentedControl } from "@/components/shared/visual";
 import type { RecordCategory } from "./navigation";
 import type { LibrarySort } from "./query";
 
@@ -67,6 +76,37 @@ export function Library({
       : undefined,
   );
   const [modalMessage, setModalMessage] = useState("");
+  const [recordSession, setRecordSession] = useState(0);
+  const [editorConfirmation, setEditorConfirmation] = useState<Confirmation>();
+  const editorGuard = useRef<RecordEditorGuard | null>(null);
+  const onGuardChange = useCallback((guard: RecordEditorGuard | null) => {
+    editorGuard.current = guard;
+  }, []);
+  const [section, setSection] = useState<RecordSection>(
+    initialTarget?.resolution.ref.type === "supportingDocument"
+      ? "attachments"
+      : "details",
+  );
+  const storedView = useSyncExternalStore<"list" | "cards">(
+    useCallback((notify) => {
+      window.addEventListener("storage", notify);
+      return () => window.removeEventListener("storage", notify);
+    }, []),
+    () => {
+      try {
+        return localStorage.getItem("dossierhub.library-view") === "cards"
+          ? "cards"
+          : "list";
+      } catch {
+        return "list";
+      }
+    },
+    () => "list",
+  );
+  const [sessionView, setDirectoryView] = useState<"list" | "cards" | null>(
+    null,
+  );
+  const directoryView = sessionView ?? storedView;
   const formState = useRef({ dirty: false, busy: false });
   const attachmentState = useRef({ dirty: false, busy: false });
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -94,7 +134,21 @@ export function Library({
     },
     [],
   );
-  const canLeave = useCallback(() => {
+  const canLeave = useCallback((resume?: () => void) => {
+    const guard = editorGuard.current;
+    if (guard) {
+      if (guard.busy) {
+        setModalMessage(
+          "Please wait for the current save or document operation to finish.",
+        );
+        return false;
+      }
+      if (guard.dirty) {
+        guard.leave(resume ?? (() => {}));
+        return false;
+      }
+      return true;
+    }
     if (formState.current.busy || attachmentState.current.busy) {
       setModalMessage(
         "Please wait for the current save or document operation to finish.",
@@ -108,6 +162,9 @@ export function Library({
       return false;
     return true;
   }, []);
+  function leaveThen(proceed: () => void) {
+    if (canLeave(proceed)) proceed();
+  }
   const [page, setPage] = useState(initialPage);
   const [status, setStatus] = useState<"active" | "archived">(
     initialTarget?.record?.status ?? "active",
@@ -191,7 +248,21 @@ export function Library({
           : undefined,
       );
   }
-  const writeHistory = useModalHistory(historyNavigation, canLeave);
+  const approvedHistory = useRef(false);
+  const writeHistory = useModalHistory(historyNavigation, (resume) => {
+    if (approvedHistory.current) {
+      approvedHistory.current = false;
+      return true;
+    }
+    return canLeave(
+      resume
+        ? () => {
+            approvedHistory.current = true;
+            resume();
+          }
+        : undefined,
+    );
+  });
   const writeModalURL = (
     target: Parameters<typeof writeHistory>[0],
     mode?: "push" | "replace",
@@ -201,18 +272,22 @@ export function Library({
   };
   useImperativeHandle(previewRef, () => ({
     open(id) {
-      if (!canLeave()) return;
-      previewScroll.current = window.scrollY;
-      void view({ id }, false);
+      leaveThen(() => {
+        previewScroll.current = window.scrollY;
+        void view({ id }, false);
+      });
     },
     restoreFromURL() {
-      if (!canLeave()) return;
-      previewScroll.current = window.scrollY;
-      void historyNavigation(navigationFromURL(window.location.href));
+      leaveThen(() => {
+        previewScroll.current = window.scrollY;
+        void historyNavigation(navigationFromURL(window.location.href));
+      });
     },
   }));
   function closeModal() {
-    if (!canLeave()) return;
+    leaveThen(closeApproved);
+  }
+  function closeApproved() {
     request.current?.abort();
     setBusy(false);
     setEditor(null);
@@ -287,7 +362,13 @@ export function Library({
     setPage(result);
     return result as RecordPage;
   }
-  async function navigate(
+  async function navigate(...args: Parameters<typeof navigateApproved>) {
+    leaveThen(() => {
+      setEditor(null);
+      void navigateApproved(...args);
+    });
+  }
+  async function navigateApproved(
     targetStatus: typeof status,
     targetCursor: string | null,
     targetHistory: typeof history,
@@ -317,6 +398,7 @@ export function Library({
     edit: boolean,
     updateURL = true,
     attachmentId?: string,
+    targetSection: RecordSection = attachmentId ? "attachments" : "details",
   ) {
     if (updateURL) returnFocus.current = document.activeElement as HTMLElement;
     request.current?.abort();
@@ -337,12 +419,16 @@ export function Library({
       if (controller.signal.aborted) return;
       if (!response.ok)
         throw new Error(result.error ?? "Unable to open record.");
+      setSection(targetSection);
       setTargetAttachment(attachmentId);
       if (updateURL) writeModalURL({ type: "academicRecord", id: record.id });
       if (edit) {
         setEditor(result);
         setDetail(null);
-      } else setDetail(result);
+      } else {
+        setEditor(null);
+        setDetail(result);
+      }
     } catch (error) {
       if (!controller.signal.aborted)
         setError(
@@ -351,6 +437,19 @@ export function Library({
     } finally {
       if (!controller.signal.aborted) setBusy(false);
     }
+  }
+  function openRecord(
+    record: AcademicRecord,
+    edit = false,
+    target: RecordSection = "details",
+  ) {
+    const selected =
+      detail?.id ?? (editor && editor !== "new" ? editor.id : undefined);
+    if (!previewOnly && selected === record.id && editorGuard.current) {
+      editorGuard.current.openSection(target, edit);
+      return;
+    }
+    leaveThen(() => void view(record, edit, true, undefined, target));
   }
   async function changeStatus(record: AcademicRecord) {
     let changed = false;
@@ -373,7 +472,10 @@ export function Library({
         target === "archived" ? "Record archived" : "Record restored",
       );
       setDetail(null);
-      await load();
+      writeModalURL(null, "replace");
+      setCursor(null);
+      setHistory([]);
+      await load(status, null);
       document
         .getElementById("library-records-heading")
         ?.focus({ preventScroll: true });
@@ -429,6 +531,7 @@ export function Library({
       );
       setEditor(null);
       setDetail(record);
+      setRecordSession((value) => value + 1);
       setTargetAttachment(undefined);
       writeModalURL({ type: "academicRecord", id }, "replace");
       if (!previewOnly) void refreshSummary();
@@ -441,8 +544,8 @@ export function Library({
       setNotice("");
       setModalMessage(
         previewOnly
-          ? "Your record was saved, but details could not refresh. Use Open saved record below or reload the page."
-          : "Your record was saved, but the library could not refresh. Use Open saved record below or reload the library.",
+          ? "Your record was saved, but details could not refresh. Retry saving to refresh details or reload the saved record link."
+          : "Your record was saved, but the library could not refresh. Retry saving to refresh the list or reload the saved record link.",
       );
       setError(
         previewOnly
@@ -456,12 +559,12 @@ export function Library({
   const previewRecordId =
     detail?.id ?? (editor && editor !== "new" ? editor.id : null);
   const records = page.records;
-  return (
+  const main = (
     <div
       className={
         previewOnly
           ? "record-preview-host"
-          : "ui-section grid min-w-0 grid-cols-1 ui-stack"
+          : "record-library-workspace grid min-w-0 grid-cols-1 ui-stack"
       }
     >
       {previewOnly && (
@@ -498,156 +601,162 @@ export function Library({
           <LibraryHeader
             disabled={busy}
             onCreate={() => {
-              returnFocus.current = document.activeElement as HTMLElement;
-              setEditor("new");
-              setDetail(null);
-              setError("");
-              setNotice("");
-              setModalMessage("");
-              writeModalURL("create");
+              leaveThen(() => {
+                returnFocus.current = document.activeElement as HTMLElement;
+                setSection("details");
+                setEditor("new");
+                setDetail(null);
+                setError("");
+                setNotice("");
+                setModalMessage("");
+                writeModalURL("create");
+              });
             }}
           />
           <LibrarySummaryCards summary={summary} />
-          <form
-            className="surface-card library-filter-card"
-            aria-label="Library search"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void navigate(status, null, [], {
-                category,
-                tag: tagFilter[0]?.id ?? "",
-                keyword: keyword.trim(),
-                sort,
-              });
-            }}
-          >
-            <fieldset
-              disabled={busy || !!editor}
-              className="grid min-w-0 grid-cols-1 ui-grid sm:grid-cols-2 lg:grid-cols-4"
+          <ModuleToolbar label="Library controls">
+            <form
+              className="surface-card library-filter-card"
+              aria-label="Library search"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void navigate(status, null, [], {
+                  category,
+                  tag: tagFilter[0]?.id ?? "",
+                  keyword: keyword.trim(),
+                  sort,
+                });
+              }}
             >
-              <legend className="sr-only">Library search and filters</legend>
-              <div className="form-field">
-                <label htmlFor="library-status">View</label>
-                <select
-                  id="library-status"
-                  value={status}
-                  onChange={(event) =>
-                    void navigate(
-                      event.target.value as typeof status,
-                      null,
-                      [],
-                      {
-                        category,
+              <fieldset disabled={busy} className="library-filter-fields">
+                <legend className="sr-only">Library search and filters</legend>
+                <div className="form-field">
+                  <label htmlFor="library-search">Search your library</label>
+                  <input
+                    id="library-search"
+                    type="search"
+                    placeholder="Search titles, descriptions, contributors or tags…"
+                    value={keyword}
+                    maxLength={300}
+                    onChange={(event) => setKeyword(event.target.value)}
+                  />
+                </div>
+                <div className="form-field">
+                  <label htmlFor="library-status">View</label>
+                  <select
+                    id="library-status"
+                    value={status}
+                    onChange={(event) =>
+                      void navigate(
+                        event.target.value as typeof status,
+                        null,
+                        [],
+                        {
+                          category,
+                          tag: tagFilter[0]?.id ?? "",
+                          keyword: keyword.trim(),
+                          sort,
+                        },
+                      )
+                    }
+                  >
+                    <option value="active">Active records</option>
+                    <option value="archived">Archived records</option>
+                  </select>
+                </div>
+                <div className="form-field">
+                  <label htmlFor="library-category">Category</label>
+                  <select
+                    id="library-category"
+                    value={category}
+                    onChange={(event) => {
+                      setCategory(event.target.value);
+                      void navigate(status, null, [], {
+                        category: event.target.value,
                         tag: tagFilter[0]?.id ?? "",
                         keyword: keyword.trim(),
                         sort,
-                      },
-                    )
-                  }
-                >
-                  <option value="active">Active records</option>
-                  <option value="archived">Archived records</option>
-                </select>
-              </div>
-              <div className="form-field">
-                <label htmlFor="library-search">Search your library</label>
-                <input
-                  id="library-search"
-                  type="search"
-                  value={keyword}
-                  maxLength={300}
-                  onChange={(event) => setKeyword(event.target.value)}
-                />
-              </div>
-              <div className="form-field">
-                <label htmlFor="library-category">Category</label>
-                <select
-                  id="library-category"
-                  value={category}
-                  onChange={(event) => {
-                    setCategory(event.target.value);
-                    void navigate(status, null, [], {
-                      category: event.target.value,
-                      tag: tagFilter[0]?.id ?? "",
-                      keyword: keyword.trim(),
-                      sort,
-                    });
-                  }}
-                >
-                  <option value="">All categories</option>
-                  {Object.entries(recordCategories).map(([id, label]) => (
-                    <option key={id} value={id}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="form-field">
-                <label htmlFor="library-sort">Sort records</label>
-                <select
-                  id="library-sort"
-                  value={sort}
-                  onChange={(event) => {
-                    const next = event.target.value as LibrarySort;
-                    setSort(next);
+                      });
+                    }}
+                  >
+                    <option value="">All categories</option>
+                    {Object.entries(recordCategories).map(([id, label]) => (
+                      <option key={id} value={id}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="form-field">
+                  <label htmlFor="library-sort">Sort records</label>
+                  <select
+                    id="library-sort"
+                    value={sort}
+                    onChange={(event) => {
+                      const next = event.target.value as LibrarySort;
+                      setSort(next);
+                      void navigate(status, null, [], {
+                        category,
+                        tag: tagFilter[0]?.id ?? "",
+                        keyword: keyword.trim(),
+                        sort: next,
+                      });
+                    }}
+                  >
+                    <option value="date-desc">Date: newest first</option>
+                    <option value="date-asc">Date: oldest first</option>
+                    <option value="title">Title: A–Z</option>
+                  </select>
+                </div>
+                <TagPicker
+                  disabled={busy}
+                  label="Filter by tag"
+                  value={tagFilter}
+                  allowCreate={false}
+                  includeArchived
+                  multiple={false}
+                  onChange={(tags) => {
+                    setTagFilter(tags);
                     void navigate(status, null, [], {
                       category,
-                      tag: tagFilter[0]?.id ?? "",
                       keyword: keyword.trim(),
-                      sort: next,
+                      sort,
+                      tag: tags[0]?.id ?? "",
                     });
                   }}
-                >
-                  <option value="date-desc">Date: newest first</option>
-                  <option value="date-asc">Date: oldest first</option>
-                  <option value="title">Title: A–Z</option>
-                </select>
-              </div>
-              <TagPicker
-                disabled={busy || !!editor}
-                label="Filter by tag"
-                value={tagFilter}
-                allowCreate={false}
-                includeArchived
-                multiple={false}
-                onChange={(tags) => {
-                  setTagFilter(tags);
-                  void navigate(status, null, [], {
-                    category,
-                    keyword: keyword.trim(),
-                    sort,
-                    tag: tags[0]?.id ?? "",
-                  });
-                }}
-              />
-              <div className="flex flex-wrap ui-inline sm:col-span-2 lg:col-span-4">
-                <button className="button" type="submit">
-                  Search
-                </button>
-                <button
-                  className="button button-secondary"
-                  type="button"
-                  onClick={() => {
-                    setTagFilter([]);
-                    setKeyword("");
-                    setCategory("");
-                    setSort("date-desc");
-                    void navigate(status, null, [], {
-                      keyword: "",
-                      tag: "",
-                      category: "",
-                      sort: "date-desc",
-                    });
-                  }}
-                >
-                  Clear filters
-                </button>
-                <Link href="/library/tags" className="button button-secondary">
-                  Manage tags
-                </Link>
-              </div>
-            </fieldset>
-          </form>
+                />
+                <div className="flex flex-wrap ui-inline sm:col-span-2 lg:col-span-4">
+                  <button className="button" type="submit">
+                    Search
+                  </button>
+                  <button
+                    className="button button-secondary"
+                    type="button"
+                    onClick={() => {
+                      setTagFilter([]);
+                      setKeyword("");
+                      setCategory("");
+                      setSort("date-desc");
+                      void navigate(status, null, [], {
+                        keyword: "",
+                        tag: "",
+                        category: "",
+                        sort: "date-desc",
+                      });
+                    }}
+                  >
+                    Clear filters
+                  </button>
+                  <Link
+                    href="/library/tags"
+                    className="button button-secondary"
+                  >
+                    Manage tags
+                  </Link>
+                </div>
+              </fieldset>
+            </form>
+          </ModuleToolbar>
           <p
             id="library-scope"
             className="muted-text text-sm"
@@ -683,13 +792,33 @@ export function Library({
             aria-busy={busy}
             aria-describedby="library-scope"
           >
-            <h2
-              id="library-records-heading"
-              className="library-directory-heading"
-              tabIndex={-1}
-            >
-              Your records
-            </h2>
+            <div className="library-directory-bar">
+              <h2
+                id="library-records-heading"
+                className="library-directory-heading"
+                tabIndex={-1}
+              >
+                Your records
+              </h2>
+              <SegmentedControl
+                label="Directory view"
+                options={["Card view", "List view"]}
+                value={directoryView === "cards" ? "Card view" : "List view"}
+                icons={{
+                  "Card view": <LayoutGrid size={16} aria-hidden="true" />,
+                  "List view": <List size={16} aria-hidden="true" />,
+                }}
+                onChange={(value) => {
+                  const next = value === "Card view" ? "cards" : "list";
+                  setDirectoryView(next);
+                  try {
+                    localStorage.setItem("dossierhub.library-view", next);
+                  } catch {
+                    /* Persistence is optional. */
+                  }
+                }}
+              />
+            </div>
             {records.length === 0 ? (
               <div className="surface-card">
                 <h3 className="font-semibold">
@@ -716,17 +845,27 @@ export function Library({
             ) : (
               <RecordDirectory
                 page={page}
-                disabled={busy || !!editor}
-                onView={(record) => void view(record, false)}
-                onEdit={(record) => void view(record, true)}
-                onStatus={(record) => void changeStatus(record)}
+                disabled={busy}
+                view={directoryView}
+                selectedId={
+                  detail?.id ??
+                  (editor && editor !== "new" ? editor.id : undefined)
+                }
+                onView={(record) => openRecord(record)}
+                onAttachments={(record) =>
+                  openRecord(record, false, "attachments")
+                }
+                onEdit={(record) => openRecord(record, true)}
+                onStatus={(record) =>
+                  leaveThen(() => void changeStatus(record))
+                }
               />
             )}
           </section>
           <nav className="flex flex-wrap ui-inline" aria-label="Record pages">
             <button
               className="button button-secondary"
-              disabled={busy || !!editor || !history.length}
+              disabled={busy || !history.length}
               onClick={() =>
                 void navigate(
                   status,
@@ -739,7 +878,7 @@ export function Library({
             </button>
             <button
               className="button button-secondary"
-              disabled={busy || !!editor || !page.nextCursor}
+              disabled={busy || !page.nextCursor}
               onClick={() =>
                 void navigate(status, page.nextCursor, [...history, cursor])
               }
@@ -749,13 +888,14 @@ export function Library({
           </nav>
         </>
       )}
-      {(editor || detail) && (
+      {previewOnly && (editor || detail) && (
         <RecordModal
           className="library-record-modal"
           titleId={editor ? "record-form-heading" : "record-detail-heading"}
           onRequestClose={closeModal}
           onAfterClose={restoreFocus}
           message={modalMessage}
+          confirmation={editorConfirmation}
           footer={
             <>
               {!editor && detail ? (
@@ -784,7 +924,17 @@ export function Library({
                     className="button"
                     href={`/library?record=${previewRecordId}`}
                     onClick={(event) => {
-                      if (!canLeave()) event.preventDefault();
+                      if (
+                        !canLeave(() => {
+                          window.location.assign(
+                            new URL(
+                              `/library?record=${previewRecordId}`,
+                              window.location.href,
+                            ).href,
+                          );
+                        })
+                      )
+                        event.preventDefault();
                     }}
                   >
                     Open in Record Library
@@ -799,7 +949,12 @@ export function Library({
               key={editor === "new" ? "new" : editor.id}
               record={editor === "new" ? undefined : editor}
               onSaved={saved}
-              onCancel={closeModal}
+              onPersisted={(id) =>
+                writeModalURL({ type: "academicRecord", id }, "replace")
+              }
+              onCancel={closeApproved}
+              onGuardChange={onGuardChange}
+              onConfirmationChange={setEditorConfirmation}
               onStateChange={onFormState}
             />
           ) : (
@@ -855,6 +1010,36 @@ export function Library({
           )}
         </RecordModal>
       )}
+    </div>
+  );
+  if (previewOnly) return main;
+  const current = editor && editor !== "new" ? editor : detail;
+  return (
+    <div className="library-module">
+      <WorkspaceFrame
+        resizable
+        panel={
+          editor || detail ? (
+            <RecordForm
+              key={`${current?.id ?? "new"}-${editor ? "edit" : "view"}-${recordSession}`}
+              record={current ?? undefined}
+              readOnly={!editor}
+              panel
+              initialSection={section}
+              targetId={targetAttachment}
+              onSaved={saved}
+              onPersisted={(id) =>
+                writeModalURL({ type: "academicRecord", id }, "replace")
+              }
+              onCancel={closeApproved}
+              onGuardChange={onGuardChange}
+              onAfterClose={restoreFocus}
+            />
+          ) : undefined
+        }
+      >
+        {main}
+      </WorkspaceFrame>
     </div>
   );
 }

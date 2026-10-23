@@ -1,5 +1,5 @@
 "use client";
-import { Eye, Pencil, Paperclip, CircleHelp } from "lucide-react";
+import { Eye, Pencil, Paperclip, CircleHelp, BookOpen } from "lucide-react";
 import type { AcademicRecord, RecordPage } from "@/schemas/record";
 import { CopyReferenceLink } from "@/features/references/copy-reference-link";
 import { AttachmentMore } from "@/features/attachments/attachment-more";
@@ -14,15 +14,24 @@ export function RecordDirectory({
   onView,
   onEdit,
   onStatus,
+  onAttachments,
+  selectedId,
+  view = "list",
 }: {
   page: RecordPage;
+  view?: "list" | "cards";
+  selectedId?: string;
+  onAttachments?: (record: AcademicRecord) => void;
   disabled: boolean;
   onView: (record: AcademicRecord) => void;
   onEdit: (record: AcademicRecord) => void;
   onStatus: (record: AcademicRecord) => void;
 }) {
   return (
-    <table role="table" className="record-directory-table">
+    <table
+      role="table"
+      className={`record-directory-table record-directory-${view}`}
+    >
       <caption className="sr-only">Academic records</caption>
       <thead role="rowgroup">
         <tr role="row">
@@ -53,9 +62,19 @@ export function RecordDirectory({
       </thead>
       <tbody role="rowgroup">
         {page.records.map((record) => (
-          <tr role="row" key={record.id}>
+          <tr
+            role="row"
+            key={record.id}
+            className={selectedId === record.id ? "is-selected" : ""}
+            aria-current={selectedId === record.id ? "true" : undefined}
+          >
             <th role="rowheader" scope="row" className="directory-title-cell">
               <div className="directory-record-name">
+                <BookOpen
+                  size={20}
+                  aria-hidden="true"
+                  className="directory-record-icon"
+                />
                 <button
                   className="library-record-title"
                   disabled={disabled}
@@ -64,14 +83,16 @@ export function RecordDirectory({
                   {record.title}
                 </button>
                 {page.evidencePresence?.[record.id] === true && (
-                  <span
-                    className="directory-evidence"
-                    role="img"
-                    aria-label="Available supporting documents"
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => (onAttachments ?? onView)(record)}
+                    className="directory-evidence workspace-icon-button"
+                    aria-label={`Open attachments for ${record.title}`}
                     title="Available supporting documents"
                   >
                     <Paperclip size={16} aria-hidden="true" />
-                  </span>
+                  </button>
                 )}
                 {page.evidencePresence?.[record.id] == null && (
                   <span
@@ -84,6 +105,24 @@ export function RecordDirectory({
                   </span>
                 )}
               </div>
+              {record.organization && (
+                <p className="muted-text directory-record-organization">
+                  {record.organization}
+                </p>
+              )}
+              {!!record.resolvedTags?.length && (
+                <ul
+                  className="record-chips directory-record-tags"
+                  aria-label={`Tags for ${record.title}`}
+                >
+                  {record.resolvedTags.map((tag) => (
+                    <li key={tag.id}>
+                      {tag.name}
+                      {tag.status === "archived" ? " (archived)" : ""}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </th>
             <td role="cell" data-label="Category">
               <RecordCategoryBadge category={record.category} />

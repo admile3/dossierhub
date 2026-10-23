@@ -25,6 +25,7 @@ import { TaskRow } from "@/components/shared/task-row";
 import { ActionMore } from "@/components/shared/action-more";
 import { SampleTaskEditor, type SampleTask } from "./task-example";
 import { requestPanelNavigation } from "@/components/shared/use-panel-draft";
+import { LibraryExample } from "./library-example";
 import { DraftExample } from "./draft-example";
 import { AuthenticatedShell } from "@/components/shared/authenticated-shell";
 import { HeaderExamples } from "./header-examples";
@@ -1295,6 +1296,7 @@ export function DesignSystem() {
           </div>
         </WorkspaceFrame>
       </div>
+      <LibraryExample />
       {modal && (
         <RecordModal
           titleId="sample-modal-title"

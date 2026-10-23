@@ -33,7 +33,7 @@ export function modalURL(url: string, target: ItemReference | "create" | null) {
 }
 export function useModalHistory(
   onNavigate: (navigation: LibraryNavigation) => void,
-  canLeave: () => boolean,
+  canLeave: (resume?: () => void) => boolean,
 ) {
   const { write } = useGuardedHistory(
     (url) => onNavigate(navigationFromURL(url)),
