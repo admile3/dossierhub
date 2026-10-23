@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useGuardedHistory } from "@/features/library/modal-history";
 export const notifyCalendar = () =>
   window.dispatchEvent(new Event("dossierhub:calendar-navigation"));
@@ -10,19 +10,43 @@ export function useCalendarNavigation(
   // window.location before History restores it; rendering a confirmation must
   // not read that attempted URL and unmount the editor.
   const [url, setURL] = useState("");
+  const acceptedURL = useRef("");
   useEffect(() => {
-    const update = () =>
-      setURL(
+    const update = () => {
+      acceptedURL.current =
         window.location.pathname +
-          window.location.search +
-          window.location.hash,
-      );
+        window.location.search +
+        window.location.hash;
+      setURL(acceptedURL.current);
+    };
     update();
     window.addEventListener("dossierhub:calendar-navigation", update);
     return () =>
       window.removeEventListener("dossierhub:calendar-navigation", update);
   }, []);
-  const { write, sync } = useGuardedHistory(notifyCalendar, canLeave);
+  const { write, sync } = useGuardedHistory(notifyCalendar, (resume) => {
+    // The Library owns its preview history. Returning from a nested record must
+    // not abandon or re-confirm the still-mounted Calendar draft underneath it.
+    const previous = new URL(
+      acceptedURL.current || window.location.href,
+      window.location.href,
+    );
+    const next = new URL(window.location.href);
+    const recordChanged =
+      previous.searchParams.get("record") !== next.searchParams.get("record") ||
+      previous.searchParams.get("attachment") !==
+        next.searchParams.get("attachment");
+    for (const key of ["record", "attachment"]) {
+      previous.searchParams.delete(key);
+      next.searchParams.delete(key);
+    }
+    if (
+      recordChanged &&
+      previous.pathname + previous.search === next.pathname + next.search
+    )
+      return true;
+    return canLeave(resume);
+  });
   const changed = useCallback(() => {
     sync();
     notifyCalendar();

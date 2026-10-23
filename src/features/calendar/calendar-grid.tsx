@@ -6,6 +6,7 @@ export type DisplayCalendarEntry = {
   title: string;
   label: string;
   kind: string;
+  time?: string;
   eventId?: string;
   recordId?: string;
   category?: import("@/schemas/record").AcademicRecord["category"];
@@ -16,6 +17,7 @@ export function CalendarGrid({
   label,
   today,
   selected,
+  selectedEvent,
   days,
   byDay,
   onDay,
@@ -25,6 +27,7 @@ export function CalendarGrid({
   label: string;
   today: string;
   selected: string;
+  selectedEvent?: string | null;
   days: string[];
   byDay: Map<string, DisplayCalendarEntry[]>;
   onDay: (day: string) => void;
@@ -106,12 +109,18 @@ export function CalendarGrid({
                       <button
                         key={entry.id}
                         className={`calendar-event calendar-event-${entry.kind}`}
+                        aria-pressed={
+                          !!entry.eventId && entry.eventId === selectedEvent
+                        }
                         title={`${entry.label}: ${entry.title}`}
                         aria-label={`${entry.label}: ${entry.title}`}
                         onClick={() => onEntry(entry)}
                       >
-                        <span>{entry.label.replace("Record ", "")}</span>
-                        {entry.title}
+                        <span className="calendar-event-time">
+                          <i aria-hidden="true" />
+                          {entry.time ?? entry.label.replace("Record ", "")}
+                        </span>
+                        <strong>{entry.title}</strong>
                       </button>
                     ))}
                     {entries.length > 2 && (

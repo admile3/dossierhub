@@ -17,11 +17,17 @@ export function usePanelDraft<T>({
   validate,
   save,
   onClose,
+  externalHistory = false,
+  externalBusy = false,
 }: {
   initial: T;
   validate: (draft: T) => T;
   save: (draft: T) => Promise<void>;
   onClose: () => void;
+  /** A contextual URL controller may own Back/Forward and delegate to requestLeave. */
+  externalHistory?: boolean;
+  /** Other editor-owned writes, such as confirmed deletion, share in-flight guards. */
+  externalBusy?: boolean;
 }) {
   const [draft, setDraft] = useState(() => structuredClone(initial));
   const [busy, setBusy] = useState(false),
@@ -47,7 +53,7 @@ export function usePanelDraft<T>({
     };
   }, []);
   function requestLeave(proceed: () => void = onClose) {
-    if (submitting.current || pendingExit.current) return;
+    if (submitting.current || externalBusy || pendingExit.current) return;
     if (!dirty) return proceed();
     pendingExit.current = proceed;
     const finish = () => {
@@ -90,7 +96,7 @@ export function usePanelDraft<T>({
         window.location.assign(destination.href);
     },
     (resume) => {
-      if (submitting.current) return false;
+      if (submitting.current || externalBusy) return false;
       if (!dirty) return true;
       requestLeave(() => {
         resume?.();
@@ -99,16 +105,20 @@ export function usePanelDraft<T>({
       return false;
     },
     true,
+    !externalHistory,
   );
   useLayoutEffect(() => {
     const unload = (event: BeforeUnloadEvent) => {
-      if (!approvedLeave.current && (dirty || submitting.current)) {
+      if (
+        !approvedLeave.current &&
+        (dirty || submitting.current || externalBusy)
+      ) {
         event.preventDefault();
         event.returnValue = "";
       }
     };
     const contextual = (event: Event) => {
-      if (!dirty && !submitting.current) return;
+      if (!dirty && !submitting.current && !externalBusy) return;
       event.preventDefault();
       requestLeave(() => {
         onClose();
@@ -133,7 +143,7 @@ export function usePanelDraft<T>({
         next.search === location.search
       )
         return;
-      if (!dirty && !submitting.current) return;
+      if (!dirty && !submitting.current && !externalBusy) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       requestLeave(() => {
@@ -151,7 +161,7 @@ export function usePanelDraft<T>({
     };
   });
   async function submit(): Promise<boolean> {
-    if (submitting.current) return false;
+    if (submitting.current || externalBusy) return false;
     let value: T;
     try {
       value = validate(draft);
@@ -204,7 +214,7 @@ export function usePanelDraft<T>({
     draft,
     setDraft,
     dirty,
-    busy,
+    busy: busy || externalBusy,
     error,
     saved,
     confirmation,

@@ -19,12 +19,14 @@ function SearchChoice({
   initial,
   options,
   exact = false,
+  onChange,
 }: {
   label: string;
   name: string;
   initial: string;
   options: Option[];
   exact?: boolean;
+  onChange?: (value: string) => void;
 }) {
   const id = useId();
   const [value, setValue] = useState(initial),
@@ -58,6 +60,7 @@ function SearchChoice({
       : query;
   function select(item: Option) {
     setValue(item.value);
+    onChange?.(item.value);
     setTyping(false);
     setQuery(item.label);
     setOpen(false);
@@ -100,6 +103,7 @@ function SearchChoice({
           setTyping(true);
           setQuery(e.target.value);
           setValue(exact ? parseTime(e.target.value) : "");
+          onChange?.(exact ? parseTime(e.target.value) : "");
           setOpen(true);
           setActive(0);
         }}
@@ -130,6 +134,7 @@ function SearchChoice({
               (typing || !options.some((item) => item.label === query))
             ) {
               setValue(parseTime(query));
+              onChange?.(parseTime(query));
               setQuery(timeLabel(parseTime(query)));
               setOpen(false);
             } else if (shown[active]) select(shown[active]);
@@ -174,16 +179,19 @@ export function TimeChoice({
   name,
   label,
   initial,
+  onChange,
 }: {
   name: string;
   label: string;
   initial: string;
+  onChange?: (value: string) => void;
 }) {
   return (
     <SearchChoice
       name={name}
       label={label}
       initial={initial}
+      onChange={onChange}
       options={times}
       exact
     />
@@ -242,9 +250,11 @@ export function zoneOptions(initial: string, date: string): Option[] {
 export function TimezoneChoice({
   initial,
   date,
+  onChange,
 }: {
   initial: string;
   date: string;
+  onChange?: (value: string) => void;
 }) {
   return (
     <SearchChoice
@@ -252,6 +262,7 @@ export function TimezoneChoice({
       label="Timezone"
       name="timeZone"
       initial={initial}
+      onChange={onChange}
       options={zoneOptions(initial, date)}
     />
   );

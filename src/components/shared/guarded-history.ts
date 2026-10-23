@@ -5,6 +5,7 @@ export function useGuardedHistory(
   onNavigate: (url: string) => void,
   canLeave: (resume?: () => void) => boolean,
   ignoreSameDocument = false,
+  enabled = true,
 ) {
   const current = useRef({
     url: "",
@@ -19,6 +20,7 @@ export function useGuardedHistory(
     callbacks.current = { onNavigate, canLeave };
   });
   useLayoutEffect(() => {
+    if (!enabled) return;
     const state = {
       ...window.history.state,
       dossierhubLibraryIndex: window.history.state?.dossierhubLibraryIndex ?? 0,
@@ -29,8 +31,9 @@ export function useGuardedHistory(
       state,
       index: state.dossierhubLibraryIndex,
     };
-  }, []);
+  }, [enabled]);
   useLayoutEffect(() => {
+    if (!enabled) return;
     function pop(event: PopStateEvent) {
       if (reverting.current) {
         reverting.current = false;
@@ -93,7 +96,7 @@ export function useGuardedHistory(
     }
     window.addEventListener("popstate", pop, true);
     return () => window.removeEventListener("popstate", pop, true);
-  }, [ignoreSameDocument]);
+  }, [ignoreSameDocument, enabled]);
   const sync = useCallback(() => {
     const state = window.history.state;
     current.current = {
