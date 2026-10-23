@@ -10,6 +10,7 @@ export default async function LoginPage() {
   return (
     <AppShell>
       <PageHeader
+        appearance="plain"
         title="Sign in to DossierHub"
         description="Use your Google account to access your private academic workspace."
       />

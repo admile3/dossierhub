@@ -147,3 +147,7 @@ Known date-kind labels are capitalized for presentation (`Accomplishment`, `Star
 ## V2-E.2 — Shared page header adoption
 
 Calendar now uses `PageHeader` identity, navigation and utility slots and `ModuleToolbar` alignment. Today/previous/next/month are in logical DOM order; Month and Refresh are trailing navigation content, while Show/Filters remain together in utilities. The prior borrowed Record Library header class, legacy Calendar header wrappers and conflicting order/spacing overrides are removed. Shared definitions live beside the existing header styles in `globals.css`; Calendar retains only its actual filter-body styles. Grid/continuous spans, date semantics, cache/filter handlers, panel lifecycle and authorization are unchanged. See the V2 visual foundation audit for the root cause and adoption boundaries.
+
+## V2-F — Approved shared identity card
+
+Calendar's identity now uses the shared Record Library-style card with Home → Calendar breadcrumbs and an Academic scheduling eyebrow. Today/month navigation/Month/Refresh and Show/Filters remain outside the card through the existing shared slots. This is a header-only migration: the month table, continuous bars, projection/date semantics, cache, filter callbacks and event/panel lifecycle are unchanged.

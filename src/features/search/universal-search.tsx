@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader, PageBreadcrumbs } from "@/components/shared/page-header";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, Eye, Hash } from "lucide-react";
@@ -151,16 +152,19 @@ function SearchPanel({ parameters }: { parameters: string }) {
   }, [activeId]);
   return (
     <div className="universal-search ui-stack">
-      <header className="surface-card library-module-header">
-        <div>
-          <p className="library-eyebrow">Academic discovery</p>
-          <h1>Universal Search</h1>
-          <p className="muted-text">
-            Search your account-wide academic records by text and registered
-            tags.
-          </p>
-        </div>
-      </header>
+      <PageHeader
+        title="Universal Search"
+        eyebrow="Academic discovery"
+        description="Search your account-wide academic records by text and registered tags."
+        breadcrumbs={
+          <PageBreadcrumbs
+            items={[
+              { label: "Home", href: "/dashboard" },
+              { label: "Universal Search" },
+            ]}
+          />
+        }
+      />
       <form
         className="surface-card search-query-panel"
         aria-label="Universal search"

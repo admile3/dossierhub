@@ -69,7 +69,13 @@ it("places Add in the module header, shows authorized global counts, and keeps t
   ).toBeInTheDocument();
   expect(
     screen.getByRole("button", { name: "Add Record" }).closest("header"),
-  ).toHaveClass("library-module-header");
+  ).toHaveClass("page-header-card");
+  expect(
+    within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole(
+      "link",
+      { name: "Home" },
+    ),
+  ).toHaveAttribute("href", "/dashboard");
   expect(
     screen.queryByText("Find a Record or Document"),
   ).not.toBeInTheDocument();

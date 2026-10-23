@@ -51,7 +51,11 @@ import {
 import { useCalendarNavigation } from "./navigation";
 import { useCalendarData } from "./use-calendar-data";
 import { CalendarGrid, type DisplayCalendarEntry } from "./calendar-grid";
-import { PageHeader, ModuleToolbar } from "@/components/shared/page-header";
+import {
+  PageHeader,
+  ModuleToolbar,
+  PageBreadcrumbs,
+} from "@/components/shared/page-header";
 import { WorkspaceFrame } from "@/components/shared/workspace-frame";
 import type { DraftGuard } from "@/components/shared/use-panel-draft";
 import { calendarDisplayLabel } from "./week-layout";
@@ -407,6 +411,15 @@ export function Calendar() {
         <div className="calendar-workspace ui-stack">
           <PageHeader
             title="Calendar"
+            eyebrow="Academic scheduling"
+            breadcrumbs={
+              <PageBreadcrumbs
+                items={[
+                  { label: "Home", href: "/dashboard" },
+                  { label: "Calendar" },
+                ]}
+              />
+            }
             description="Plan appointments alongside dates from your account-wide Record Library."
             navigation={
               <ModuleToolbar

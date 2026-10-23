@@ -16,6 +16,7 @@ export default async function DashboardPage() {
     return (
       <AppShell>
         <PageHeader
+          appearance="plain"
           title="Account unavailable"
           description="Your account is not active. Please contact the administrator."
         >

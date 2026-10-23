@@ -23,6 +23,7 @@ export default async function WorkspaceLayout({
     return (
       <AppShell>
         <PageHeader
+          appearance="plain"
           title="Account unavailable"
           description="Your account is not active. Please contact the administrator."
         >

@@ -15,6 +15,7 @@ export default async function AcademicWorkspacesPage({
   return (
     <>
       <PageHeader
+        appearance="plain"
         title="Academic Workspaces"
         description="Manage independent PhD Defense and Tenure contexts within your account."
       />

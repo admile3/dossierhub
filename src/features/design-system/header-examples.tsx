@@ -1,7 +1,11 @@
 "use client";
 import { useId, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus, RefreshCw } from "lucide-react";
-import { PageHeader, ModuleToolbar } from "@/components/shared/page-header";
+import {
+  PageHeader,
+  ModuleToolbar,
+  PageBreadcrumbs,
+} from "@/components/shared/page-header";
 import { Tabs, SearchField } from "@/components/shared/visual";
 import { useAppearancePreferences } from "@/features/appearance/use-appearance";
 import { monthLabel, moveMonth, localToday } from "@/features/calendar/dates";
@@ -26,6 +30,16 @@ export function HeaderExamples() {
         <PageHeader
           headingLevel={3}
           title="Sample Calendar"
+          eyebrow="Academic scheduling"
+          breadcrumbs={
+            <PageBreadcrumbs
+              label="Sample Calendar breadcrumb"
+              items={[
+                { label: "Sample home", href: "#kit-headers" },
+                { label: "Calendar" },
+              ]}
+            />
+          }
           description="A local example of identity, date navigation and contextual utilities."
           navigation={
             <ModuleToolbar
@@ -100,11 +114,17 @@ export function HeaderExamples() {
         <PageHeader
           headingLevel={3}
           title="Sample Requirements & Tasks"
+          eyebrow="Academic progress"
           description="A local example of breadcrumbs, tabs, search and filters."
           breadcrumbs={
-            <nav aria-label="Sample breadcrumbs">
-              <span>Sample workspace / Requirements</span>
-            </nav>
+            <PageBreadcrumbs
+              label="Sample requirements breadcrumb"
+              items={[
+                { label: "Sample home", href: "#kit-headers" },
+                { label: "Requirements & Tasks" },
+                { label: "Sample Tenure" },
+              ]}
+            />
           }
           navigation={
             <Tabs
@@ -146,6 +166,12 @@ export function HeaderExamples() {
             }
           >
             <Plus size={16} aria-hidden="true" /> Sample Add Requirement
+          </button>
+          <button
+            className="button button-secondary"
+            onClick={() => setNotice("This is a local shared header example.")}
+          >
+            About this example
           </button>
         </PageHeader>
         <p

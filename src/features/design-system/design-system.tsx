@@ -538,6 +538,7 @@ export function DesignSystem() {
         <WorkspaceFrame panel={workingPanel} resizable>
           <div className="showcase">
             <PageHeader
+              appearance="plain"
               title="V2 UI Kit & Design System"
               description="Shared components, patterns, and layouts for DossierHub."
             >

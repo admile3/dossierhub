@@ -14,6 +14,7 @@ export function WelcomeActions({
       aria-label="Welcome and quick actions"
     >
       <PageHeader
+        appearance="plain"
         title={
           displayName ? `Welcome, ${displayName}` : "Welcome to DossierHub"
         }

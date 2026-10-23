@@ -8,7 +8,11 @@ import {
   within,
 } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
-import { PageHeader, ModuleToolbar } from "@/components/shared/page-header";
+import {
+  PageHeader,
+  ModuleToolbar,
+  PageBreadcrumbs,
+} from "@/components/shared/page-header";
 import { HeaderExamples } from "@/features/design-system/header-examples";
 afterEach(() => {
   cleanup();
@@ -71,7 +75,11 @@ it("composes identity, breadcrumbs, navigation and utilities in logical keyboard
       (element) => element.textContent,
     ),
   ).toEqual(["Add Event", "Today", "Refresh", "All"]);
-  expect(container.querySelector("header")?.children).toHaveLength(3);
+  expect(container.querySelector("header")?.children).toHaveLength(2);
+  expect(
+    container.querySelector("header")?.querySelector(".module-toolbar"),
+  ).toBeNull();
+  expect(container.querySelector(".page-header")?.children).toHaveLength(3);
 });
 it("demonstrates local navigation, tabs, search and actions without requests", () => {
   const fetch = vi.fn(() => {
@@ -95,4 +103,52 @@ it("demonstrates local navigation, tabs, search and actions without requests", (
   fireEvent.click(screen.getByRole("button", { name: "Sample Add Event" }));
   expect(screen.getByRole("status")).toHaveTextContent("no event created");
   expect(fetch).not.toHaveBeenCalled();
+});
+
+it("uses the approved shared card, eyebrow and accessible real-route breadcrumbs", () => {
+  render(
+    <PageHeader
+      title="Record Library"
+      eyebrow="Academic records"
+      description="Account-wide accomplishments."
+      breadcrumbs={
+        <PageBreadcrumbs
+          items={[
+            { label: "Home", href: "/dashboard" },
+            { label: "Record Library" },
+          ]}
+        />
+      }
+    >
+      <button>Add Record</button>
+    </PageHeader>,
+  );
+  const card = screen
+    .getByRole("button", { name: "Add Record" })
+    .closest("header");
+  expect(card).toHaveClass("surface-card", "page-header-card");
+  expect(within(card!).getByText("Academic records")).toHaveClass(
+    "page-header-eyebrow",
+  );
+  const breadcrumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+  expect(
+    within(breadcrumbs).getByRole("link", { name: "Home" }),
+  ).toHaveAttribute("href", "/dashboard");
+  expect(within(breadcrumbs).getByText("Record Library")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  expect(within(breadcrumbs).getAllByRole("listitem")).toHaveLength(2);
+  expect(breadcrumbs.querySelector("svg")).toHaveAttribute(
+    "aria-hidden",
+    "true",
+  );
+});
+it("retains plain presentation for callers outside this migration", () => {
+  const { container } = render(
+    <PageHeader title="Sign in" appearance="plain" />,
+  );
+  expect(container.querySelector("header")).toHaveClass("page-header-plain");
+  expect(container.querySelector(".page-header-card")).toBeNull();
+  expect(container.querySelector(".page-header-eyebrow")).toBeNull();
 });

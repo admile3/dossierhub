@@ -151,7 +151,7 @@ export function Library({
       target.focus({ preventScroll: previewOnly });
     else
       document
-        .querySelector<HTMLElement>(".library-module-header button")
+        .querySelector<HTMLElement>(".page-header-actions button")
         ?.focus();
     if (previewOnly) {
       if (!target?.isConnected)

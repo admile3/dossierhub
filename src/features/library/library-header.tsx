@@ -1,3 +1,4 @@
+import { PageHeader, PageBreadcrumbs } from "@/components/shared/page-header";
 export function LibraryHeader({
   onCreate,
   disabled = false,
@@ -6,15 +7,19 @@ export function LibraryHeader({
   disabled?: boolean;
 }) {
   return (
-    <header className="surface-card library-module-header">
-      <div>
-        <p className="library-eyebrow">Academic records</p>
-        <h1>Record Library</h1>
-        <p className="muted-text">
-          Your teaching, research, service, and professional
-          accomplishments—organized in one account-wide library.
-        </p>
-      </div>
+    <PageHeader
+      title="Record Library"
+      eyebrow="Academic records"
+      description="Your teaching, research, service, and professional accomplishments—organized in one account-wide library."
+      breadcrumbs={
+        <PageBreadcrumbs
+          items={[
+            { label: "Home", href: "/dashboard" },
+            { label: "Record Library" },
+          ]}
+        />
+      }
+    >
       <button
         className="button"
         type="button"
@@ -23,6 +28,6 @@ export function LibraryHeader({
       >
         Add Record
       </button>
-    </header>
+    </PageHeader>
   );
 }

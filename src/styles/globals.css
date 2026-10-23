@@ -635,6 +635,73 @@ html[data-density="compact"] .academic-shell {
   padding-bottom: 0;
   border-bottom: 0;
 }
+/* Identity card reuses Record Library's approved surface, dimensions and typography. */
+.academic-shell .page-header-plain {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.page-header-card {
+  border-top: 3px solid var(--primary);
+}
+.academic-shell .page-header-card .page-header-identity {
+  gap: var(--space-stack);
+}
+.page-header-card .page-header-copy {
+  max-width: 47rem;
+}
+.academic-shell .page-header-card .page-header-copy :is(h1, h2, h3) {
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+  font-weight: 600;
+  line-height: 1.2;
+  margin-block: 0.4rem 0.75rem;
+}
+.academic-shell .page-header-card .page-header-copy > .page-header-description {
+  margin: 0;
+}
+.academic-shell .page-header-copy > .page-header-eyebrow {
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-weight: 700;
+  font-size: 0.7rem;
+  color: var(--primary);
+}
+.page-breadcrumbs {
+  margin-bottom: var(--space-inline);
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.page-breadcrumbs ol,
+.page-breadcrumbs li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-tight);
+}
+.page-breadcrumbs a {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.page-breadcrumbs [aria-current="page"] {
+  color: var(--foreground);
+}
+.page-header-actions {
+  max-width: 100%;
+}
+.page-header-actions .button {
+  flex-shrink: 0;
+}
+@media (max-width: 767px) {
+  .academic-shell .page-header-card .page-header-identity {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .academic-shell .page-header-card .page-header-copy {
+    flex: 0 1 auto;
+    width: 100%;
+  }
+}
 .academic-shell .page-header-identity {
   align-items: center;
   gap: var(--space-grid);
@@ -660,10 +727,6 @@ html[data-density="compact"] .academic-shell {
   align-items: center;
   gap: var(--space-inline);
   flex-shrink: 0;
-}
-.academic-shell .page-header.has-regions > .page-header-identity {
-  padding-bottom: var(--space-inline);
-  border-bottom: 1px solid var(--border);
 }
 .academic-shell .page-header-navigation,
 .academic-shell .page-header-utilities {
@@ -728,7 +791,7 @@ html[data-density="compact"] .academic-shell {
   font-weight: 600;
 }
 @media (max-width: 540px) {
-  .academic-shell .page-header-copy {
+  .academic-shell .page-header-plain .page-header-copy {
     flex-basis: 100%;
   }
   .academic-shell .module-toolbar-main > .form-field {
@@ -1587,33 +1650,6 @@ body:has(.appearance-dialog[open]) {
 }
 
 /* Record Library module */
-.library-module-header {
-  border-top: 3px solid var(--primary);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-stack);
-}
-.library-module-header > div {
-  max-width: 47rem;
-}
-.library-module-header h1 {
-  font-family: var(--font-display);
-  font-size: clamp(1.8rem, 3vw, 2.4rem);
-  font-weight: 600;
-  line-height: 1.2;
-  margin-block: 0.4rem 0.75rem;
-}
-.library-eyebrow {
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  font-weight: 700;
-  font-size: 0.7rem;
-  color: var(--primary);
-}
-.library-module-header .button {
-  flex-shrink: 0;
-}
 .library-summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1716,10 +1752,6 @@ body:has(.appearance-dialog[open]) {
   }
 }
 @media (max-width: 767px) {
-  .library-module-header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
   .library-summary {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -3946,7 +3978,6 @@ body:has(.appearance-dialog[open]) {
 }
 
 /* Workspace-specific Requirements & Tasks foundation. */
-.academic-shell .requirements-page-header,
 .academic-shell .requirements-detail-heading,
 .academic-shell .requirements-section-heading,
 .academic-shell .requirements-detail-actions {
@@ -3955,9 +3986,6 @@ body:has(.appearance-dialog[open]) {
   justify-content: space-between;
   gap: var(--space-inline);
   flex-wrap: wrap;
-}
-.academic-shell .requirements-page-header > div {
-  min-width: 0;
 }
 .academic-shell .requirements-tabs {
   display: flex;
@@ -5297,16 +5325,6 @@ body:has(.appearance-dialog[open]) {
   gap: var(--space-stack);
   min-width: 0;
   align-content: start;
-}
-.requirements-page-header nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-tight);
-  margin-bottom: var(--space-inline);
-}
-.requirements-page-header h1 {
-  margin-bottom: var(--space-tight);
 }
 .requirements-v2-summary {
   display: grid;

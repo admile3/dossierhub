@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { PageHeader, PageBreadcrumbs } from "@/components/shared/page-header";
 import { LinkedRecordRow } from "@/features/references/linked-record-row";
 import { TaskRow } from "@/components/shared/task-row";
 import { ActionMore } from "@/components/shared/action-more";
@@ -8,7 +9,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BookOpen,
   CheckCircle2,
-  ChevronRight,
   GraduationCap,
   ListChecks,
   Plus,
@@ -122,26 +122,28 @@ function Progress({ tasks }: { tasks: RequirementTask[] }) {
 function RequirementsHeader({ action }: { action?: ReactNode } = {}) {
   const context = useAcademicWorkspaces();
   return (
-    <header className="requirements-page-header">
-      <div>
-        <nav aria-label="Breadcrumb" className="muted-text text-sm">
-          <Link href="/dashboard">Home</Link>
-          <ChevronRight size={14} aria-hidden="true" />
-          <span>Requirements &amp; Tasks</span>
-          <ChevronRight size={14} aria-hidden="true" />
-          <span>{context?.selected?.name ?? "Academic workspace"}</span>
-        </nav>
-        <h1 className="record-title">Requirements &amp; Tasks</h1>
-        <p className="muted-text">
-          Plan academic objectives, manage the work, and connect supporting
-          records.
-        </p>
-      </div>
+    <PageHeader
+      title="Requirements & Tasks"
+      eyebrow="Academic progress"
+      description="Plan academic objectives, manage the work, and connect supporting records."
+      breadcrumbs={
+        <PageBreadcrumbs
+          items={[
+            { label: "Home", href: "/dashboard" },
+            {
+              label: "Requirements & Tasks",
+              ...(context?.selected ? { href: "/requirements" } : {}),
+            },
+            ...(context?.selected ? [{ label: context.selected.name }] : []),
+          ]}
+        />
+      }
+    >
       <div className="header-actions">
         <WorkspaceSwitcher />
         {action}
       </div>
-    </header>
+    </PageHeader>
   );
 }
 export function Requirements() {
