@@ -5557,3 +5557,8 @@ body:has(.appearance-dialog[open]) {
 .shared-task-complete {
   color: var(--success);
 }
+
+/* Keep keyboard focus visible inside the shared linked row's rounded boundary. */
+.linked-record-row > button:focus-visible {
+  outline-offset: -3px;
+}

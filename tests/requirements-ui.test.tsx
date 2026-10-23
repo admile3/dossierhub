@@ -978,3 +978,207 @@ it("keeps Tasks directory completion and confirmed deletion bound to the selecte
   );
   expect(item.status).toBe("not_started");
 });
+
+it("renders authorized staged record badges and previews without saving or losing the draft", () => {
+  const open = vi.fn(),
+    save = vi.fn();
+  render(
+    <RequirementEditor
+      creating
+      initial={requirementInputSchema.parse({
+        title: "Uncommitted objective",
+        area: "Research",
+        relatedRecords: [{ type: "academicRecord", id: recordId }],
+      })}
+      areas={["Research"]}
+      initialRecords={item.resolvedRecords}
+      onOpenRecord={open}
+      onSave={save}
+      onClose={() => {}}
+    />,
+  );
+  expect(screen.getByText("Publications")).toBeVisible();
+  expect(
+    screen.getByText("Active", { selector: ".record-badge" }),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Published article" }));
+  expect(open).toHaveBeenCalledWith(recordId);
+  expect(screen.getByLabelText("Title")).toHaveValue("Uncommitted objective");
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.click(
+    screen.getByRole("button", { name: `Remove record ${recordId}` }),
+  );
+  expect(
+    screen.queryByRole("button", { name: "Published article" }),
+  ).not.toBeInTheDocument();
+  expect(
+    fetcher.mock.calls.filter(
+      ([, options]) =>
+        options?.method === "POST" || options?.method === "PATCH",
+    ),
+  ).toHaveLength(0);
+});
+
+it.each([true, false])(
+  "stages new tag names until Save and retains them across requirement failures (creation=%s)",
+  async (creating) => {
+    const save = vi
+      .fn()
+      .mockRejectedValueOnce(Error("Requirement save unavailable"))
+      .mockResolvedValue(undefined);
+    const tagId = "J".repeat(20);
+    fetcher.mockImplementation(async (url: string, options?: RequestInit) =>
+      url === "/api/tags" && options?.method === "POST"
+        ? response({ id: tagId, name: "Service plan", status: "active" })
+        : response({ tags: [], nextCursor: null }),
+    );
+    render(
+      <RequirementEditor
+        creating={creating}
+        initial={requirementInputSchema.parse({
+          title: "Scholarly objective",
+          area: "Service",
+        })}
+        areas={["Service"]}
+        onSave={save}
+        onClose={() => {}}
+      />,
+    );
+    fireEvent.click(screen.getByText("Global Tags · 0 tags"));
+    const input = screen.getByRole("combobox", { name: "Tags" });
+    fireEvent.change(input, { target: { value: "  Service   plan  " } });
+    await screen.findByRole("option", { name: "Create “Service plan”" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await screen.findByRole("button", { name: "Remove tag Service plan" });
+    expect(
+      screen.getByText(/Service plan/, { selector: ".tag-selected li" }),
+    ).toHaveTextContent("(new)");
+    const posts = () =>
+      fetcher.mock.calls.filter(([, options]) => options?.method === "POST");
+    expect(posts()).toHaveLength(0);
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: creating ? "Create Requirement" : "Save changes",
+      }),
+    );
+    await screen.findByText("Requirement save unavailable");
+    expect(posts()).toHaveLength(1);
+    expect(JSON.parse(posts()[0][1]!.body as string)).toEqual({
+      name: "Service plan",
+    });
+    expect(save.mock.calls[0][0].tags).toEqual([tagId]);
+    expect(
+      screen.getByRole("button", { name: "Remove tag Service plan" }),
+    ).toBeVisible();
+    expect(screen.getByText(/Some tags may already exist/)).toBeVisible();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: creating ? "Create Requirement" : "Save changes",
+      }),
+    );
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    expect(posts()).toHaveLength(1);
+    expect(save.mock.calls[1][0].tags).toEqual([tagId]);
+    if (creating) expect(save.mock.calls[0][2]).toBe(save.mock.calls[1][2]);
+  },
+);
+
+it("retains a staged tag after a lost tag-create response and safely retries the existing name", async () => {
+  const save = vi.fn().mockResolvedValue(undefined);
+  let writes = 0;
+  fetcher.mockImplementation(async (url: string, options?: RequestInit) => {
+    if (url === "/api/tags" && options?.method === "POST") {
+      if (++writes === 1) throw Error("Tag response lost");
+      return response({
+        id: "J".repeat(20),
+        name: "Research plan",
+        status: "active",
+      });
+    }
+    return response({ tags: [], nextCursor: null });
+  });
+  render(
+    <RequirementEditor
+      creating
+      initial={requirementInputSchema.parse({
+        title: "Research objective",
+        area: "Research",
+      })}
+      areas={["Research"]}
+      onSave={save}
+      onClose={() => {}}
+    />,
+  );
+  fireEvent.click(screen.getByText("Global Tags · 0 tags"));
+  fireEvent.change(screen.getByRole("combobox", { name: "Tags" }), {
+    target: { value: "Research plan" },
+  });
+  fireEvent.click(
+    await screen.findByRole("option", { name: "Create “Research plan”" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Create Requirement" }));
+  await screen.findByText("Tag response lost");
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Create Requirement" }));
+  await waitFor(() => expect(save).toHaveBeenCalledOnce());
+  expect(save.mock.calls[0][0].tags).toEqual(["J".repeat(20)]);
+  expect(writes).toBe(2);
+});
+
+it("retries a partially created tag batch without recreating confirmed tags or losing staged names", async () => {
+  const save = vi.fn().mockResolvedValue(undefined),
+    names: string[] = [];
+  let fail = true;
+  fetcher.mockImplementation(async (url: string, options?: RequestInit) => {
+    if (url === "/api/tags" && options?.method === "POST") {
+      const { name } = JSON.parse(options.body as string);
+      names.push(name);
+      if (name === "Second tag" && fail) {
+        fail = false;
+        throw Error("Second tag unavailable");
+      }
+      return response({
+        id: (name === "First tag" ? "J" : "K").repeat(20),
+        name,
+        status: "active",
+      });
+    }
+    return response({ tags: [], nextCursor: null });
+  });
+  render(
+    <RequirementEditor
+      creating
+      initial={requirementInputSchema.parse({
+        title: "Academic objective",
+        area: "Research",
+      })}
+      areas={["Research"]}
+      onSave={save}
+      onClose={() => {}}
+    />,
+  );
+  fireEvent.click(screen.getByText("Global Tags · 0 tags"));
+  for (const name of ["First tag", "Second tag"]) {
+    fireEvent.change(screen.getByRole("combobox", { name: "Tags" }), {
+      target: { value: name },
+    });
+    fireEvent.click(
+      await screen.findByRole("option", { name: `Create “${name}”` }),
+    );
+    await screen.findByRole("button", { name: `Remove tag ${name}` });
+  }
+  fireEvent.click(screen.getByRole("button", { name: "Create Requirement" }));
+  await screen.findByText("Second tag unavailable");
+  expect(save).not.toHaveBeenCalled();
+  expect(
+    screen.getByRole("button", { name: "Remove tag First tag" }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: "Remove tag Second tag" }),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Create Requirement" }));
+  await waitFor(() => expect(save).toHaveBeenCalledOnce());
+  expect(names).toEqual(["First tag", "Second tag", "Second tag"]);
+  expect(save.mock.calls[0][0].tags).toEqual(["J".repeat(20), "K".repeat(20)]);
+});

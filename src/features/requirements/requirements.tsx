@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { LinkedRecordRow } from "@/features/references/linked-record-row";
 import { TaskRow } from "@/components/shared/task-row";
 import { ActionMore } from "@/components/shared/action-more";
 import { RequirementsOverview } from "./requirements-overview";
@@ -24,12 +25,7 @@ import type { Confirmation } from "@/components/shared/confirmation";
 import { RecordModal } from "@/features/library/record-modal";
 import { ReferencePicker } from "@/features/references/reference-picker";
 import { Library, type RecordPreviewHandle } from "@/features/library/library";
-import {
-  LocalTimestamp,
-  readableDate,
-  RecordCategoryBadge,
-  RecordStatusBadge,
-} from "@/features/library/record-detail";
+import { LocalTimestamp, readableDate } from "@/features/library/record-detail";
 import {
   priorities,
   requirementStatuses,
@@ -805,50 +801,24 @@ export function WorkspaceRequirements({
             </button>
           </div>
           {selected.resolvedRecords?.map((resolution) => (
-            <div key={resolution.ref.id} className="requirements-reference">
-              <button
-                className="requirement-reference-open"
-                disabled={resolution.availability !== "available"}
-                onClick={() => preview.current?.open(resolution.ref.id)}
-              >
-                <BookOpen size={22} aria-hidden="true" />
-                <span>
-                  <strong>
-                    {resolution.availability === "available"
-                      ? resolution.title
-                      : "Record unavailable"}
-                  </strong>
-                  {resolution.availability === "available" && (
-                    <span className="ui-inline flex flex-wrap">
-                      {resolution.category && (
-                        <RecordCategoryBadge category={resolution.category} />
-                      )}
-                      <RecordStatusBadge status={resolution.status} />
-                    </span>
-                  )}
-                </span>
-                <ChevronRight size={18} aria-hidden="true" />
-              </button>
-              <button
-                className="workspace-icon-button"
-                title="Unlink record"
-                aria-label={`Unlink ${resolution.availability === "available" ? resolution.title : "unavailable record"}`}
-                disabled={busy || selected.archived}
-                onClick={() =>
-                  void action({
-                    action: "edit",
-                    fields: {
-                      ...fields(selected),
-                      relatedRecords: selected.relatedRecords.filter(
-                        (ref) => ref.id !== resolution.ref.id,
-                      ),
-                    },
-                  })
-                }
-              >
-                ×
-              </button>
-            </div>
+            <LinkedRecordRow
+              key={resolution.ref.id}
+              resolution={resolution}
+              disabled={busy}
+              removeDisabled={selected.archived}
+              onOpen={() => preview.current?.open(resolution.ref.id)}
+              onRemove={() =>
+                void action({
+                  action: "edit",
+                  fields: {
+                    ...fields(selected),
+                    relatedRecords: selected.relatedRecords.filter(
+                      (ref) => ref.id !== resolution.ref.id,
+                    ),
+                  },
+                })
+              }
+            />
           ))}
           {!selected.relatedRecords.length && (
             <p className="muted-text">
@@ -894,6 +864,7 @@ export function WorkspaceRequirements({
       initial={editor.initial}
       creating={editor.creating}
       initialRecords={selected?.resolvedRecords}
+      onOpenRecord={(id) => preview.current?.open(id)}
       onGuard={(guard) => {
         editorGuard.current = guard;
       }}

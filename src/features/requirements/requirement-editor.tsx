@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { LinkedRecordRow } from "@/features/references/linked-record-row";
+import { ArrowLeft, Plus } from "lucide-react";
 import { WorkingPanel } from "@/components/shared/workspace-frame";
 import {
   usePanelDraft,
@@ -11,7 +12,12 @@ import { RecordModal } from "@/features/library/record-modal";
 import { TagPicker } from "@/features/tags/tag-picker";
 import { ReferencePicker } from "@/features/references/reference-picker";
 import type { ReferenceResolution } from "@/schemas/reference";
-import type { TagLabel } from "@/schemas/tag";
+import {
+  normalizeTagName,
+  tagIdSchema,
+  tagNameSchema,
+  type TagLabel,
+} from "@/schemas/tag";
 import {
   priorities,
   requirementStatuses,
@@ -34,6 +40,7 @@ export function RequirementEditor({
   onGuard,
   onDismiss,
   onAfterClose,
+  onOpenRecord,
 }: {
   initial: RequirementInput | TaskInput;
   task?: boolean;
@@ -50,6 +57,7 @@ export function RequirementEditor({
   onClose: () => void;
   onDismiss?: () => void;
   onAfterClose?: () => void;
+  onOpenRecord?: (id: string) => void;
   onGuard?: (guard: DraftGuard | null) => void;
 }) {
   const id = useId(),
@@ -69,12 +77,16 @@ export function RequirementEditor({
         )
       : [],
   );
-  const [records, setRecords] = useState<
-      { ref: { id: string }; title: string }[]
-    >([]),
+  const createdTags = useRef(new Map<string, string>());
+  const [tagSaveWarning, setTagSaveWarning] = useState("");
+  const [records, setRecords] = useState<ReferenceResolution[]>([]),
     [picker, setPicker] = useState(false);
   const session = usePanelDraft({
-    initial: { fields: initial, initialTasks: [] as TaskInput[] },
+    initial: {
+      fields: initial,
+      initialTasks: [] as TaskInput[],
+      newTags: [] as string[],
+    },
     validate(value) {
       const parsed = (
         task ? taskInputSchema : requirementInputSchema
@@ -83,8 +95,22 @@ export function RequirementEditor({
         throw Error(parsed.error.issues[0]?.message ?? "Check the fields.");
       if (value.initialTasks.length > 100)
         throw Error("A requirement supports at most 100 tasks.");
+      const newTags = [
+        ...new Map(
+          value.newTags.map((name) => {
+            const parsed = tagNameSchema.parse(name);
+            return [normalizeTagName(parsed), parsed];
+          }),
+        ).values(),
+      ];
+      if (
+        "tags" in parsed.data &&
+        parsed.data.tags.length + newTags.length > 30
+      )
+        throw Error("Choose at most 30 tags.");
       return {
         fields: parsed.data,
+        newTags,
         initialTasks: value.initialTasks.map((item, index) => {
           const task = taskInputSchema.safeParse(item);
           if (!task.success)
@@ -95,12 +121,44 @@ export function RequirementEditor({
         }),
       };
     },
-    save: (value) =>
-      onSave(
-        value.fields,
-        creating ? value.initialTasks : undefined,
-        creating ? creationId : undefined,
-      ),
+    save: async (value) => {
+      const ids = [] as string[];
+      try {
+        for (const name of value.newTags) {
+          const normalized = normalizeTagName(name);
+          let id = createdTags.current.get(normalized);
+          if (!id) {
+            const response = await fetch("/api/tags", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ name }),
+            });
+            const tag = await response.json();
+            if (!response.ok) throw Error(tag.error ?? "Unable to create tag.");
+            id = tagIdSchema.parse(tag.id);
+            createdTags.current.set(normalized, id);
+          }
+          ids.push(id);
+        }
+        await onSave(
+          {
+            ...value.fields,
+            ...("tags" in value.fields
+              ? { tags: [...new Set([...value.fields.tags, ...ids])] }
+              : {}),
+          },
+          creating ? value.initialTasks : undefined,
+          creating ? creationId : undefined,
+        );
+      } catch (error) {
+        if (value.newTags.length)
+          setTagSaveWarning(
+            "Some tags may already exist in Global Tags. Your draft is retained; retrying reuses existing names. Cancelling does not delete created tags.",
+          );
+        throw error;
+      }
+    },
     onClose,
   });
   const { busy, error, confirmation } = session,
@@ -163,6 +221,11 @@ export function RequirementEditor({
         if (!readOnly) void session.submit();
       }}
     >
+      {tagSaveWarning && (
+        <p role="status" className="muted-text text-sm">
+          {tagSaveWarning}
+        </p>
+      )}
       {error && (
         <p role="alert" className="auth-error">
           {error}
@@ -251,15 +314,43 @@ export function RequirementEditor({
         )}
         {"tags" in draft && (
           <details>
-            <summary>Global Tags · {draft.tags.length} tags</summary>
+            <summary>
+              Global Tags · {draft.tags.length + session.draft.newTags.length}{" "}
+              tags
+            </summary>
             <TagPicker
               value={tags}
-              allowCreate={false}
+              onCreate={(name) => {
+                const normalized = normalizeTagName(name);
+                session.setDraft((old) => ({
+                  ...old,
+                  newTags: old.newTags.some(
+                    (item) => normalizeTagName(item) === normalized,
+                  )
+                    ? old.newTags
+                    : [...old.newTags, name],
+                }));
+                return { id: `draft:${normalized}`, name, status: "active" };
+              }}
+              stagedIds={tags
+                .filter((tag) => tag.id.startsWith("draft:"))
+                .map((tag) => tag.id)}
+              creationHint="New tag names stay in this draft until Save. Saving creates reusable Global Tags before saving the requirement; created tags may remain if that save fails or you cancel afterward."
               onChange={(value) => {
                 setTags(value);
-                setDraft((old) => ({
+                session.setDraft((old) => ({
                   ...old,
-                  tags: value.map((tag) => tag.id),
+                  fields: {
+                    ...old.fields,
+                    tags: value
+                      .filter((tag) => tagIdSchema.safeParse(tag.id).success)
+                      .map((tag) => tag.id),
+                  },
+                  newTags: old.newTags.filter((name) =>
+                    value.some(
+                      (tag) => tag.id === `draft:${normalizeTagName(name)}`,
+                    ),
+                  ),
                 }));
               }}
             />
@@ -362,20 +453,38 @@ export function RequirementEditor({
         )}
         {"relatedRecords" in draft && (
           <section className="ui-stack">
-            <h3>Linked academic records ({draft.relatedRecords.length})</h3>
-            {draft.relatedRecords.map((ref) => (
-              <div className="ui-inline" key={ref.id}>
-                <span>
-                  {records.find((item) => item.ref.id === ref.id)?.title ??
-                    initialRecords.find((item) => item.ref.id === ref.id)
-                      ?.title ??
-                    "Existing record"}
-                </span>
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  aria-label={`Remove record ${ref.id}`}
-                  onClick={() =>
+            <div className="requirements-section-heading">
+              <h3>Linked academic records ({draft.relatedRecords.length})</h3>
+              <button
+                type="button"
+                className="button button-secondary"
+                disabled={draft.relatedRecords.length >= 20}
+                onClick={() => setPicker(true)}
+              >
+                <Plus size={16} aria-hidden="true" />
+                Link Records
+              </button>
+            </div>
+            {draft.relatedRecords.map((ref) => {
+              const resolution = records.find(
+                (item) => item.ref.id === ref.id,
+              ) ??
+                initialRecords.find((item) => item.ref.id === ref.id) ?? {
+                  availability: "unavailable" as const,
+                  ref,
+                  type: "academicRecord" as const,
+                  title: "Record unavailable",
+                  status: "unavailable" as const,
+                  href: null,
+                };
+              return (
+                <LinkedRecordRow
+                  key={ref.id}
+                  resolution={resolution}
+                  disabled={busy}
+                  removeLabel={`Remove record ${ref.id}`}
+                  onOpen={() => onOpenRecord?.(ref.id)}
+                  onRemove={() =>
                     session.setDraft((old) => ({
                       ...old,
                       fields: {
@@ -389,19 +498,9 @@ export function RequirementEditor({
                       },
                     }))
                   }
-                >
-                  Remove
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              className="button button-secondary"
-              disabled={draft.relatedRecords.length >= 20}
-              onClick={() => setPicker(true)}
-            >
-              Link Records
-            </button>
+                />
+              );
+            })}
           </section>
         )}
       </fieldset>
@@ -467,13 +566,7 @@ export function RequirementEditor({
             multi={{
               linkedIds: draft.relatedRecords.map((ref) => ref.id),
               onConfirm: (items) => {
-                setRecords((old) => [
-                  ...old,
-                  ...items.map((item) => ({
-                    ref: item.ref,
-                    title: item.title,
-                  })),
-                ]);
+                setRecords((old) => [...old, ...items]);
                 setDraft((old) => ({
                   ...old,
                   relatedRecords: [

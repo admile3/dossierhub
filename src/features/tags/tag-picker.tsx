@@ -15,6 +15,8 @@ export function TagPicker({
   creationHint,
   displayPrefix = "",
   onCreated,
+  onCreate,
+  stagedIds = [],
 }: {
   value: TagLabel[];
   onChange: (tags: TagLabel[]) => void;
@@ -27,7 +29,11 @@ export function TagPicker({
   creationHint?: string;
   displayPrefix?: string;
   onCreated?: () => void;
+  /** Optional draft-only creation; persistence remains owned by the containing editor. */
+  onCreate?: (name: string) => TagLabel | Promise<TagLabel>;
+  stagedIds?: string[];
 }) {
+  const draftCreation = !!onCreate;
   const id = useId(),
     input = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
@@ -46,7 +52,7 @@ export function TagPicker({
       setPage(null);
       const params = new URLSearchParams({
         q: search.trim(),
-        status: includeArchived ? "all" : "active",
+        status: includeArchived || draftCreation ? "all" : "active",
       });
       void fetch(`/api/tags?${params}`, {
         credentials: "same-origin",
@@ -75,25 +81,37 @@ export function TagPicker({
       clearTimeout(timer);
       abort.abort();
     };
-  }, [search, open, disabled, includeArchived]);
+  }, [search, open, disabled, includeArchived, draftCreation]);
   const options = (page?.tags ?? []).filter(
-    (tag) => !value.some((selected) => selected.id === tag.id),
+    (tag) =>
+      (includeArchived || tag.status === "active") &&
+      !value.some((selected) => selected.id === tag.id),
   );
-  const activeId =
-    open && options[active] ? `${id}-${options[active].id}` : undefined;
-  useEffect(() => {
-    if (activeId)
-      document.getElementById(activeId)?.scrollIntoView?.({ block: "nearest" });
-  }, [activeId]);
   const name = tagNameSchema.safeParse(search);
-  const canCreate =
+  const equivalent = name.success ? normalizeTagName(name.data) : "";
+  const canCreate = !!(
     allowCreate &&
     page &&
     !loading &&
     name.success &&
-    !page.tags.some(
-      (tag) => tag.normalizedName === normalizeTagName(name.data),
-    );
+    !value.some(
+      (tag) =>
+        normalizeTagName(tagNameSchema.safeParse(tag.name).data ?? tag.name) ===
+        equivalent,
+    ) &&
+    !page.tags.some((tag) => tag.normalizedName === equivalent)
+  );
+  const activeId = open
+    ? options[active]
+      ? `${id}-${options[active].id}`
+      : canCreate && onCreate && active === options.length
+        ? `${id}-create`
+        : undefined
+    : undefined;
+  useEffect(() => {
+    if (activeId)
+      document.getElementById(activeId)?.scrollIntoView?.({ block: "nearest" });
+  }, [activeId]);
   function select(tag: TagLabel, afterCreate = false) {
     if ((disabled || creating) && !afterCreate) return;
     if (multiple && value.length >= 30) {
@@ -107,19 +125,30 @@ export function TagPicker({
     input.current?.focus();
   }
   async function create() {
-    if (!name.success || creating) return;
+    if (!name.success || creating || disabled || !canCreate) return;
+    if (multiple && value.length >= 30) {
+      setError("Choose at most 30 tags.");
+      return;
+    }
     setCreating(true);
     onBusyChange?.(true);
     setError("");
     try {
-      const response = await fetch("/api/tags", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.data }),
-      });
-      const tag = await response.json();
-      if (!response.ok) throw Error(tag.error ?? "Unable to create tag.");
+      let tag: TagLabel;
+      if (onCreate) tag = await onCreate(name.data);
+      else {
+        const response = await fetch("/api/tags", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: name.data }),
+        });
+        tag = await response.json();
+        if (!response.ok)
+          throw Error(
+            (tag as { error?: string }).error ?? "Unable to create tag.",
+          );
+      }
       if (!value.some((selected) => selected.id === tag.id)) select(tag, true);
       onCreated?.();
     } catch (error) {
@@ -150,7 +179,11 @@ export function TagPicker({
             <li key={tag.id}>
               {displayPrefix}
               {tag.name}
-              {tag.status !== "active" && <small> ({tag.status})</small>}
+              {stagedIds.includes(tag.id) ? (
+                <small> (new)</small>
+              ) : (
+                tag.status !== "active" && <small> ({tag.status})</small>
+              )}
               <button
                 type="button"
                 aria-label={`Remove tag ${tag.name}`}
@@ -203,7 +236,7 @@ export function TagPicker({
               Math.max(
                 0,
                 Math.min(
-                  options.length - 1,
+                  options.length - 1 + (canCreate ? 1 : 0),
                   index + (event.key === "ArrowDown" ? 1 : -1),
                 ),
               ),
@@ -212,6 +245,8 @@ export function TagPicker({
           if (event.key === "Enter") {
             event.preventDefault();
             if (open && options[active]) select(options[active]);
+            else if (open && canCreate && active === options.length)
+              void create();
           }
         }}
       />
@@ -232,6 +267,21 @@ export function TagPicker({
                 {tag.status === "archived" ? " (archived)" : ""}
               </li>
             ))}
+            {canCreate && onCreate && (
+              <li
+                id={`${id}-create`}
+                role="option"
+                aria-selected={active === options.length}
+                aria-disabled={creating || value.length >= 30}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  if (!creating && value.length < 30) void create();
+                }}
+              >
+                <Plus size={16} aria-hidden="true" />
+                Create “{name.success ? name.data : ""}”
+              </li>
+            )}
           </ul>
           <p className="muted-text text-sm" role="status">
             {creating
@@ -240,10 +290,16 @@ export function TagPicker({
                 ? "Finding tags…"
                 : options.length
                   ? "Use arrow keys and Enter to select."
-                  : "No matching tags."}
+                  : page?.tags.some(
+                        (tag) =>
+                          tag.normalizedName === equivalent &&
+                          tag.status === "archived",
+                      )
+                    ? "That tag is archived. Restore it in Manage tags."
+                    : "No matching tags."}
             {page?.nextCursor ? " Refine your search to find more tags." : ""}
           </p>
-          {canCreate && (
+          {canCreate && !onCreate && (
             <button
               type="button"
               className="button button-secondary"

@@ -277,3 +277,83 @@ it("rename focuses/selects the current name, Escape cancels without saving and s
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(screen.getByRole("button", { name: "Rename Science" })).toHaveFocus();
 });
+
+it("supports explicit draft-only keyboard creation and suppresses normalized duplicates", async () => {
+  const create = vi.fn((name: string) => ({
+    id: `draft:${name.toLowerCase()}`,
+    name,
+    status: "active" as const,
+  }));
+  const fetcher = vi
+    .fn()
+    .mockResolvedValue(result({ tags: [], nextCursor: null }));
+  vi.stubGlobal("fetch", fetcher);
+  function Harness() {
+    const [value, setValue] = useState<TagLabel[]>([]);
+    return (
+      <TagPicker
+        value={value}
+        onChange={setValue}
+        onCreate={create}
+        stagedIds={value.map((tag) => tag.id)}
+      />
+    );
+  }
+  render(<Harness />);
+  const input = screen.getByRole("combobox", { name: "Tags" });
+  fireEvent.change(input, { target: { value: "  Service   Plan " } });
+  await screen.findByRole("option", { name: "Create “Service Plan”" });
+  expect(create).not.toHaveBeenCalled();
+  fireEvent.keyDown(input, { key: "Enter" });
+  await screen.findByRole("button", { name: "Remove tag Service Plan" });
+  expect(create).toHaveBeenCalledWith("Service Plan");
+  fireEvent.change(input, { target: { value: "service plan" } });
+  await waitFor(() =>
+    expect(screen.queryByText("Finding tags…")).not.toBeInTheDocument(),
+  );
+  expect(
+    screen.queryByRole("option", { name: /Create/ }),
+  ).not.toBeInTheDocument();
+  expect(fetcher.mock.calls.every(([, options]) => !options?.method)).toBe(
+    true,
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Remove tag Service Plan" }),
+  );
+  expect(
+    screen.queryByRole("button", { name: "Remove tag Service Plan" }),
+  ).not.toBeInTheDocument();
+});
+
+it("does not offer staged creation or assignment of an equivalent archived tag", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(
+      result({
+        tags: [
+          {
+            ...tag,
+            name: "Science",
+            normalizedName: "science",
+            status: "archived",
+          },
+        ],
+        nextCursor: null,
+      }),
+    ),
+  );
+  render(
+    <TagPicker
+      value={[]}
+      onChange={() => {}}
+      onCreate={(name) => ({ id: "draft:science", name, status: "active" })}
+    />,
+  );
+  fireEvent.change(screen.getByRole("combobox", { name: "Tags" }), {
+    target: { value: " SCIENCE " },
+  });
+  expect(
+    await screen.findByText("That tag is archived. Restore it in Manage tags."),
+  ).toBeVisible();
+  expect(screen.queryByRole("option")).not.toBeInTheDocument();
+});
