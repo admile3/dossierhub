@@ -50,6 +50,12 @@ Light, Dark and System use the same hierarchy and component structure with exist
 
 ## Headers and actions
 
+The default V2 page composition is the shared `PageHeader` and `ModuleToolbar` in `src/components/shared/page-header.tsx`. `PageHeader` takes title, optional description/breadcrumb content, existing children as primary actions, and optional `navigation` / `utilities` React-node slots. Omitted slots render no empty rows. Module controls and state stay in their feature; the header does not know routes, event models or Firebase. `headingLevel` defaults to 1; nested UI-kit examples use level 3.
+
+`ModuleToolbar` aligns a wrapping main group with optional trailing actions. It is a named `group`, not an ARIA toolbar that imposes arrow-key behavior on native buttons, inputs or tabs. Reuse existing Tabs/SearchField, labeled native controls and button styles inside it. Use logical DOM order instead of CSS `order` to rearrange controls. Identity uses the display serif; toolbar titles use interface type. Density changes token-based gaps, not 44px touch targets. Narrow layouts wrap actions and controls without overflow.
+
+Calendar adopts all three regions: identity/Add Event; Today/previous/next/month heading with Month indicator and Refresh; Show/Filters. The UI kit’s **Page Headers & Module Toolbars** section uses these actual components, local controls, and the existing Comfortable/Compact selector. Requirements & Tasks remains an approved reference for breadcrumbs, typography and primary actions; its existing custom header and module behavior are not migrated in this stage. Existing identity-only callers remain supported, including public pages.
+
 Use a prominent title, restrained context label, and adjacent status/category badges where space permits. Keep primary and secondary actions grouped and easy to distinguish. The baseline puts title/badges together and Edit record/Copy link on the right, wrapping intelligently on mobile.
 
 Reuse `.button`, `.button-secondary`, `.text-link` and `.workspace-icon-button`. Use native buttons for actions and links for navigation/downloads. Existing Lucide icons accompany readable labels; decorative icons use `aria-hidden`. An icon-only control needs an accessible name and an appropriate tooltip. Do not add decorative Edit buttons, duplicated close actions without a usability purpose, or destinations that do not exist.

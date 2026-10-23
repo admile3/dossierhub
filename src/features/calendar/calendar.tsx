@@ -14,6 +14,7 @@ import {
   ChevronRight,
   Plus,
   RefreshCw,
+  Filter,
 } from "lucide-react";
 import {
   calendarDateTypes,
@@ -50,6 +51,7 @@ import {
 import { useCalendarNavigation } from "./navigation";
 import { useCalendarData } from "./use-calendar-data";
 import { CalendarGrid, type DisplayCalendarEntry } from "./calendar-grid";
+import { PageHeader, ModuleToolbar } from "@/components/shared/page-header";
 import { WorkspaceFrame } from "@/components/shared/workspace-frame";
 import type { DraftGuard } from "@/components/shared/use-panel-draft";
 import { calendarDisplayLabel } from "./week-layout";
@@ -403,238 +405,249 @@ export function Calendar() {
         }
       >
         <div className="calendar-workspace ui-stack">
-          <header className="library-module-header calendar-page-header">
-            <div>
-              <h1>Calendar</h1>
-              <p className="muted-text">
-                Plan appointments alongside dates from your account-wide Record
-                Library.
-              </p>
-            </div>
+          <PageHeader
+            title="Calendar"
+            description="Plan appointments alongside dates from your account-wide Record Library."
+            navigation={
+              <ModuleToolbar
+                label="Calendar navigation"
+                actions={
+                  <>
+                    <span
+                      className="module-view-indicator"
+                      aria-label="Current calendar view"
+                    >
+                      Month
+                    </span>
+                    <button
+                      className="button button-secondary"
+                      disabled={records.loading || natives.loading}
+                      onClick={() => {
+                        void records.load(undefined, true);
+                        void natives.load(undefined, true).then((page) => {
+                          if (page) setNativeOverrides(new Map());
+                        });
+                      }}
+                    >
+                      <RefreshCw size={16} aria-hidden="true" />
+                      <span>Refresh</span>
+                    </button>
+                  </>
+                }
+              >
+                <div className="ui-inline flex flex-wrap">
+                  <button
+                    className="button button-secondary"
+                    onClick={() =>
+                      month === today.slice(0, 7)
+                        ? openDay(today)
+                        : filter({ month: today.slice(0, 7) })
+                    }
+                  >
+                    Today
+                  </button>
+                  <button
+                    className="button button-secondary"
+                    aria-label="Previous month"
+                    disabled={
+                      !calendarMonthSchema.safeParse(moveMonth(month, -1))
+                        .success
+                    }
+                    onClick={() => filter({ month: moveMonth(month, -1) })}
+                  >
+                    <ChevronLeft size={18} aria-hidden="true" />
+                  </button>
+                  <button
+                    className="button button-secondary"
+                    aria-label="Next month"
+                    disabled={
+                      !calendarMonthSchema.safeParse(moveMonth(month, 1))
+                        .success
+                    }
+                    onClick={() => filter({ month: moveMonth(month, 1) })}
+                  >
+                    <ChevronRight size={18} aria-hidden="true" />
+                  </button>
+                </div>
+
+                <h2
+                  id="calendar-month-heading"
+                  tabIndex={-1}
+                  data-record-preview-focus
+                >
+                  {monthLabel(month)}
+                </h2>
+              </ModuleToolbar>
+            }
+            utilities={
+              <ModuleToolbar label="Calendar utilities">
+                <div className="form-field">
+                  <label htmlFor="calendar-source">Show</label>
+                  <select
+                    id="calendar-source"
+                    value={source}
+                    onChange={(event) => filter({ source: event.target.value })}
+                  >
+                    <option value="all">Appointments & academic dates</option>
+                    <option value="native">Calendar appointments</option>
+                    <option value="records">Record Library dates</option>
+                  </select>
+                </div>
+                <details className="calendar-filter-details">
+                  <summary>
+                    <Filter size={16} aria-hidden="true" /> Filters
+                  </summary>
+                  <div className="calendar-filters">
+                    {source !== "native" && (
+                      <fieldset className="calendar-filter-group">
+                        <legend>Record Library dates</legend>
+                        <div className="form-field">
+                          <label htmlFor="calendar-category">
+                            Record category
+                          </label>
+                          <select
+                            id="calendar-category"
+                            value={params.get("category") ?? ""}
+                            onChange={(event) =>
+                              filter({ category: event.target.value })
+                            }
+                          >
+                            <option value="">All categories</option>
+                            {Object.entries(recordCategories).map(
+                              ([id, label]) => (
+                                <option key={id} value={id}>
+                                  {label}
+                                </option>
+                              ),
+                            )}
+                          </select>
+                        </div>
+                        <div className="form-field">
+                          <label htmlFor="calendar-status">Record status</label>
+                          <select
+                            id="calendar-status"
+                            value={params.get("status") ?? "all"}
+                            onChange={(event) =>
+                              filter({ status: event.target.value })
+                            }
+                          >
+                            <option value="all">All records</option>
+                            <option value="active">Active</option>
+                            <option value="archived">Archived</option>
+                          </select>
+                        </div>
+                        <div className="form-field">
+                          <label htmlFor="calendar-date-type">Date type</label>
+                          <select
+                            id="calendar-date-type"
+                            value={params.get("dateType") ?? "all"}
+                            onChange={(event) =>
+                              filter({ dateType: event.target.value })
+                            }
+                          >
+                            <option value="all">All date types</option>
+                            {Object.entries(calendarDateTypes).map(
+                              ([id, label]) => (
+                                <option key={id} value={id}>
+                                  {calendarDisplayLabel(label)}
+                                </option>
+                              ),
+                            )}
+                          </select>
+                        </div>
+                      </fieldset>
+                    )}
+                    {source !== "records" && (
+                      <fieldset className="calendar-filter-group">
+                        <legend>Native appointments only</legend>
+                        <div className="form-field">
+                          <label htmlFor="calendar-workspace">
+                            Workspace association
+                          </label>
+                          <select
+                            id="calendar-workspace"
+                            value={params.get("workspace") ?? ""}
+                            onChange={(event) =>
+                              filter({ workspace: event.target.value })
+                            }
+                          >
+                            <option value="">
+                              All workspaces / account-wide
+                            </option>
+                            <option value="none">
+                              No workspace association
+                            </option>
+                            {workspace?.workspaces.map((item) => (
+                              <option key={item.id} value={item.id}>
+                                {item.name}
+                              </option>
+                            ))}
+                          </select>
+                          {workspace?.nextCursor && (
+                            <button
+                              className="text-link"
+                              onClick={() => void workspace.loadMore()}
+                            >
+                              More workspaces
+                            </button>
+                          )}
+                        </div>
+                        <TagPicker
+                          label="# Appointment tag"
+                          allowCreate={false}
+                          includeArchived
+                          multiple={false}
+                          value={
+                            params.get("tag")
+                              ? [
+                                  {
+                                    id: params.get("tag")!,
+                                    name:
+                                      natives.pages
+                                        .flatMap((page) => page.events)
+                                        .flatMap(
+                                          (event) => event.resolvedTags ?? [],
+                                        )
+                                        .find(
+                                          (tag) => tag.id === params.get("tag"),
+                                        )?.name ?? "Selected tag",
+                                    status:
+                                      natives.pages
+                                        .flatMap((page) => page.events)
+                                        .flatMap(
+                                          (event) => event.resolvedTags ?? [],
+                                        )
+                                        .find(
+                                          (tag) => tag.id === params.get("tag"),
+                                        )?.status ?? "unavailable",
+                                  },
+                                ]
+                              : []
+                          }
+                          onChange={(tags) =>
+                            filter({ tag: tags[0]?.id ?? null })
+                          }
+                        />
+                        <p className="muted-text text-sm">
+                          These filters do not assign workspaces or tags to
+                          Record Library dates.
+                        </p>
+                      </fieldset>
+                    )}
+                  </div>
+                </details>
+              </ModuleToolbar>
+            }
+          >
             <button className="button" onClick={() => addEvent()}>
-              <Plus size={18} aria-hidden="true" />
-              Add Event
+              <Plus size={18} aria-hidden="true" /> Add Event
             </button>
-          </header>
+          </PageHeader>
           {message && <p role="status">{message}</p>}
           <section
-            className="surface-card calendar-panel"
+            className="calendar-panel"
             aria-labelledby="calendar-month-heading"
           >
-            <div className="calendar-toolbar">
-              <h2
-                id="calendar-month-heading"
-                tabIndex={-1}
-                data-record-preview-focus
-              >
-                {monthLabel(month)}
-              </h2>
-              <div className="calendar-toolbar-actions">
-                <button
-                  className="button button-secondary"
-                  onClick={() =>
-                    month === today.slice(0, 7)
-                      ? openDay(today)
-                      : filter({ month: today.slice(0, 7) })
-                  }
-                >
-                  Today
-                </button>
-                <button
-                  className="button button-secondary"
-                  aria-label="Previous month"
-                  disabled={
-                    !calendarMonthSchema.safeParse(moveMonth(month, -1)).success
-                  }
-                  onClick={() => filter({ month: moveMonth(month, -1) })}
-                >
-                  <ChevronLeft size={18} aria-hidden="true" />
-                </button>
-                <button
-                  className="button button-secondary"
-                  aria-label="Next month"
-                  disabled={
-                    !calendarMonthSchema.safeParse(moveMonth(month, 1)).success
-                  }
-                  onClick={() => filter({ month: moveMonth(month, 1) })}
-                >
-                  <ChevronRight size={18} aria-hidden="true" />
-                </button>
-              </div>
-
-              <span
-                className="calendar-view-label"
-                aria-label="Current calendar view"
-              >
-                Month view
-              </span>
-            </div>
-            <div className="calendar-filter-heading">
-              <div className="form-field">
-                <label htmlFor="calendar-source">Show</label>
-                <select
-                  id="calendar-source"
-                  value={source}
-                  onChange={(event) => filter({ source: event.target.value })}
-                >
-                  <option value="all">Appointments & academic dates</option>
-                  <option value="native">Calendar appointments</option>
-                  <option value="records">Record Library dates</option>
-                </select>
-              </div>
-              <details className="calendar-filter-details">
-                <summary>Filters</summary>
-                <div className="calendar-filters">
-                  {source !== "native" && (
-                    <fieldset className="calendar-filter-group">
-                      <legend>Record Library dates</legend>
-                      <div className="form-field">
-                        <label htmlFor="calendar-category">
-                          Record category
-                        </label>
-                        <select
-                          id="calendar-category"
-                          value={params.get("category") ?? ""}
-                          onChange={(event) =>
-                            filter({ category: event.target.value })
-                          }
-                        >
-                          <option value="">All categories</option>
-                          {Object.entries(recordCategories).map(
-                            ([id, label]) => (
-                              <option key={id} value={id}>
-                                {label}
-                              </option>
-                            ),
-                          )}
-                        </select>
-                      </div>
-                      <div className="form-field">
-                        <label htmlFor="calendar-status">Record status</label>
-                        <select
-                          id="calendar-status"
-                          value={params.get("status") ?? "all"}
-                          onChange={(event) =>
-                            filter({ status: event.target.value })
-                          }
-                        >
-                          <option value="all">All records</option>
-                          <option value="active">Active</option>
-                          <option value="archived">Archived</option>
-                        </select>
-                      </div>
-                      <div className="form-field">
-                        <label htmlFor="calendar-date-type">Date type</label>
-                        <select
-                          id="calendar-date-type"
-                          value={params.get("dateType") ?? "all"}
-                          onChange={(event) =>
-                            filter({ dateType: event.target.value })
-                          }
-                        >
-                          <option value="all">All date types</option>
-                          {Object.entries(calendarDateTypes).map(
-                            ([id, label]) => (
-                              <option key={id} value={id}>
-                                {calendarDisplayLabel(label)}
-                              </option>
-                            ),
-                          )}
-                        </select>
-                      </div>
-                    </fieldset>
-                  )}
-                  {source !== "records" && (
-                    <fieldset className="calendar-filter-group">
-                      <legend>Native appointments only</legend>
-                      <div className="form-field">
-                        <label htmlFor="calendar-workspace">
-                          Workspace association
-                        </label>
-                        <select
-                          id="calendar-workspace"
-                          value={params.get("workspace") ?? ""}
-                          onChange={(event) =>
-                            filter({ workspace: event.target.value })
-                          }
-                        >
-                          <option value="">
-                            All workspaces / account-wide
-                          </option>
-                          <option value="none">No workspace association</option>
-                          {workspace?.workspaces.map((item) => (
-                            <option key={item.id} value={item.id}>
-                              {item.name}
-                            </option>
-                          ))}
-                        </select>
-                        {workspace?.nextCursor && (
-                          <button
-                            className="text-link"
-                            onClick={() => void workspace.loadMore()}
-                          >
-                            More workspaces
-                          </button>
-                        )}
-                      </div>
-                      <TagPicker
-                        label="# Appointment tag"
-                        allowCreate={false}
-                        includeArchived
-                        multiple={false}
-                        value={
-                          params.get("tag")
-                            ? [
-                                {
-                                  id: params.get("tag")!,
-                                  name:
-                                    natives.pages
-                                      .flatMap((page) => page.events)
-                                      .flatMap(
-                                        (event) => event.resolvedTags ?? [],
-                                      )
-                                      .find(
-                                        (tag) => tag.id === params.get("tag"),
-                                      )?.name ?? "Selected tag",
-                                  status:
-                                    natives.pages
-                                      .flatMap((page) => page.events)
-                                      .flatMap(
-                                        (event) => event.resolvedTags ?? [],
-                                      )
-                                      .find(
-                                        (tag) => tag.id === params.get("tag"),
-                                      )?.status ?? "unavailable",
-                                },
-                              ]
-                            : []
-                        }
-                        onChange={(tags) =>
-                          filter({ tag: tags[0]?.id ?? null })
-                        }
-                      />
-                      <p className="muted-text text-sm">
-                        These filters do not assign workspaces or tags to Record
-                        Library dates.
-                      </p>
-                    </fieldset>
-                  )}
-                </div>
-              </details>
-              <button
-                className="button button-secondary"
-                disabled={records.loading || natives.loading}
-                onClick={() => {
-                  void records.load(undefined, true);
-                  void natives.load(undefined, true).then((page) => {
-                    if (page) setNativeOverrides(new Map());
-                  });
-                }}
-              >
-                <RefreshCw size={16} aria-hidden="true" />
-                <span>Refresh</span>
-              </button>
-            </div>
             <div className="calendar-coverage" aria-live="polite" role="status">
               {records.error || natives.error
                 ? "Some calendar entries couldn’t be loaded."

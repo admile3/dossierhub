@@ -90,7 +90,10 @@ it("validates forms and updates inputs, checkboxes, switches and native radios",
 });
 it("switches keyboard tabs and segmented filters and shows a real empty state", () => {
   setup();
-  const overview = screen.getByRole("tab", { name: "Overview" });
+  const overview = within(document.getElementById("kit-navigation")!).getByRole(
+    "tab",
+    { name: "Overview" },
+  );
   fireEvent.keyDown(overview, { key: "End" });
   expect(screen.getByRole("tab", { name: "Layout" })).toHaveAttribute(
     "aria-selected",

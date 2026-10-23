@@ -27,6 +27,7 @@ import { SampleTaskEditor, type SampleTask } from "./task-example";
 import { requestPanelNavigation } from "@/components/shared/use-panel-draft";
 import { DraftExample } from "./draft-example";
 import { AuthenticatedShell } from "@/components/shared/authenticated-shell";
+import { HeaderExamples } from "./header-examples";
 import { PageHeader } from "@/components/shared/page-header";
 import {
   Badge,
@@ -558,6 +559,13 @@ export function DesignSystem() {
               Theme and density use your existing browser preferences.{" "}
             </p>
             <Section
+              id="kit-headers"
+              title="Page Headers & Module Toolbars"
+              description="Shared identity, optional navigation and compact contextual utilities. Examples are local and follow the current density."
+            >
+              <HeaderExamples />
+            </Section>
+            <Section
               id="kit-context"
               title="Contextual working layout"
               description="Select an example to inspect it in the adjacent working panel. All content is local."
@@ -647,6 +655,7 @@ export function DesignSystem() {
               <nav className="showcase-index" aria-label="UI kit sections">
                 {[
                   "Sidebar",
+                  "Headers",
                   "Foundations",
                   "Buttons",
                   "Forms",
