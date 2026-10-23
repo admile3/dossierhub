@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import "./helpers/native-dialog";
 import { afterEach, expect, it, vi } from "vitest";
 import { useState } from "react";
 import {
@@ -64,7 +65,7 @@ it("selects with the keyboard, avoids duplicates, removes chips and preserves ar
   fireEvent.keyDown(input, { key: "Escape" });
   expect(input).toHaveAttribute("aria-expanded", "false");
 });
-it("creates a reusable tag without saving the record, then submits only IDs on explicit save", async () => {
+it("stages a reusable tag in the record draft, then submits only IDs on explicit save", async () => {
   const fetcher = vi
     .fn()
     .mockImplementation(async (url: string) =>
@@ -86,10 +87,12 @@ it("creates a reusable tag without saving the record, then submits only IDs on e
   fireEvent.change(screen.getByLabelText("Accomplishment date (required)"), {
     target: { value: "2026-10-21" },
   });
+  fireEvent.click(screen.getByRole("tab", { name: "Tags" }));
   const input = screen.getByRole("combobox", { name: "Tags" });
+  fireEvent.focus(input);
   fireEvent.change(input, { target: { value: "Science" } });
   fireEvent.click(
-    await screen.findByRole("button", { name: "Create “Science”" }),
+    await screen.findByRole("option", { name: "Create “Science”" }),
   );
   await screen.findByRole("button", { name: "Remove tag Science" });
   expect(
@@ -260,6 +263,7 @@ it("rename focuses/selects the current name, Escape cancels without saving and s
   fireEvent.change(input, { target: { value: "Draft" } });
   expect(input).toHaveValue("Draft");
   fireEvent.keyDown(input, { key: "Escape" });
+  fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
   expect(screen.queryByLabelText("Rename tag")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Rename Science" })).toHaveFocus();
   expect(
@@ -269,12 +273,11 @@ it("rename focuses/selects the current name, Escape cancels without saving and s
   fireEvent.change(screen.getByLabelText("Rename tag"), {
     target: { value: "Collision" },
   });
-  fireEvent.submit(
-    screen.getByRole("button", { name: "Save name" }).closest("form")!,
-  );
+  fireEvent.submit(screen.getByLabelText("Rename tag").closest("form")!);
   expect(await screen.findByRole("alert")).toHaveTextContent("already uses");
   expect(screen.getByLabelText("Rename tag")).toHaveValue("Collision");
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
   expect(screen.getByRole("button", { name: "Rename Science" })).toHaveFocus();
 });
 

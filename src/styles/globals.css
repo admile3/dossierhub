@@ -6355,3 +6355,48 @@ body:has(.appearance-dialog[open]) {
 .academic-shell .ui-panel-reference:has(> .reference-copy) > .flex {
   flex: 1 1 14rem;
 }
+
+/* Registry directory uses the shared workspace/panel, not a separate layout. */
+.academic-shell .tag-management-list > li {
+  min-height: 64px;
+}
+.academic-shell .tag-directory-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-inline);
+  flex: 1 1 12rem;
+  min-width: 0;
+  min-height: 44px;
+  text-align: left;
+}
+.academic-shell .tag-directory-name svg {
+  flex-shrink: 0;
+}
+.academic-shell .tag-directory-name span {
+  overflow-wrap: anywhere;
+}
+.academic-shell .tag-directory-selected {
+  background: var(--navigation-active);
+  border-color: var(--primary);
+}
+.tags-workspace {
+  --workspace-frame-height: calc(100dvh - 2 * var(--page-padding-block) - 3rem);
+}
+@media (max-width: 767px) {
+  .tags-workspace {
+    --workspace-frame-height: calc(
+      100dvh - 69px - 2 * var(--page-padding-block) - 3rem
+    );
+  }
+}
+.academic-shell .tags-workspace .module-toolbar-main > .form-field:first-child {
+  flex: 1 1 16rem;
+}
+.academic-shell .tag-directory-name {
+  color: var(--foreground);
+  font-weight: 600;
+  text-decoration: none;
+}
+.academic-shell .tag-directory-name:hover {
+  color: var(--primary);
+}
