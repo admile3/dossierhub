@@ -80,6 +80,8 @@ Current sizing is up to `82rem`, bounded by viewport width and height. Metadata 
 
 Reuse native modal isolation, accessible dialog naming, initial heading focus, [Tab wrapping](../../src/components/shared/dialog-focus.ts), body scroll locking, Escape/backdrop dismissal and focus restoration. Every close path must pass the same dirty-state confirmation and in-flight-operation checks. Never make a new footer/X path bypass them. Preserve visible keyboard focus, including the programmatically focused heading in the current implementation.
 
+Shared unsaved-change decisions use the compact V2 confirmation surface and three choices only when the editor supplies a compatible save handler. Reuse `usePanelDraft` for Save & Exit and pending navigation; retain safe two-choice confirmations for other editors. See [shared decisions and adoption](../components.md#shared-unsaved-changes-decisions).
+
 ## Files and evidence
 
 The baseline uses a paperclip heading with restrained format/size guidance, a short horizontal drop zone, and compact document rows. Keep Browse Files obvious. Selection is **not** upload: the explicit Upload files control appears after selection in the modal. Selected filenames/sizes and removal controls remain available before transfer.

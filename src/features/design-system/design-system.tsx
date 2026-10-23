@@ -232,6 +232,7 @@ export function DesignSystem() {
       return;
     }
     setConfirmation({
+      kind: "unsaved",
       title: "Discard sample changes?",
       description: "Only these local demonstration notes will be discarded.",
       cancelLabel: "Keep Editing",

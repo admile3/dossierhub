@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -59,6 +60,11 @@ export function RecordModal({
   const activeSurface = !!surface;
   const dialog = useRef<HTMLDialogElement>(null);
   const restore = useRef(onAfterClose);
+  const openingFocus = useRef<HTMLElement | null>(null);
+  const unsavedAtOpen = useRef(confirmation?.kind === "unsaved");
+  useLayoutEffect(() => {
+    openingFocus.current = document.activeElement as HTMLElement;
+  }, []);
   const confirmationFocus = useRef<HTMLElement | null>(null);
   const confirming = !!confirmation;
   useEffect(() => {
@@ -77,8 +83,9 @@ export function RecordModal({
     if (value) surfaceFocus.current = document.activeElement as HTMLElement;
     setSurface(value);
   }, []);
-  const requestClose =
-    confirmation?.onCancel ?? surface?.onClose ?? onRequestClose;
+  const requestClose = confirmation?.busy
+    ? () => {}
+    : (confirmation?.onCancel ?? surface?.onClose ?? onRequestClose);
   useEffect(() => {
     if (confirming) {
       // Last editor focus is retained while its body is hidden.
@@ -93,11 +100,14 @@ export function RecordModal({
     const element = dialog.current!;
     const previous = document.body.style.overflow;
     const restoreFocus = restore.current;
+    const returnTarget = unsavedAtOpen.current ? openingFocus.current : null;
     element.showModal();
     document.body.style.overflow = "hidden";
     return () => {
       element.close();
       document.body.style.overflow = previous;
+      if (returnTarget?.isConnected && !returnTarget.hasAttribute("disabled"))
+        returnTarget.focus({ preventScroll: true });
       restoreFocus();
     };
   }, []);
@@ -110,7 +120,7 @@ export function RecordModal({
     <ModalSurfaceContext.Provider value={showSurface}>
       <dialog
         ref={dialog}
-        className={`record-modal ${surface?.className ?? className}`}
+        className={`record-modal ${surface?.className ?? className}${confirmation?.kind === "unsaved" ? " unsaved-confirmation-modal" : ""}`}
         aria-labelledby={
           confirmation
             ? "app-confirmation-title"
@@ -149,6 +159,7 @@ export function RecordModal({
             type="button"
             className="workspace-icon-button"
             aria-label={surface?.closeLabel ?? closeLabel}
+            disabled={confirmation?.busy}
             onClick={requestClose}
           >
             <X size={20} aria-hidden="true" />

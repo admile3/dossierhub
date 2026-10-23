@@ -5562,3 +5562,25 @@ body:has(.appearance-dialog[open]) {
 .linked-record-row > button:focus-visible {
   outline-offset: -3px;
 }
+
+/* One compact shared surface for unsaved-change decisions, including in-place dialogs. */
+.academic-shell .record-modal.unsaved-confirmation-modal {
+  width: min(480px, calc(100vw - 2rem));
+  max-width: calc(100vw - 2rem);
+}
+.unsaved-confirmation-modal .confirmation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-tight);
+}
+.academic-shell .confirmation-actions .confirmation-danger {
+  color: var(--danger);
+  background: var(--surface);
+  border: 1px solid var(--danger);
+}
+.unsaved-confirmation-modal .confirmation-actions > .button {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}

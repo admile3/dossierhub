@@ -346,7 +346,7 @@ it("guards editor dismissal, preserves failed drafts, and keeps the actual tag l
   });
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(
-    screen.getByRole("heading", { name: "Discard changes?" }),
+    screen.getByRole("heading", { name: "Save your changes?" }),
   ).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Keep Editing" }));
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
@@ -836,7 +836,7 @@ it("guards nested task Back, requirement switching and panel Close", async () =>
     screen.getByRole("button", { name: /Publish three articles/ }),
   );
   expect(
-    screen.getByRole("heading", { name: "Discard changes?" }),
+    screen.getByRole("heading", { name: "Save your changes?" }),
   ).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Keep Editing" }));
   fireEvent.click(screen.getByRole("button", { name: "Close working panel" }));
@@ -1181,4 +1181,72 @@ it("retries a partially created tag batch without recreating confirmed tags or l
   await waitFor(() => expect(save).toHaveBeenCalledOnce());
   expect(names).toEqual(["First tag", "Second tag", "Second tag"]);
   expect(save.mock.calls[0][0].tags).toEqual(["J".repeat(20), "K".repeat(20)]);
+});
+
+it("saves a nested task before Back and before changing the selected requirement", async () => {
+  await setup();
+  fireEvent.click(screen.getByRole("button", { name: "Draft article" }));
+  fireEvent.change(screen.getByLabelText("Description"), {
+    target: { value: "Save before Back" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Back to requirement" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save & Exit" }));
+  await screen.findByRole("complementary", { name: item.title });
+  expect(item.tasks[0].description).toBe("Save before Back");
+  fireEvent.click(screen.getByRole("button", { name: "Draft article" }));
+  fireEvent.change(screen.getByLabelText("Description"), {
+    target: { value: "Save before selection" },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: /Publish three articles/ }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Save & Exit" }));
+  await screen.findByRole("complementary", { name: item.title });
+  expect(item.tasks[0].description).toBe("Save before selection");
+});
+
+it("saves before switching to a different requirement and preserves the original destination", async () => {
+  const other = {
+    ...item,
+    id: "S".repeat(20),
+    title: "Service objective",
+    tasks: [],
+  };
+  const original = fetcher.getMockImplementation() as (
+    url: string,
+    options?: RequestInit,
+  ) => Promise<ReturnType<typeof response>>;
+  fetcher.mockImplementation(async (url: string, options?: RequestInit) =>
+    url.endsWith(`/requirements/${other.id}`)
+      ? response(other)
+      : url.endsWith("/requirements") && !options?.method
+        ? response({ requirements: [item, other], nextCursor: null })
+        : original(url, options),
+  );
+  await setup();
+  fireEvent.click(screen.getByRole("button", { name: "Draft article" }));
+  fireEvent.change(screen.getByLabelText("Description"), {
+    target: { value: "Saved before switching objectives" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: /Service objective/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Save & Exit" }));
+  await screen.findByRole("complementary", { name: "Service objective" });
+  expect(item.tasks[0].description).toBe("Saved before switching objectives");
+  expect(
+    screen.queryByRole("complementary", { name: "Task details" }),
+  ).not.toBeInTheDocument();
+});
+
+it("saves a nested draft before completing the pending whole-panel close", async () => {
+  await setup();
+  fireEvent.click(screen.getByRole("button", { name: "Draft article" }));
+  fireEvent.change(screen.getByLabelText("Description"), {
+    target: { value: "Saved before panel close" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Close working panel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save & Exit" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("complementary")).not.toBeInTheDocument(),
+  );
+  expect(item.tasks[0].description).toBe("Saved before panel close");
 });

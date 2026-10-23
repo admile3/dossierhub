@@ -101,6 +101,7 @@ export function Calendar() {
       }
       if (!guard.current.dirty) return true;
       requestConfirmation({
+        kind: "unsaved",
         title: "Discard changes?",
         description:
           "You have unsaved changes to this event. Discarding will remove those edits. Global tags you created will remain available.",

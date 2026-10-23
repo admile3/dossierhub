@@ -29,6 +29,7 @@ export function usePanelDraft<T>({
   const [saved, setSaved] = useState(false),
     [confirmation, setConfirmation] = useState<Confirmation>();
   const submitting = useRef(false);
+  const pendingExit = useRef<(() => void) | null>(null);
   const approvedLeave = useRef(false);
   const originURL = useRef("");
   useLayoutEffect(() => {
@@ -46,18 +47,38 @@ export function usePanelDraft<T>({
     };
   }, []);
   function requestLeave(proceed: () => void = onClose) {
-    if (submitting.current) return;
+    if (submitting.current || pendingExit.current) return;
     if (!dirty) return proceed();
+    pendingExit.current = proceed;
+    const finish = () => {
+      const intent = pendingExit.current;
+      pendingExit.current = null;
+      setConfirmation(undefined);
+      approvedLeave.current = true;
+      intent?.();
+    };
     setConfirmation({
-      title: "Discard changes?",
-      description: "Your unsaved edits and staged items will be lost.",
+      kind: "unsaved",
+      title: "Save your changes?",
+      description:
+        "Keep editing, discard your unsaved changes, or save before leaving.",
       confirmLabel: "Discard Changes",
       cancelLabel: "Keep Editing",
-      onCancel: () => setConfirmation(undefined),
-      onConfirm: () => {
+      onCancel: () => {
+        if (submitting.current) return;
+        pendingExit.current = null;
         setConfirmation(undefined);
-        approvedLeave.current = true;
-        proceed();
+      },
+      onConfirm: () => {
+        if (!submitting.current) finish();
+      },
+      onSave: async () => {
+        if (submitting.current || !pendingExit.current) return;
+        setConfirmation((old) =>
+          old ? { ...old, busy: true, error: undefined } : old,
+        );
+        if (await submit()) finish();
+        else setConfirmation((old) => (old ? { ...old, busy: false } : old));
       },
     });
   }
@@ -129,14 +150,25 @@ export function usePanelDraft<T>({
       document.removeEventListener("click", link, true);
     };
   });
-  async function submit() {
-    if (submitting.current) return;
+  async function submit(): Promise<boolean> {
+    if (submitting.current) return false;
     let value: T;
     try {
       value = validate(draft);
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Check the fields.");
-      return;
+      const message =
+        error instanceof Error ? error.message : "Check the fields.";
+      setError(message);
+      setConfirmation((old) =>
+        old
+          ? {
+              ...old,
+              error: `${message} Choose Keep Editing to correct the draft.`,
+              busy: false,
+            }
+          : old,
+      );
+      return false;
     }
     submitting.current = true;
     setBusy(true);
@@ -146,12 +178,23 @@ export function usePanelDraft<T>({
       setDraft(value);
       setBaseline(JSON.stringify(value));
       setSaved(true);
+      return true;
     } catch (error) {
-      setError(
+      const message =
         error instanceof Error
           ? error.message
-          : "Unable to save. Your draft is retained.",
+          : "Unable to save. Your draft is retained.";
+      setError(message);
+      setConfirmation((old) =>
+        old
+          ? {
+              ...old,
+              error: `${message} Your draft is retained. Retry Save & Exit or keep editing.`,
+              busy: false,
+            }
+          : old,
       );
+      return false;
     } finally {
       submitting.current = false;
       setBusy(false);

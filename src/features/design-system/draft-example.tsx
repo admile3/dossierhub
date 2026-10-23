@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { usePanelDraft } from "@/components/shared/use-panel-draft";
 import {
   WorkspaceFrame,
@@ -9,11 +9,14 @@ import { RecordModal } from "@/features/library/record-modal";
 function Editor({
   onClose,
   onSaved,
+  onAfterClose,
 }: {
   onClose: () => void;
   onSaved: (name: string) => void;
+  onAfterClose: () => void;
 }) {
   const [fail, setFail] = useState(false);
+  const [slow, setSlow] = useState(false);
   const session = usePanelDraft({
     initial: { title: "", items: [] as string[] },
     validate: (draft) => {
@@ -22,7 +25,8 @@ function Editor({
       return { ...draft, title: draft.title.trim() };
     },
     save: async (draft) => {
-      await Promise.resolve();
+      if (slow) await new Promise((resolve) => setTimeout(resolve, 750));
+      else await Promise.resolve();
       if (fail)
         throw Error(
           "Sample save failed. Draft retained; disable failure and retry.",
@@ -38,7 +42,7 @@ function Editor({
         eyebrow="LOCAL DRAFT"
         closeDisabled={session.busy}
         onClose={() => session.requestLeave()}
-        onAfterClose={() => {}}
+        onAfterClose={onAfterClose}
         footer={
           <>
             <button
@@ -100,6 +104,14 @@ function Editor({
             />
             Simulate sample save failure
           </label>
+          <label className="ui-choice">
+            <input
+              type="checkbox"
+              checked={slow}
+              onChange={(event) => setSlow(event.target.checked)}
+            />
+            Simulate slow sample save
+          </label>
           {session.error && <p role="alert">{session.error}</p>}
           <button
             type="button"
@@ -128,6 +140,7 @@ function Editor({
   );
 }
 export function DraftExample() {
+  const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false),
     [saved, setSaved] = useState("");
   return (
@@ -136,18 +149,25 @@ export function DraftExample() {
         resizable
         panel={
           open ? (
-            <Editor onClose={() => setOpen(false)} onSaved={setSaved} />
+            <Editor
+              onClose={() => setOpen(false)}
+              onSaved={setSaved}
+              onAfterClose={() => trigger.current?.focus()}
+            />
           ) : undefined
         }
       >
         <div className="ui-stack">
           <p>
             Prepare a complete draft and its relationships before saving. This
-            sample never makes requests.
+            sample never makes requests. Edit a title, then Cancel to try Keep
+            Editing, Discard Changes or Save & Exit. Use the failure and
+            slow-save options to inspect recovery and disabled states.
           </p>
           <button
             type="button"
             className="button"
+            ref={trigger}
             onClick={() => setOpen(true)}
             disabled={open}
           >
