@@ -1,5 +1,9 @@
 # V2 visual foundation — specification and implementation plan
 
+## Record Library migration plan (V2-G.1)
+
+The [Record Library architecture audit and V2-G.2 plan](dossierhub-v2-record-library-migration.md) records the approved target and existing lifecycle constraints. This is **documentation only**: Library still uses its existing directory/form/modal implementation. Planned list/cards, attachment-section targeting and Details/Attachments/Links/Tags working-panel adoption are not yet implemented. Reuse the foundation below, preserving account-wide scope, honest aggregate/presence data, contextual previews and parent-first private uploads. Architecture approval precedes G.2; no Firebase/schema/index change is proposed.
+
 **Status after Stage V2-D.1:** The shared visual foundation and interactive UI kit are implemented. The V2 UI Kit is authoritative for component styling; the owner-approved Requirements & Tasks mockup is authoritative for spatial composition. Requirements & Tasks now adopts the full-height shared working-panel composition; Calendar adoption remains future work. Mockup names, counts and destinations are not feature specifications. Existing behavior/security remain authoritative. See the [Design Standard](dossierhub-design-standard.md).
 
 ## Implemented shared foundation (V2-C)
