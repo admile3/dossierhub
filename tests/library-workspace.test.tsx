@@ -471,3 +471,139 @@ it("opens another section of the selected record without discarding its existing
     ),
   ).toHaveLength(1);
 });
+it("uses one attachment heading and one file-type guidance block in the coordinated panel", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(response({ attachments: [], nextCursor: null })),
+  );
+  render(
+    <RecordForm
+      record={record}
+      readOnly
+      panel
+      initialSection="attachments"
+      onSaved={vi.fn()}
+      onCancel={vi.fn()}
+    />,
+  );
+  await screen.findByText(/No attachments in this loaded set/);
+  expect(
+    screen.getAllByRole("heading", {
+      name: "Supporting documents",
+    }),
+  ).toHaveLength(1);
+  expect(
+    screen.queryByRole("heading", {
+      name: "Supporting documents and evidence",
+    }),
+  ).not.toBeInTheDocument();
+  expect(screen.getAllByText(/PDF, DOCX, PPTX, PNG or JPEG/)).toHaveLength(1);
+});
+it("presents real internal and external references without creating relationships", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+  const value = { ...record, externalUrl: "https://example.edu/reference" };
+  render(
+    <RecordForm
+      record={value}
+      readOnly
+      panel
+      initialSection="links"
+      onSaved={vi.fn()}
+      onCancel={vi.fn()}
+    />,
+  );
+  expect(
+    screen.getByRole("heading", { name: "Internal record reference" }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: value.externalUrl })).toHaveAttribute(
+    "href",
+    value.externalUrl,
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: `Copy link to ${record.title}` }),
+  );
+  await waitFor(() =>
+    expect(writeText).toHaveBeenCalledWith(
+      `${location.origin}/library?record=${record.id}`,
+    ),
+  );
+  expect(
+    screen.queryByText(/Other modules reference this canonical record/),
+  ).not.toBeInTheDocument();
+});
+it("shows honest Links and Tags empty states and retains tag-edit drafts across sections", async () => {
+  render(
+    <RecordForm
+      record={record}
+      readOnly
+      panel
+      initialSection="links"
+      onSaved={vi.fn()}
+      onCancel={vi.fn()}
+    />,
+  );
+  expect(screen.getByText("No external reference")).toBeVisible();
+  fireEvent.click(screen.getByRole("tab", { name: "Tags" }));
+  expect(screen.getByText("0 assigned")).toBeVisible();
+  expect(screen.getByText("No tags assigned")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Edit tags" }));
+  expect(screen.getByRole("combobox", { name: "Tags" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Manage tags" })).toHaveAttribute(
+    "href",
+    "/library/tags",
+  );
+  fireEvent.click(screen.getByRole("tab", { name: "Details" }));
+  fireEvent.change(screen.getByLabelText("Title (required)"), {
+    target: { value: "Retained tag editing draft" },
+  });
+  fireEvent.click(screen.getByRole("tab", { name: "Tags" }));
+  expect(screen.getByText("0 selected")).toBeVisible();
+  fireEvent.click(screen.getByRole("link", { name: "Manage tags" }));
+  fireEvent.click(screen.getByRole("button", { name: "Keep Editing" }));
+  fireEvent.click(screen.getByRole("button", { name: "Close working panel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Keep Editing" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Details" }));
+  expect(screen.getByLabelText("Title (required)")).toHaveValue(
+    "Retained tag editing draft",
+  );
+});
+it("counts actual assigned tag IDs including archived tags, separately from legacy labels", () => {
+  const tag = {
+    id: "T".repeat(20),
+    name: "Research",
+    status: "archived" as const,
+  };
+  render(
+    <RecordForm
+      record={{
+        ...record,
+        tags: [tag.id],
+        resolvedTags: [tag],
+        legacyTags: ["Old label"],
+      }}
+      readOnly
+      panel
+      initialSection="tags"
+      onSaved={vi.fn()}
+      onCancel={vi.fn()}
+    />,
+  );
+  expect(screen.getByText("1 assigned")).toBeVisible();
+  expect(
+    within(screen.getByRole("region", { name: "Global Tags" })).getByText(
+      "Research (archived)",
+    ),
+  ).toBeVisible();
+  expect(screen.getByText(/Legacy labels \(not assigned\)/)).toHaveTextContent(
+    "Old label",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Edit tags" }));
+  expect(screen.getByRole("combobox", { name: "Tags" })).toHaveFocus();
+  fireEvent.click(screen.getByRole("button", { name: "Remove tag Research" }));
+  expect(screen.getByText("0 selected")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Close working panel" }));
+  expect(
+    screen.getByRole("dialog", { name: "Save your changes?" }),
+  ).toBeInTheDocument();
+});

@@ -8,6 +8,10 @@ import {
 } from "@/components/shared/workspace-frame";
 import { Tabs, SegmentedControl } from "@/components/shared/visual";
 import { RecordContent } from "@/features/library/record-detail";
+import {
+  PanelSection,
+  PanelEmptyState,
+} from "@/components/shared/panel-section";
 import { FileSelection } from "@/features/attachments/file-selection";
 import type { AcademicRecord } from "@/schemas/record";
 const record: AcademicRecord = {
@@ -35,6 +39,7 @@ export function LibraryExample() {
   const [selected, setSelected] = useState(false);
   const [section, setSection] = useState("Details");
   const [files, setFiles] = useState<File[]>([]);
+  const [sampleTags, setSampleTags] = useState<string[]>([]);
   const [active, setActive] = useState(true);
   const sample = {
     ...record,
@@ -90,11 +95,54 @@ export function LibraryExample() {
                 {section === "Details" ? (
                   <RecordContent record={sample} detailsOnly />
                 ) : section === "Attachments" ? (
-                  <FileSelection files={files} onChange={setFiles} />
+                  <PanelSection
+                    title="Supporting documents"
+                    description="Local selection only; these files never upload."
+                  >
+                    <FileSelection files={files} onChange={setFiles} />
+                  </PanelSection>
+                ) : section === "Tags" ? (
+                  <PanelSection
+                    title="Global Tags"
+                    count={`${sampleTags.length} assigned`}
+                    action={
+                      <button
+                        className="button button-secondary"
+                        onClick={() =>
+                          setSampleTags(
+                            sampleTags.length ? [] : ["Local sample tag"],
+                          )
+                        }
+                      >
+                        {sampleTags.length
+                          ? "Clear sample tags"
+                          : "Add sample tag"}
+                      </button>
+                    }
+                  >
+                    {sampleTags.length ? (
+                      <ul className="record-chips">
+                        {sampleTags.map((tag) => (
+                          <li key={tag}>{tag}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <PanelEmptyState
+                        title="No tags assigned"
+                        description="Add a local sample tag to inspect this section's populated state."
+                      />
+                    )}
+                  </PanelSection>
                 ) : (
-                  <p className="muted-text">
-                    No {section.toLowerCase()} assigned in this local sample.
-                  </p>
+                  <PanelSection
+                    title="Links"
+                    description="A compact section using local sample content."
+                  >
+                    <PanelEmptyState
+                      title="No external reference"
+                      description="This local example has no external URL."
+                    />
+                  </PanelSection>
                 )}
               </div>
             </WorkingPanel>

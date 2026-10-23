@@ -74,6 +74,10 @@ The baseline's `.record-overview` has a tinted surface, rounded border, four met
 
 Preserve data semantics: calendar dates use the existing `readableDate`; timestamp instants use `LocalTimestamp`. Do not turn a date-only field into a timezone-dependent instant, invent missing values, infer new statuses, or reinterpret legacy labels as tag identities.
 
+### Compact panel sections
+
+Use [PanelSection and PanelEmptyState](../../src/components/shared/panel-section.tsx) for consistent working-panel headings, real count badges, wrapping actions, concise descriptions and quiet empty states. They are presentation primitives, not a new editing or navigation layer. Reuse existing cards, chips, controls and pickers inside them. An optional `titleId` allows coordinated content to share one heading rather than repeat section titles or upload guidance. The local Library example at `/dev/design-system` demonstrates their empty/populated states.
+
 ## Forms and feedback
 
 Every editable field must look editable: use the **`.form-field` wrapper**, a real label, native input/select/textarea, token-based background/border, padding, rounding and visible focus. A bare input outside that wrapper does not inherit the shared field treatment. Placeholder text is supplementary, not a label or an editability cue.

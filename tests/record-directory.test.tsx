@@ -163,15 +163,48 @@ it.each(["list", "cards"] as const)(
     expect(onAttachments).toHaveBeenCalledWith(item);
     expect(onView).not.toHaveBeenCalled();
     const title = screen.getByRole("button", { name: item.title });
-    const organization = screen.getByText("University"),
-      tags = screen.getByText("Research tag");
+    const organization = screen.getByText("University");
+    const tags = screen.queryByText("Research tag");
     expect(
       title.compareDocumentPosition(organization) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(
-      organization.compareDocumentPosition(tags) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    if (view === "cards") {
+      expect(tags).toBeInTheDocument();
+      expect(
+        organization.compareDocumentPosition(tags!) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    } else expect(tags).not.toBeInTheDocument();
   },
 );
+it("reserves an empty organization line in List view without inventing metadata, while Card view keeps tags", () => {
+  const item = {
+    ...record,
+    organization: "",
+    resolvedTags: [
+      { id: "T".repeat(20), name: "Teaching", status: "active" as const },
+    ],
+  };
+  const props = {
+    page: { records: [item], nextCursor: null },
+    disabled: false,
+    onView: vi.fn(),
+    onEdit: vi.fn(),
+    onStatus: vi.fn(),
+  };
+  const view = render(<RecordDirectory {...props} view="list" />);
+  const line = view.container.querySelector(".directory-record-organization");
+  expect(line).toHaveAttribute("aria-hidden", "true");
+  expect(line?.textContent?.trim()).toBe("");
+  expect(screen.queryByText("Teaching")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: item.title })).toHaveAttribute(
+    "title",
+    item.title,
+  );
+  view.rerender(<RecordDirectory {...props} view="cards" />);
+  expect(screen.getByText("Teaching")).toBeInTheDocument();
+  expect(
+    view.container.querySelector(".directory-record-organization"),
+  ).toBeNull();
+});

@@ -1,5 +1,11 @@
 "use client";
 import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
+import Link from "next/link";
+import { BookOpen, ExternalLink } from "lucide-react";
+import {
+  PanelSection,
+  PanelEmptyState,
+} from "@/components/shared/panel-section";
 import { TagPicker } from "@/features/tags/tag-picker";
 import type { TagLabel } from "@/schemas/tag";
 import { normalizeTagName } from "@/schemas/tag";
@@ -66,6 +72,8 @@ export function RecordForm({
 }: Props) {
   const toast = useToast();
   const formId = useId();
+  const tagSection = useRef<HTMLDivElement>(null);
+  const focusTagPicker = useRef(false);
   const [editing, setEditing] = useState(!readOnly);
   const [sectionChoice, setSectionChoice] = useState({
     origin: initialSection,
@@ -309,6 +317,14 @@ export function RecordForm({
     [onStateChange],
   );
 
+  useLayoutEffect(() => {
+    if (editing && focusTagPicker.current) {
+      focusTagPicker.current = false;
+      tagSection.current
+        ?.querySelector<HTMLInputElement>('[role="combobox"]')
+        ?.focus();
+    }
+  });
   const change = (name: keyof AcademicRecordInput, value: string | string[]) =>
     lifecycle.setDraft((old) => ({ ...old, [name]: value }));
   function field(
@@ -527,105 +543,183 @@ export function RecordForm({
             )}
           </div>
           <div hidden={section !== "attachments"} className="ui-stack">
-            <h3>Supporting documents</h3>
-            <p className="muted-text text-sm">
-              {durableId
-                ? "Select files, then Save record to upload. Retry resumes confirmed reservations."
-                : "Locally selected files upload after the record is saved."}{" "}
-              Selected files do not survive refresh or restart.
-            </p>
-            <FileSelection
-              files={files}
-              onChange={setFiles}
-              disabled={lifecycle.busy}
-            />
-            {!!files.length && (
-              <p className="muted-text text-sm">
-                {files.length} selected files awaiting upload or recovery.
-                Removing a selection does not delete an existing upload journal.
-              </p>
-            )}
+            <PanelSection
+              title="Supporting documents"
+              titleId={`${formId}-attachments-heading`}
+              description={
+                durableId
+                  ? "Choose files, then Save record to upload. Selected files are kept only until you leave or refresh."
+                  : "Choose files now; they upload after the record is saved. Selected files are not retained on refresh."
+              }
+            >
+              <FileSelection
+                files={files}
+                onChange={setFiles}
+                disabled={lifecycle.busy}
+              />
+              {!!files.length && (
+                <p className="muted-text text-sm">
+                  {files.length} selected files awaiting upload or recovery.
+                  Removing a selection does not delete an existing upload
+                  journal.
+                </p>
+              )}
+            </PanelSection>
           </div>
           <div hidden={section !== "links"} className="ui-stack">
-            <h3>Links</h3>
-            {editing ? (
-              field("externalUrl", "External reference URL", "url", false, 2048)
-            ) : record?.externalUrl ? (
-              <a
-                className="text-link break-all"
-                href={record.externalUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {record.externalUrl}
-              </a>
-            ) : (
-              <p className="muted-text">No external reference provided.</p>
-            )}
-            {durableId && (
-              <CopyReferenceLink
-                reference={{ type: "academicRecord", id: durableId }}
-                title={lifecycle.draft.title}
-              />
-            )}
-            <p className="muted-text text-sm">
-              Other modules reference this canonical record by ID. Finding a
-              record opens it; it does not create a saved relationship.
-            </p>
+            <PanelSection
+              title="Links"
+              description="Copy a link to this record or open its external reference."
+            >
+              {durableId ? (
+                <div className="surface-card ui-panel-reference">
+                  <div className="ui-inline flex min-w-0 items-start">
+                    <BookOpen size={20} aria-hidden="true" />
+                    <div className="min-w-0">
+                      <h4 className="font-semibold">
+                        Internal record reference
+                      </h4>
+                      <p className="muted-text text-sm break-words">
+                        {lifecycle.draft.title.trim() ||
+                          record?.title ||
+                          "Saved record"}
+                      </p>
+                      <p className="muted-text text-sm">
+                        Available to your account.
+                      </p>
+                    </div>
+                  </div>
+                  <CopyReferenceLink
+                    reference={{ type: "academicRecord", id: durableId }}
+                    title={
+                      lifecycle.draft.title.trim() ||
+                      record?.title ||
+                      "Saved record"
+                    }
+                  />
+                </div>
+              ) : (
+                <PanelEmptyState
+                  title="Record link available after saving"
+                  description="Save this record to create its internal reference link."
+                />
+              )}
+              {editing ? (
+                <div className="surface-card">
+                  {field(
+                    "externalUrl",
+                    "External reference URL",
+                    "url",
+                    false,
+                    2048,
+                  )}
+                </div>
+              ) : record?.externalUrl ? (
+                <div className="surface-card ui-panel-reference">
+                  <h4 className="font-semibold">External reference</h4>
+                  <a
+                    className="text-link ui-inline flex min-w-0 items-start"
+                    href={record.externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <ExternalLink size={18} aria-hidden="true" />
+                    <span className="break-all">{record.externalUrl}</span>
+                  </a>
+                </div>
+              ) : (
+                <PanelEmptyState
+                  title="No external reference"
+                  description="Edit this record to add an optional reference URL."
+                />
+              )}
+            </PanelSection>
           </div>
-          <div hidden={section !== "tags"} className="ui-stack">
-            <h3>Global Tags</h3>
-            {editing ? (
-              <TagPicker
-                value={selectedTags}
-                onChange={(tags) => {
-                  setSelectedTags(tags);
-                  change(
-                    "tags",
-                    tags.map((t) => t.id),
-                  );
-                }}
-                onBusyChange={setTagBusy}
-                stagedIds={selectedTags
-                  .filter((t) => t.id.startsWith("draft:"))
-                  .map((t) => t.id)}
-                onCreate={(name) => ({
-                  id: `draft:${normalizeTagName(name)}`,
-                  name,
-                  status: "active",
-                })}
-                creationHint="New tags are saved with the record. Confirmed registry tags remain if a later save fails."
-              />
-            ) : (
-              <>
-                <ul className="record-chips">
-                  {selectedTags.map((tag) => (
-                    <li key={tag.id}>
-                      {tag.name}
-                      {tag.status === "archived" ? " (archived)" : ""}
-                    </li>
-                  ))}
-                </ul>
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  onClick={() => setEditing(true)}
-                >
-                  Edit tags
-                </button>
-              </>
-            )}
-            {fields.tags && (
-              <p role="alert" className="auth-error">
-                {fields.tags.join(" ")}
-              </p>
-            )}
-            {!!record?.legacyTags?.length && (
-              <p className="muted-text text-sm">
-                Legacy labels (not assigned): {record.legacyTags.join(", ")}.
-                Labels are not converted automatically.
-              </p>
-            )}
+          <div
+            ref={tagSection}
+            hidden={section !== "tags"}
+            className="ui-stack"
+          >
+            <PanelSection
+              title="Global Tags"
+              count={
+                editing
+                  ? `${selectedTags.length} selected`
+                  : `${selectedTags.length} assigned`
+              }
+              description="Reusable labels for finding and organizing this record."
+              action={
+                editing ? (
+                  <Link
+                    className="button button-secondary"
+                    href="/library/tags"
+                  >
+                    Manage tags
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    onClick={() => {
+                      focusTagPicker.current = true;
+                      setEditing(true);
+                    }}
+                  >
+                    Edit tags
+                  </button>
+                )
+              }
+            >
+              {editing ? (
+                <TagPicker
+                  value={selectedTags}
+                  onChange={(tags) => {
+                    setSelectedTags(tags);
+                    change(
+                      "tags",
+                      tags.map((t) => t.id),
+                    );
+                  }}
+                  onBusyChange={setTagBusy}
+                  stagedIds={selectedTags
+                    .filter((t) => t.id.startsWith("draft:"))
+                    .map((t) => t.id)}
+                  onCreate={(name) => ({
+                    id: `draft:${normalizeTagName(name)}`,
+                    name,
+                    status: "active",
+                  })}
+                  creationHint="New tags are saved with the record. Confirmed registry tags remain if a later save fails."
+                />
+              ) : selectedTags.length ? (
+                <div className="surface-card">
+                  <ul className="record-chips">
+                    {selectedTags.map((tag) => (
+                      <li key={tag.id}>
+                        {tag.name}
+                        {tag.status === "archived" ? " (archived)" : ""}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <PanelEmptyState
+                  title="No tags assigned"
+                  description="Use Edit tags to choose reusable labels for this record."
+                />
+              )}
+              {fields.tags && (
+                <p role="alert" className="auth-error">
+                  {fields.tags.join(" ")}
+                </p>
+              )}
+              {!!record?.legacyTags?.length && (
+                <p className="muted-text text-sm">
+                  Legacy labels (not assigned): {record.legacyTags.join(", ")}.
+                  Labels are not converted automatically.
+                </p>
+              )}
+            </PanelSection>
           </div>
         </fieldset>
         {!panel && footer}
@@ -638,6 +732,7 @@ export function RecordForm({
               recordId={durableId}
               targetId={targetId}
               hideUpload
+              headingId={`${formId}-attachments-heading`}
               onStateChange={setAttachmentState}
             />
           </fieldset>

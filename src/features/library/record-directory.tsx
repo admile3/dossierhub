@@ -77,6 +77,7 @@ export function RecordDirectory({
                 />
                 <button
                   className="library-record-title"
+                  title={record.title}
                   disabled={disabled}
                   onClick={() => onView(record)}
                 >
@@ -105,12 +106,16 @@ export function RecordDirectory({
                   </span>
                 )}
               </div>
-              {record.organization && (
-                <p className="muted-text directory-record-organization">
-                  {record.organization}
+              {(view === "list" || record.organization) && (
+                <p
+                  className="muted-text directory-record-organization"
+                  title={record.organization || undefined}
+                  aria-hidden={!record.organization || undefined}
+                >
+                  {record.organization || "\u00a0"}
                 </p>
               )}
-              {!!record.resolvedTags?.length && (
+              {view === "cards" && !!record.resolvedTags?.length && (
                 <ul
                   className="record-chips directory-record-tags"
                   aria-label={`Tags for ${record.title}`}

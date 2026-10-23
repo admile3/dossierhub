@@ -6270,3 +6270,88 @@ body:has(.appearance-dialog[open]) {
 .academic-shell .working-panel-body .document-actions .attachment-more-actions {
   max-width: 100cqi;
 }
+
+/* Shared compact working-panel sections; content/actions remain module-owned. */
+.academic-shell .ui-panel-section {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-stack);
+}
+.academic-shell .ui-panel-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-inline);
+}
+.academic-shell .ui-panel-section-title {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-inline);
+}
+.academic-shell .ui-panel-section-title h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.academic-shell .ui-panel-section-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-inline);
+}
+.academic-shell .ui-panel-empty {
+  padding: var(--space-grid);
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  background: var(--secondary-surface);
+  display: grid;
+  gap: var(--space-tight);
+}
+.academic-shell .ui-panel-empty strong {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.academic-shell .ui-panel-reference {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-inline);
+}
+.academic-shell .ui-panel-reference svg {
+  flex-shrink: 0;
+  color: var(--primary);
+}
+.academic-shell .ui-panel-reference .reference-copy {
+  justify-self: start;
+  max-width: 100%;
+}
+.academic-shell .record-directory-list .directory-record-name {
+  min-height: 24px;
+}
+.academic-shell .record-directory-list .library-record-title {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.academic-shell .record-directory-list .directory-record-organization {
+  min-height: 1.4em;
+  line-height: 1.4;
+  margin: 0.2rem 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.academic-shell .ui-panel-reference:has(> .reference-copy) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.academic-shell .ui-panel-reference:has(> .reference-copy) > .flex {
+  flex: 1 1 14rem;
+}

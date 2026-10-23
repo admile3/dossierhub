@@ -13,6 +13,7 @@ import { uploadEvidence } from "./upload-files";
 import { CopyReferenceLink } from "@/features/references/copy-reference-link";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { type Attachment } from "@/schemas/attachment";
+import { PanelEmptyState } from "@/components/shared/panel-section";
 
 /** Soft breaks preserve exact names while preferring filename separators over letters. */
 function DocumentName({ value }: { value: string }) {
@@ -32,10 +33,13 @@ export function Attachments({
   targetId,
   onStateChange,
   hideUpload = false,
+  headingId,
 }: {
   recordId: string;
   targetId?: string;
   hideUpload?: boolean;
+  /** A coordinated editor may supply the one visible section heading. */
+  headingId?: string;
   onStateChange?: (state: { dirty: boolean; busy: boolean }) => void;
 }) {
   const [items, setItems] = useState<Attachment[]>([]);
@@ -201,19 +205,21 @@ export function Attachments({
   }
   return (
     <section
-      className="record-evidence ui-section-divider border-t"
+      className={`record-evidence${headingId ? "" : " ui-section-divider border-t"}`}
       style={{ borderColor: "var(--border)" }}
-      aria-labelledby="attachments-heading"
+      aria-labelledby={headingId ?? "attachments-heading"}
     >
-      <div className="record-evidence-heading">
-        <h3 id="attachments-heading" className="text-lg font-semibold">
-          <Paperclip size={24} aria-hidden="true" /> Supporting documents and
-          evidence
-        </h3>
-        <p className="muted-text text-sm">
-          PDF, DOCX, PPTX, PNG, and JPEG; maximum 25 MB per file.
-        </p>
-      </div>
+      {!headingId && (
+        <div className="record-evidence-heading">
+          <h3 id="attachments-heading" className="text-lg font-semibold">
+            <Paperclip size={24} aria-hidden="true" /> Supporting documents and
+            evidence
+          </h3>
+          <p className="muted-text text-sm">
+            PDF, DOCX, PPTX, PNG, and JPEG; maximum 25 MB per file.
+          </p>
+        </div>
+      )}
       <p className="sr-only">
         Private files for this record. Archiving a record preserves its
         attachments.
@@ -263,13 +269,30 @@ export function Attachments({
           opened.
         </p>
       )}
-      {!loading && !busy && !error && displayed.length === 0 && (
-        <p className="muted-text">
-          {cursor
-            ? "No visible attachments in this batch. Load more to continue."
-            : "No attachments in this loaded set. Upload supporting evidence to get started."}
-        </p>
-      )}
+      {!loading &&
+        !busy &&
+        !error &&
+        displayed.length === 0 &&
+        (headingId ? (
+          <PanelEmptyState
+            title={
+              cursor
+                ? "No visible attachments in this batch"
+                : "No attachments in this loaded set"
+            }
+            description={
+              cursor
+                ? "Load more attachments to continue."
+                : "Choose files above, then Save record to upload supporting evidence."
+            }
+          />
+        ) : (
+          <p className="muted-text">
+            {cursor
+              ? "No visible attachments in this batch. Load more to continue."
+              : "No attachments in this loaded set. Upload supporting evidence to get started."}
+          </p>
+        ))}
       <ul className="grid min-w-0 grid-cols-1 ui-inline" aria-busy={busy}>
         {displayed.map((item) => (
           <li
@@ -310,12 +333,13 @@ export function Attachments({
               {item.id === target?.id && (
                 <p className="muted-text text-sm">Linked supporting document</p>
               )}
+              {item.filename !== item.displayName && (
+                <p className="muted-text mt-1 text-sm break-words">
+                  <span className="font-medium">Original file: </span>
+                  <DocumentName value={item.filename} />
+                </p>
+              )}
               <p className="muted-text mt-1 text-sm break-words">
-                {item.filename !== item.displayName && (
-                  <>
-                    <DocumentName value={item.filename} /> ·{" "}
-                  </>
-                )}
                 {item.filename.split(".").at(-1)?.toUpperCase()} ·{" "}
                 {fileSize(item.size)} · Uploaded{" "}
                 <LocalTimestamp value={item.createdAt} compact />
