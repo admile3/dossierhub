@@ -1,7 +1,6 @@
 "use client";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { WorkingPanel } from "@/components/shared/workspace-frame";
-import { PanelSection } from "@/components/shared/panel-section";
 import {
   usePanelDraft,
   type DraftGuard,
@@ -92,7 +91,7 @@ export function TagEditor({
               className="button"
               disabled={session.busy}
             >
-              {session.busy ? "Saving…" : current ? "Save name" : "Create tag"}
+              {session.busy ? "Saving…" : current ? "Save" : "Create tag"}
             </button>
           </div>
         }
@@ -111,44 +110,53 @@ export function TagEditor({
             }
           }}
         >
-          <fieldset disabled={session.busy} className="grid ui-stack">
-            <PanelSection title="Tag information">
-              {current && (
+          <fieldset
+            disabled={session.busy}
+            className="grid ui-stack tag-editor-fields"
+          >
+            <div className="form-field">
+              <label htmlFor={`${id}-name`}>
+                {current ? "Rename tag" : "New tag name"}
+              </label>
+              <input
+                ref={input}
+                id={`${id}-name`}
+                value={session.draft.name}
+                maxLength={64}
+                required
+                onChange={(event) =>
+                  session.setDraft({ name: event.target.value })
+                }
+              />
+            </div>
+            <p className="muted-text text-sm">
+              {current
+                ? "Renaming preserves existing assignments."
+                : "An existing active tag with the same normalized name will be reused."}
+            </p>
+
+            {current && (
+              <div className="tag-editor-metadata">
                 <span
-                  className={`record-badge justify-self-start record-status-${current.status}`}
+                  className={`record-badge record-status-${current.status}`}
                 >
                   {current.status === "active" ? "Active" : "Archived"}
                 </span>
-              )}
-              <div className="form-field">
-                <label htmlFor={`${id}-name`}>
-                  {current ? "Rename tag" : "New tag name"}
-                </label>
-                <input
-                  ref={input}
-                  id={`${id}-name`}
-                  value={session.draft.name}
-                  maxLength={64}
-                  required
-                  onChange={(event) =>
-                    session.setDraft({ name: event.target.value })
-                  }
-                />
+                <dl>
+                  <div>
+                    <dt>Created</dt>
+                    <dd>
+                      <LocalTimestamp value={current.createdAt} compact />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Updated</dt>
+                    <dd>
+                      <LocalTimestamp value={current.updatedAt} compact />
+                    </dd>
+                  </div>
+                </dl>
               </div>
-              <p className="muted-text text-sm">
-                {current
-                  ? "Renaming preserves existing assignments."
-                  : "An existing active tag with the same normalized name will be reused."}
-              </p>
-            </PanelSection>
-            {current && (
-              <PanelSection title="Details">
-                <p className="muted-text text-sm">
-                  Created: <LocalTimestamp value={current.createdAt} compact />
-                  <br />
-                  Updated: <LocalTimestamp value={current.updatedAt} compact />
-                </p>
-              </PanelSection>
             )}
           </fieldset>
           {session.error && (

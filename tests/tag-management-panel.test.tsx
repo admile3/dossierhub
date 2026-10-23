@@ -65,7 +65,7 @@ it("creates/reuses a normalized name and retains its confirmed ID for subsequent
   fireEvent.change(screen.getByLabelText("Rename tag"), {
     target: { value: "Scholarship" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Save name" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() =>
     expect(
       fetcher.mock.calls.some(
@@ -219,7 +219,7 @@ it("treats failed refresh after confirmed save as saved, not a retryable write",
   fireEvent.change(screen.getByLabelText("Rename tag"), {
     target: { value: "Saved" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Save name" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await screen.findByText("Tag saved.");
   expect(
     within(screen.getByRole("region", { name: "Tag directory" })).getByRole(
@@ -242,12 +242,18 @@ it("guards archive with the existing draft and writes only registry status", asy
   fireEvent.change(screen.getByLabelText("Rename tag"), {
     target: { value: "Unsaved" },
   });
+  fireEvent.click(screen.getByLabelText("More actions for Research"));
   fireEvent.click(screen.getByRole("button", { name: "Archive Research" }));
   fireEvent.click(screen.getByRole("button", { name: "Keep Editing" }));
   expect(fetcher.mock.calls.some(([, options]) => options?.method)).toBe(false);
+  fireEvent.click(screen.getByLabelText("More actions for Research"));
   fireEvent.click(screen.getByRole("button", { name: "Archive Research" }));
   fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
-  await screen.findByRole("button", { name: "Restore Research" });
+  await screen.findByText("Archived");
+  fireEvent.click(screen.getByLabelText("More actions for Research"));
+  expect(
+    screen.getByRole("button", { name: "Restore Research" }),
+  ).toBeVisible();
   expect(
     fetcher.mock.calls
       .filter(([, options]) => options?.method)
@@ -273,4 +279,40 @@ it("delegates supported contextual navigation to the shared draft guard", async 
   fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
   expect(proceed).toHaveBeenCalledTimes(1);
   expect(screen.queryByLabelText("Rename tag")).not.toBeInTheDocument();
+});
+
+it("uses the shared secondary disclosure with Escape and focus restoration", async () => {
+  setup();
+  await screen.findByRole("button", { name: "Rename Research" });
+  const toggle = screen.getByLabelText("More actions for Research");
+  expect(toggle.closest("details")).not.toHaveAttribute("open");
+  fireEvent.click(toggle);
+  const archive = screen.getByRole("button", { name: "Archive Research" });
+  archive.focus();
+  fireEvent.keyDown(archive, { key: "Escape" });
+  expect(toggle.closest("details")).not.toHaveAttribute("open");
+  expect(toggle).toHaveFocus();
+  fireEvent.click(toggle);
+  expect(
+    screen.getByRole("button", { name: "Archive Research" }),
+  ).toBeVisible();
+  fireEvent.pointerDown(document.body);
+  expect(toggle.closest("details")).not.toHaveAttribute("open");
+});
+
+it("keeps the name primary and groups real status/timestamps without redundant headings", async () => {
+  setup();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Rename Research" }),
+  );
+  const panel = screen.getByRole("complementary", { name: "Edit tag" });
+  expect(within(panel).queryByText("Tag information")).not.toBeInTheDocument();
+  expect(within(panel).getByLabelText("Rename tag")).toHaveFocus();
+  expect(within(panel).getByText("Created")).toBeVisible();
+  expect(within(panel).getByText("Updated")).toBeVisible();
+  expect(within(panel).getByText("Active")).toBeVisible();
+  expect(within(panel).getByRole("button", { name: "Save" })).toBeEnabled();
+  expect(
+    within(panel).queryByRole("button", { name: "Save name" }),
+  ).not.toBeInTheDocument();
 });

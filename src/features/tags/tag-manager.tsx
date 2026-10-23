@@ -13,6 +13,7 @@ import type { DraftGuard } from "@/components/shared/use-panel-draft";
 import { useToast } from "@/components/shared/toast-provider";
 import { type GlobalTag, type TagPage } from "@/schemas/tag";
 import { TagEditor } from "./tag-editor";
+import { ActionMore } from "@/components/shared/action-more";
 
 export function TagManager() {
   const toast = useToast();
@@ -208,7 +209,7 @@ export function TagManager() {
             </Link>
           </PageHeader>
           <form
-            className="surface-card"
+            className="surface-card tag-search-toolbar"
             onSubmit={(event) => {
               event.preventDefault();
               if (q.trim() !== search) filter(q.trim(), status);
@@ -312,14 +313,22 @@ export function TagManager() {
                     >
                       Rename<span className="sr-only"> {tag.name}</span>
                     </button>
-                    <button
-                      className="button button-secondary"
-                      disabled={disabled}
-                      onClick={() => changeStatus(tag)}
-                    >
-                      {tag.status === "active" ? "Archive" : "Restore"}
-                      <span className="sr-only"> {tag.name}</span>
-                    </button>
+                    <ActionMore title={tag.name}>
+                      <button
+                        className="button button-secondary"
+                        disabled={disabled}
+                        onClick={(event) => {
+                          const disclosure =
+                            event.currentTarget.closest("details");
+                          disclosure?.removeAttribute("open");
+                          disclosure?.querySelector("summary")?.focus();
+                          changeStatus(tag);
+                        }}
+                      >
+                        {tag.status === "active" ? "Archive" : "Restore"}
+                        <span className="sr-only"> {tag.name}</span>
+                      </button>
+                    </ActionMore>
                   </div>
                 </li>
               ))}

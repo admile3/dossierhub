@@ -159,12 +159,15 @@ it("management supports rename, archive and restore without rewriting record ref
   fireEvent.change(screen.getByLabelText("Rename tag"), {
     target: { value: "Research" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Save name" }));
-  await screen.findByRole("button", { name: "Archive Research" });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await screen.findByRole("button", { name: "Rename Research" });
+  fireEvent.click(screen.getByLabelText("More actions for Research"));
   fireEvent.click(screen.getByRole("button", { name: "Archive Research" }));
-  await screen.findByRole("button", { name: "Restore Research" });
+  await screen.findByText("Archived");
+  fireEvent.click(screen.getByLabelText("More actions for Research"));
   fireEvent.click(screen.getByRole("button", { name: "Restore Research" }));
-  await screen.findByRole("button", { name: "Archive Research" });
+  await screen.findByRole("button", { name: "Rename Research" });
+  fireEvent.click(screen.getByLabelText("More actions for Research"));
   expect(
     fetcher.mock.calls
       .filter(([, options]) => options?.method === "PATCH")

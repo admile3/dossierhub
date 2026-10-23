@@ -6358,7 +6358,8 @@ body:has(.appearance-dialog[open]) {
 
 /* Registry directory uses the shared workspace/panel, not a separate layout. */
 .academic-shell .tag-management-list > li {
-  min-height: 64px;
+  min-height: 0;
+  padding: var(--space-tight) var(--space-inline);
 }
 .academic-shell .tag-directory-name {
   display: flex;
@@ -6399,4 +6400,49 @@ body:has(.appearance-dialog[open]) {
 }
 .academic-shell .tag-directory-name:hover {
   color: var(--primary);
+}
+
+/* Compact registry controls keep labels aligned above their native fields. */
+.academic-shell .tags-workspace .tag-management-list {
+  gap: var(--space-tight);
+}
+.academic-shell .tag-search-toolbar .module-toolbar-main {
+  align-items: end;
+}
+.academic-shell .tag-search-toolbar .module-toolbar-main > .form-field {
+  display: grid;
+  gap: var(--space-tight);
+}
+.academic-shell .tag-search-toolbar > p {
+  margin-top: var(--space-tight);
+}
+.academic-shell .tag-editor-fields > .muted-text {
+  margin: 0;
+}
+.academic-shell .tag-editor-metadata {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: var(--space-inline);
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-inline);
+}
+.academic-shell .tag-editor-metadata dl {
+  display: grid;
+  gap: var(--space-tight) var(--space-inline);
+  flex: 1 1 12rem;
+  min-width: 0;
+  margin: 0;
+}
+.academic-shell .tag-editor-metadata dl > div {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  gap: var(--space-tight);
+  font-size: 0.8125rem;
+}
+.academic-shell .tag-editor-metadata dt {
+  color: var(--muted);
+}
+.academic-shell .tag-editor-metadata dd {
+  margin: 0;
 }
