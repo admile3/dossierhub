@@ -186,13 +186,15 @@ it("shows real counts and task progress without automatically claiming fulfillme
 it("creates tasks and confirms deletion without losing the requirement", async () => {
   await setup();
   fireEvent.click(screen.getByRole("button", { name: "Add Task" }));
-  const dialog = screen.getByRole("dialog");
+  const dialog = screen.getByRole("complementary", { name: "Task details" });
   fireEvent.change(within(dialog).getByLabelText("Title"), {
     target: { value: "Submit article" },
   });
   fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
   await waitFor(() =>
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    expect(
+      screen.queryByRole("complementary", { name: "Task details" }),
+    ).not.toBeInTheDocument(),
   );
   expect(item.tasks).toHaveLength(2);
   const task = screen
@@ -292,7 +294,7 @@ it("filters loaded requirements, exposes honest continuation and keyboard tabs",
   expect(
     screen.queryByRole("tab", { name: "Timeline" }),
   ).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: /Draft article/ })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Draft article" })).toBeVisible();
 });
 it("does not fetch requirements without an active workspace and resets data on switching", async () => {
   state.workspace = { selected: null };
@@ -423,7 +425,9 @@ it("links records using the shared picker and stable IDs, then supports unlinkin
     within(picker).getByRole("button", { name: /Link Selected Record/ }),
   );
   await waitFor(() =>
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    expect(
+      screen.queryByRole("complementary", { name: "Task details" }),
+    ).not.toBeInTheDocument(),
   );
   expect(item.relatedRecords).toContainEqual({
     type: "academicRecord",
@@ -697,7 +701,9 @@ it("keeps Overview distinct from management filters and opens summary requiremen
 it("renders saved tasks consistently and edits through the compact disclosure", async () => {
   await setup();
   const row = screen.getByText("Draft article", { exact: true }).closest("li")!;
-  expect(within(row).getByText("Write the manuscript")).toBeVisible();
+  expect(
+    within(row).queryByText("Write the manuscript"),
+  ).not.toBeInTheDocument();
   expect(within(row).getByText(/Due December 1, 2026/)).toBeVisible();
   expect(
     within(row).getByText("Complete", { selector: ".record-badge" }),
@@ -709,7 +715,7 @@ it("renders saved tasks consistently and edits through the compact disclosure", 
   ).not.toHaveAttribute("open");
   fireEvent.click(within(row).getByLabelText("More actions for Draft article"));
   fireEvent.click(within(row).getByRole("button", { name: "Edit task" }));
-  const dialog = screen.getByRole("dialog");
+  const dialog = screen.getByRole("complementary", { name: "Task details" });
   expect(within(dialog).getByLabelText("Description")).toHaveValue(
     "Write the manuscript",
   );
@@ -750,7 +756,9 @@ it.each(["staged", "subsequent"])(
       );
     } else {
       fireEvent.click(screen.getByRole("button", { name: "Add Task" }));
-      const dialog = screen.getByRole("dialog");
+      const dialog = screen.getByRole("complementary", {
+        name: "Task details",
+      });
       fireEvent.change(within(dialog).getByLabelText("Title"), {
         target: { value: "Prepare evidence" },
       });
@@ -767,8 +775,8 @@ it.each(["staged", "subsequent"])(
     const title = await screen.findByText("Prepare evidence", { exact: true });
     const row = title.closest(".shared-task-row")!;
     expect(
-      within(row as HTMLElement).getByText("Review manuscript notes"),
-    ).toBeVisible();
+      within(row as HTMLElement).queryByText("Review manuscript notes"),
+    ).not.toBeInTheDocument();
     expect(
       within(row as HTMLElement).getByText(/Due December 15, 2026/),
     ).toBeVisible();
@@ -787,3 +795,186 @@ it.each(["staged", "subsequent"])(
     });
   },
 );
+
+it("opens a task title in the same panel and returns without refetching, restoring focus", async () => {
+  await setup();
+  const reads = () =>
+    fetcher.mock.calls.filter(
+      ([url, options]) =>
+        url.endsWith(`/requirements/${rid}`) && !options?.method,
+    ).length;
+  const before = reads();
+  const title = screen.getByRole("button", { name: "Draft article" });
+  title.focus();
+  fireEvent.click(title);
+  const task = screen.getByRole("complementary", { name: "Task details" });
+  expect(screen.getAllByRole("complementary")).toHaveLength(1);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(within(task).getByLabelText("Description")).toHaveValue(
+    "Write the manuscript",
+  );
+  fireEvent.click(
+    within(task).getByRole("button", { name: "Back to requirement" }),
+  );
+  await screen.findByRole("complementary", { name: item.title });
+  expect(screen.getByRole("button", { name: "Draft article" })).toHaveFocus();
+  expect(reads()).toBe(before);
+});
+
+it("guards nested task Back, requirement switching and panel Close", async () => {
+  await setup();
+  fireEvent.click(screen.getByRole("button", { name: "Draft article" }));
+  fireEvent.change(screen.getByLabelText("Description"), {
+    target: { value: "Unsaved academic notes" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Back to requirement" }));
+  fireEvent.click(screen.getByRole("button", { name: "Keep Editing" }));
+  expect(screen.getByLabelText("Description")).toHaveValue(
+    "Unsaved academic notes",
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: /Publish three articles/ }),
+  );
+  expect(
+    screen.getByRole("heading", { name: "Discard changes?" }),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Keep Editing" }));
+  fireEvent.click(screen.getByRole("button", { name: "Close working panel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
+  expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+  expect(item.tasks[0].description).toBe("Write the manuscript");
+  expect(
+    fetcher.mock.calls.filter(([, options]) => options?.method === "PATCH"),
+  ).toHaveLength(0);
+});
+
+it("updates parent progress after task editing and keeps fulfillment explicit", async () => {
+  await setup();
+  fireEvent.click(screen.getByRole("button", { name: "Draft article" }));
+  fireEvent.change(screen.getByLabelText("Task status"), {
+    target: { value: "in_progress" },
+  });
+  fireEvent.change(screen.getByLabelText("Priority"), {
+    target: { value: "high" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  const parent = await screen.findByRole("complementary", { name: item.title });
+  expect(item.tasks[0]).toMatchObject({
+    status: "in_progress",
+    priority: "high",
+  });
+  expect(item.status).toBe("not_started");
+  expect(
+    within(parent).getByRole("progressbar", { name: "Task completion" }),
+  ).toHaveAttribute("value", "0");
+  expect(within(parent).getByText("High priority")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Draft article" })).toHaveFocus();
+});
+
+it("preserves a failed task draft, prevents duplicate saves and blocks Back while saving", async () => {
+  await setup();
+  fireEvent.click(screen.getByRole("button", { name: "Draft article" }));
+  fireEvent.change(screen.getByLabelText("Title"), {
+    target: { value: "Retained task" },
+  });
+  fetcher.mockRejectedValueOnce(Error("Task write unavailable"));
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  await screen.findByText("Task write unavailable");
+  expect(screen.getByLabelText("Title")).toHaveValue("Retained task");
+  let finish!: () => void;
+  fetcher.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = () => resolve(response({ id: rid }));
+      }),
+  );
+  const save = screen.getByRole("button", { name: "Save changes" });
+  fireEvent.click(save);
+  fireEvent.click(save);
+  expect(
+    screen.getByRole("button", { name: "Back to requirement" }),
+  ).toBeDisabled();
+  expect(
+    screen.getByRole("button", { name: "Close working panel" }),
+  ).toBeDisabled();
+  expect(
+    fetcher.mock.calls.filter(([, options]) => options?.method === "PATCH"),
+  ).toHaveLength(2);
+  finish();
+  await screen.findByRole("complementary", { name: item.title });
+});
+
+it("opens Tasks directory titles directly in the task editor with authorized parent context", async () => {
+  render(<WorkspaceRequirements workspaceId={wid} workspaceType="tenure" />);
+  await screen.findByRole("button", { name: /Publish three articles/ });
+  fireEvent.click(screen.getByRole("tab", { name: "Tasks" }));
+  fireEvent.click(screen.getByRole("button", { name: "Draft article" }));
+  const task = await screen.findByRole("complementary", {
+    name: "Task details",
+  });
+  expect(within(task).getByLabelText("Description")).toHaveValue(
+    "Write the manuscript",
+  );
+  fireEvent.click(
+    within(task).getByRole("button", { name: "Back to requirement" }),
+  );
+  await screen.findByRole("complementary", { name: item.title });
+});
+
+it("keeps archived task notes viewable without exposing mutation controls", async () => {
+  item.archived = true;
+  render(<WorkspaceRequirements workspaceId={wid} workspaceType="tenure" />);
+  await screen.findByText("No upcoming deadlines in loaded requirements.");
+  fireEvent.click(screen.getByRole("tab", { name: "Requirements" }));
+  fireEvent.change(screen.getByLabelText("Visibility"), {
+    target: { value: "archived" },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: /Publish three articles/ }),
+  );
+  await screen.findByRole("complementary", { name: item.title });
+  fireEvent.click(screen.getByRole("button", { name: "Draft article" }));
+  const editor = screen.getByRole("complementary", { name: "Task details" });
+  expect(within(editor).getByLabelText("Description")).toHaveValue(
+    "Write the manuscript",
+  );
+  expect(within(editor).getByLabelText("Title")).toBeDisabled();
+  expect(
+    within(editor).queryByRole("button", { name: "Save changes" }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(
+    within(editor).getByRole("button", { name: "Back to requirement" }),
+  );
+  expect(
+    screen.getByRole("button", { name: "Reopen Draft article" }),
+  ).toBeDisabled();
+  expect(
+    fetcher.mock.calls.filter(([, options]) => options?.method === "PATCH"),
+  ).toHaveLength(0);
+});
+
+it("keeps Tasks directory completion and confirmed deletion bound to the selected parent", async () => {
+  render(<WorkspaceRequirements workspaceId={wid} workspaceType="tenure" />);
+  await screen.findByRole("button", { name: /Publish three articles/ });
+  fireEvent.click(screen.getByRole("tab", { name: "Tasks" }));
+  const main = document.querySelector(".requirements-main") as HTMLElement;
+  fireEvent.click(
+    within(main).getByRole("button", { name: "Reopen Draft article" }),
+  );
+  await waitFor(() => expect(item.tasks[0].status).toBe("not_started"));
+  await screen.findByRole("complementary", { name: item.title });
+  fireEvent.click(
+    within(main).getByLabelText("More actions for Draft article"),
+  );
+  fireEvent.click(within(main).getByRole("button", { name: "Delete" }));
+  expect(item.tasks).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: "Delete Task" }));
+  await waitFor(() => expect(item.tasks).toHaveLength(0));
+  const writes = fetcher.mock.calls.filter(
+    ([, options]) => options?.method === "PATCH",
+  );
+  expect(writes.every(([url]) => url.endsWith(`/requirements/${rid}`))).toBe(
+    true,
+  );
+  expect(item.status).toBe("not_started");
+});

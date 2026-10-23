@@ -185,6 +185,7 @@ export function WorkingPanel({
   onAfterClose,
   autoFocus = true,
   closeDisabled = false,
+  backAction,
 }: {
   title: string;
   eyebrow?: string;
@@ -194,6 +195,7 @@ export function WorkingPanel({
   onAfterClose: () => void;
   autoFocus?: boolean;
   closeDisabled?: boolean;
+  backAction?: ReactNode;
 }) {
   const id = useId(),
     heading = useRef<HTMLHeadingElement>(null);
@@ -211,6 +213,7 @@ export function WorkingPanel({
   return (
     <aside className="ui-working-panel" aria-labelledby={id}>
       <header>
+        {backAction}
         {eyebrow && <p className="ui-eyebrow">{eyebrow}</p>}
         <div className="ui-panel-title">
           <h2 id={id} ref={heading} tabIndex={-1}>

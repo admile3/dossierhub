@@ -1,75 +1,81 @@
-import { CheckCircle2, Circle, ChevronRight } from "lucide-react";
+import { CheckCircle2, Circle } from "lucide-react";
 import type { ReactNode } from "react";
 
 /** Presentation only: callers own completion, navigation and permitted actions. */
 export function TaskRow({
   title,
-  description,
   metadata,
   complete,
   disabled,
+  completionDisabled,
   onToggle,
   onOpen,
   status,
   actions,
+  priority,
+  id,
 }: {
   title: string;
-  description?: string;
   metadata?: string;
   complete: boolean;
   disabled?: boolean;
+  completionDisabled?: boolean;
   onToggle?: () => void;
   onOpen?: () => void;
   status: ReactNode;
   actions?: ReactNode;
+  priority: ReactNode;
+  id?: string;
 }) {
   const Icon = complete ? CheckCircle2 : Circle;
-  const content = (
-    <>
-      <strong>{title}</strong>
-      {metadata && <small>{metadata}</small>}
-      {description && <p>{description}</p>}
-    </>
-  );
   return (
-    <div className="shared-task-row">
+    <div className="shared-task-row" id={id}>
       {onToggle ? (
         <button
+          type="button"
           className="workspace-icon-button"
           aria-pressed={complete}
           aria-label={`${complete ? "Reopen" : "Complete"} ${title}`}
-          disabled={disabled}
+          disabled={disabled || completionDisabled}
           onClick={onToggle}
         >
           <Icon
             size={22}
             aria-hidden="true"
-            className={complete ? "requirement-complete" : "muted-text"}
+            className={complete ? "shared-task-complete" : "muted-text"}
           />
         </button>
       ) : (
         <Icon
           size={22}
           aria-hidden="true"
-          className={complete ? "requirement-complete" : "muted-text"}
+          className={complete ? "shared-task-complete" : "muted-text"}
         />
       )}
-      {onOpen ? (
-        <button
-          className="shared-task-copy"
-          disabled={disabled}
-          onClick={onOpen}
-        >
-          {content}
-        </button>
-      ) : (
-        <div className="shared-task-copy">{content}</div>
-      )}
-      <div className="shared-task-state">
-        {status}
-        {actions}
-        {onOpen && <ChevronRight size={18} aria-hidden="true" />}
+      <div className="shared-task-copy">
+        {onOpen ? (
+          <button
+            type="button"
+            className="shared-task-title"
+            disabled={disabled}
+            onClick={onOpen}
+            aria-label={title}
+          >
+            <strong>{title}</strong>
+            {metadata && <small>{metadata}</small>}
+          </button>
+        ) : (
+          <div>
+            <strong>{title}</strong>
+            {metadata && <small>{metadata}</small>}
+          </div>
+        )}
+        <div className="shared-task-badges">
+          {priority}
+          {status}
+        </div>
       </div>
+      {actions && <div className="shared-task-actions">{actions}</div>}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { ArrowLeft } from "lucide-react";
 import { WorkingPanel } from "@/components/shared/workspace-frame";
 import {
   usePanelDraft,
@@ -24,16 +25,20 @@ export function RequirementEditor({
   initial,
   task = false,
   creating = false,
+  readOnly = false,
   areas,
   initialTags = [],
   initialRecords = [],
   onSave,
   onClose,
   onGuard,
+  onDismiss,
+  onAfterClose,
 }: {
   initial: RequirementInput | TaskInput;
   task?: boolean;
   creating?: boolean;
+  readOnly?: boolean;
   areas: string[];
   initialTags?: TagLabel[];
   initialRecords?: ReferenceResolution[];
@@ -43,6 +48,8 @@ export function RequirementEditor({
     creationId?: string,
   ) => Promise<void>;
   onClose: () => void;
+  onDismiss?: () => void;
+  onAfterClose?: () => void;
   onGuard?: (guard: DraftGuard | null) => void;
 }) {
   const id = useId(),
@@ -139,9 +146,11 @@ export function RequirementEditor({
       >
         Cancel
       </button>
-      <button type="submit" className="button" form={id} disabled={busy}>
-        {busy ? "Saving…" : creating ? "Create Requirement" : "Save changes"}
-      </button>
+      {!readOnly && (
+        <button type="submit" className="button" form={id} disabled={busy}>
+          {busy ? "Saving…" : creating ? "Create Requirement" : "Save changes"}
+        </button>
+      )}
     </>
   );
   const form = (
@@ -151,7 +160,7 @@ export function RequirementEditor({
       aria-busy={busy}
       onSubmit={(event) => {
         event.preventDefault();
-        void session.submit();
+        if (!readOnly) void session.submit();
       }}
     >
       {error && (
@@ -159,7 +168,13 @@ export function RequirementEditor({
           {error}
         </p>
       )}
-      <fieldset disabled={busy} className="ui-stack">
+      {readOnly && (
+        <p className="muted-text">
+          Archived requirement: task details are read-only. Restore the
+          requirement to make changes.
+        </p>
+      )}
+      <fieldset disabled={busy || readOnly} className="ui-stack">
         <label className="form-field">
           <span>Title</span>
           <input
@@ -394,34 +409,35 @@ export function RequirementEditor({
   );
   return (
     <>
-      {task ? (
-        <RecordModal
-          titleId={`${id}-title`}
-          eyebrow="REQUIREMENT TASK"
-          closeLabel="Close editor"
-          className="requirements-editor-modal"
-          onRequestClose={() => session.requestLeave()}
-          onAfterClose={() => {}}
-          message=""
-          footer={footer}
-        >
-          <h2 id={`${id}-title`} className="record-title">
-            Task details
-          </h2>
-          {form}
-        </RecordModal>
-      ) : (
-        <WorkingPanel
-          title={creating ? "New requirement" : "Edit requirement"}
-          eyebrow="REQUIREMENT"
-          onClose={() => session.requestLeave()}
-          onAfterClose={() => {}}
-          closeDisabled={busy}
-          footer={footer}
-        >
-          <div className="requirement-panel-content">{form}</div>
-        </WorkingPanel>
-      )}
+      <WorkingPanel
+        title={
+          task
+            ? "Task details"
+            : creating
+              ? "New requirement"
+              : "Edit requirement"
+        }
+        eyebrow={task ? "REQUIREMENT TASK" : "REQUIREMENT"}
+        backAction={
+          task && (
+            <button
+              type="button"
+              className="button button-text panel-back"
+              disabled={busy}
+              onClick={() => session.requestLeave()}
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+              Back to requirement
+            </button>
+          )
+        }
+        onClose={() => session.requestLeave(onDismiss ?? onClose)}
+        onAfterClose={onAfterClose ?? (() => {})}
+        closeDisabled={busy}
+        footer={footer}
+      >
+        <div className="requirement-panel-content">{form}</div>
+      </WorkingPanel>
       {confirmation && (
         <RecordModal
           titleId="app-confirmation-title"

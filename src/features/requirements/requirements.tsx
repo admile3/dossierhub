@@ -228,6 +228,8 @@ export function WorkspaceRequirements({
     mounted = useRef(true),
     origin = useRef<HTMLElement | null>(null);
   const preview = useRef<RecordPreviewHandle>(null);
+  const [returningTask, setReturningTask] = useState(false);
+  const taskReturn = useRef<{ id?: string; scroll: number } | null>(null);
   const panelOrigin = useRef<HTMLElement | null>(null),
     addButton = useRef<HTMLButtonElement>(null),
     restorePanelFocus = useRef(false);
@@ -285,12 +287,38 @@ export function WorkspaceRequirements({
   }
   function showEditor(next: NonNullable<typeof editor>) {
     const proceed = () => {
+      restorePanelFocus.current = false;
+      setReturningTask(next.kind === "task");
+      if (next.kind === "task")
+        taskReturn.current = {
+          id: next.taskId,
+          scroll:
+            (
+              document.activeElement?.closest(
+                ".working-panel-body",
+              ) as HTMLElement | null
+            )?.scrollTop ?? 0,
+        };
+      else taskReturn.current = null;
       setEditor(next);
       setEditorVersion((old) => old + 1);
     };
     if (editorGuard.current) editorGuard.current(proceed);
     else proceed();
   }
+  useEffect(() => {
+    if (editor || busy || !selected || !taskReturn.current) return;
+    const target = taskReturn.current;
+    taskReturn.current = null;
+    const title = target.id
+      ? document
+          .getElementById(`task-${target.id}`)
+          ?.querySelector<HTMLButtonElement>(".shared-task-title")
+      : document.getElementById("requirement-add-task");
+    const body = title?.closest(".working-panel-body");
+    if (body) body.scrollTop = target.scroll;
+    title?.focus({ preventScroll: true });
+  }, [editor, selected, busy]);
   function open(id: string) {
     const proceed = () => {
       setEditor(null);
@@ -301,6 +329,8 @@ export function WorkspaceRequirements({
   }
   async function readOpen(id: string) {
     if (operation.current) return;
+    taskReturn.current = null;
+    setReturningTask(false);
     const current = ++sequence.current;
     panelOrigin.current = document.activeElement as HTMLElement;
     restorePanelFocus.current = false;
@@ -311,6 +341,7 @@ export function WorkspaceRequirements({
       const item = await workspaceRequest<Requirement>(`${base}/${id}`);
       if (mounted.current && current === sequence.current) {
         setSelected(item);
+        return item;
       }
     } catch (error) {
       if (mounted.current && current === sequence.current)
@@ -324,23 +355,23 @@ export function WorkspaceRequirements({
         setDetailLoading(false);
     }
   }
-  async function mutate(change: Record<string, unknown>) {
-    if (!selected || operation.current)
+  async function mutate(change: Record<string, unknown>, target = selected) {
+    if (!target || operation.current)
       throw Error("Please wait for the current operation.");
     operation.current = true;
     setBusy(true);
     setError("");
     try {
       await workspaceRequest(
-        `${base}/${selected.id}`,
-        workspaceMutation({ ...change, revision: selected.revision }),
+        `${base}/${target.id}`,
+        workspaceMutation({ ...change, revision: target.revision }),
       );
       // A committed write followed by a failed read must not be reported as an unsaved write.
       setEditor(null);
       setPicker(false);
       try {
         const item = await workspaceRequest<Requirement>(
-          `${base}/${selected.id}`,
+          `${base}/${target.id}`,
         );
         if (mounted.current) {
           setSelected(item);
@@ -368,9 +399,9 @@ export function WorkspaceRequirements({
       if (mounted.current) setBusy(false);
     }
   }
-  async function action(change: Record<string, unknown>) {
+  async function action(change: Record<string, unknown>, target?: Requirement) {
     try {
-      await mutate(change);
+      await mutate(change, target);
     } catch (error) {
       setError(
         error instanceof Error
@@ -378,6 +409,56 @@ export function WorkspaceRequirements({
           : "Unable to update requirement.",
       );
     }
+  }
+  function directoryTask(
+    requirementId: string,
+    taskId: string,
+    intent: "edit" | "toggle" | "delete",
+  ) {
+    const proceed = async () => {
+      if (operation.current) return;
+      setEditor(null);
+      const target =
+        selected?.id === requirementId
+          ? selected
+          : await readOpen(requirementId);
+      const task = target?.tasks.find((item) => item.id === taskId);
+      if (!target || !task || (target.archived && intent !== "edit")) return;
+      const input: TaskInput = {
+        title: task.title,
+        description: task.description,
+        status: task.status,
+        priority: task.priority,
+        dueDate: task.dueDate,
+      };
+      if (intent === "edit") {
+        taskReturn.current = { id: task.id, scroll: 0 };
+        restorePanelFocus.current = false;
+        setReturningTask(true);
+        setEditor({ kind: "task", taskId: task.id, initial: input });
+        setEditorVersion((old) => old + 1);
+      } else if (intent === "toggle") {
+        await action(
+          {
+            action: "task-save",
+            taskId: task.id,
+            fields: {
+              ...input,
+              status: task.status === "complete" ? "not_started" : "complete",
+            },
+          },
+          target,
+        );
+      } else
+        confirm(
+          "Delete task?",
+          `Remove '${task.title}'? Its previous revisions remain in requirement history.`,
+          "Delete Task",
+          () => void action({ action: "task-delete", taskId: task.id }, target),
+        );
+    };
+    if (editorGuard.current) editorGuard.current(() => void proceed());
+    else void proceed();
   }
   function confirm(
     title: string,
@@ -438,6 +519,7 @@ export function WorkspaceRequirements({
   const closeDetail = () => {
     if (operation.current) return;
     restorePanelFocus.current = true;
+    taskReturn.current = null;
     ++sequence.current;
     setSelected(null);
     setDetailLoading(false);
@@ -462,6 +544,7 @@ export function WorkspaceRequirements({
   ) : selected ? (
     <WorkingPanel
       key={selected.id}
+      autoFocus={!returningTask}
       title={selected.title}
       eyebrow="REQUIREMENT"
       closeDisabled={busy}
@@ -570,6 +653,7 @@ export function WorkspaceRequirements({
           <div className="requirements-section-heading">
             <h3>Tasks ({selected.tasks.length})</h3>
             <button
+              id="requirement-add-task"
               className="button button-secondary"
               disabled={
                 busy || selected.archived || selected.tasks.length >= 100
@@ -584,10 +668,41 @@ export function WorkspaceRequirements({
               <li key={task.id}>
                 <TaskRow
                   title={task.title}
-                  description={task.description}
-                  metadata={`${priorities[task.priority]} priority${task.dueDate ? ` · Due ${readableDate(task.dueDate)}` : ""}`}
+                  id={`task-${task.id}`}
+                  priority={
+                    <Badge
+                      tone={task.priority === "high" ? "danger" : "neutral"}
+                    >
+                      <span
+                        className={
+                          task.priority === "low" ? "muted-text" : undefined
+                        }
+                      >
+                        {priorities[task.priority]} priority
+                      </span>
+                    </Badge>
+                  }
+                  onOpen={() =>
+                    showEditor({
+                      kind: "task",
+                      taskId: task.id,
+                      initial: {
+                        title: task.title,
+                        description: task.description,
+                        status: task.status,
+                        priority: task.priority,
+                        dueDate: task.dueDate,
+                      },
+                    })
+                  }
+                  metadata={
+                    task.dueDate
+                      ? `Due ${readableDate(task.dueDate)}`
+                      : undefined
+                  }
                   complete={task.status === "complete"}
-                  disabled={busy || selected.archived}
+                  disabled={busy}
+                  completionDisabled={selected.archived}
                   onToggle={() =>
                     void action({
                       action: "task-save",
@@ -783,9 +898,19 @@ export function WorkspaceRequirements({
         editorGuard.current = guard;
       }}
       task={editor.kind === "task"}
+      readOnly={editor.kind === "task" && selected?.archived}
       areas={areas}
       initialTags={selected?.resolvedTags}
       onClose={() => setEditor(null)}
+      onDismiss={
+        editor.kind === "task"
+          ? () => {
+              setEditor(null);
+              closeDetail();
+            }
+          : undefined
+      }
+      onAfterClose={editor.kind === "task" ? restoreOrigin : undefined}
       onSave={async (value, initialTasks, creationId) => {
         if (editor.kind === "task")
           return mutate({
@@ -823,10 +948,7 @@ export function WorkspaceRequirements({
   return (
     <>
       <div className="requirements-workspace">
-        <WorkspaceFrame
-          panel={editor?.kind === "requirement" ? editorPanel : panel}
-          resizable
-        >
+        <WorkspaceFrame panel={editorPanel ?? panel} resizable>
           <div className="requirements-main">
             <RequirementsHeader
               action={
@@ -1037,11 +1159,65 @@ export function WorkspaceRequirements({
                             <TaskRow
                               key={`${item.id}-${task.id}`}
                               title={task.title}
-                              description={task.description}
-                              metadata={`${item.title} · ${priorities[task.priority]} priority${task.dueDate ? ` · Due ${readableDate(task.dueDate)}` : ""}`}
+                              priority={
+                                <Badge
+                                  tone={
+                                    task.priority === "high"
+                                      ? "danger"
+                                      : "neutral"
+                                  }
+                                >
+                                  <span
+                                    className={
+                                      task.priority === "low"
+                                        ? "muted-text"
+                                        : undefined
+                                    }
+                                  >
+                                    {priorities[task.priority]} priority
+                                  </span>
+                                </Badge>
+                              }
+                              metadata={`${item.title}${task.dueDate ? ` · Due ${readableDate(task.dueDate)}` : ""}`}
                               complete={task.status === "complete"}
                               disabled={busy}
-                              onOpen={() => void open(item.id)}
+                              onOpen={() =>
+                                directoryTask(item.id, task.id, "edit")
+                              }
+                              onToggle={
+                                item.archived
+                                  ? undefined
+                                  : () =>
+                                      directoryTask(item.id, task.id, "toggle")
+                              }
+                              actions={
+                                !item.archived && (
+                                  <ActionMore title={task.title}>
+                                    <button
+                                      className="button button-secondary"
+                                      disabled={busy}
+                                      onClick={() =>
+                                        directoryTask(item.id, task.id, "edit")
+                                      }
+                                    >
+                                      Edit task
+                                    </button>
+                                    <button
+                                      className="button button-secondary"
+                                      disabled={busy}
+                                      onClick={() =>
+                                        directoryTask(
+                                          item.id,
+                                          task.id,
+                                          "delete",
+                                        )
+                                      }
+                                    >
+                                      Delete
+                                    </button>
+                                  </ActionMore>
+                                )
+                              }
                               status={
                                 <Badge
                                   tone={
@@ -1138,7 +1314,6 @@ export function WorkspaceRequirements({
           </div>
         </WorkspaceFrame>
       </div>
-      {editor?.kind === "task" && editorPanel}
       {picker && selected && (
         <RecordModal
           titleId="calendar-record-picker-heading"

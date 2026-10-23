@@ -1,5 +1,6 @@
 "use client";
 import {
+  useEffect,
   useId,
   useRef,
   useState,
@@ -20,6 +21,10 @@ import {
 } from "lucide-react";
 import { SidebarItem } from "@/components/shared/sidebar-item";
 import { destinations } from "@/components/shared/navigation";
+import { TaskRow } from "@/components/shared/task-row";
+import { ActionMore } from "@/components/shared/action-more";
+import { SampleTaskEditor, type SampleTask } from "./task-example";
+import { requestPanelNavigation } from "@/components/shared/use-panel-draft";
 import { DraftExample } from "./draft-example";
 import { AuthenticatedShell } from "@/components/shared/authenticated-shell";
 import { PageHeader } from "@/components/shared/page-header";
@@ -151,6 +156,55 @@ export function DesignSystem() {
   >("ready");
   const [example, setExample] = useState("requirement");
   const [reviewChecks, setReviewChecks] = useState([true, false]);
+  const [editingTask, setEditingTask] = useState<number | null>(null);
+  const [returningSampleTask, setReturningSampleTask] = useState(false);
+  const [taskEdits, setTaskEdits] = useState<
+    Partial<Record<number, SampleTask>>
+  >({});
+  const localTasks: SampleTask[] = [
+    "Draft manuscript for Article 1",
+    "Submit Article 1 to journal",
+    "Publish Article 1",
+  ].map((title, index) => ({
+    title,
+    description: "Local sample notes; never saved to Firebase.",
+    date: ["2026-09-15", "2026-10-30", "2026-12-15"][index],
+    priority: index === 0 ? "high" : index === 1 ? "normal" : "low",
+    status: index === 2 ? "not_started" : "in_progress",
+    ...taskEdits[index],
+    complete: index === 0 ? checked : reviewChecks[index - 1],
+  }));
+  function toggleSampleTask(index: number, complete: boolean) {
+    if (index === 0) setChecked(complete);
+    else
+      setReviewChecks((old) =>
+        old.map((value, i) => (i === index - 1 ? complete : value)),
+      );
+  }
+  function openSampleTask(index: number) {
+    const proceed = () => {
+      sampleTaskReturn.current = index;
+      setReturningSampleTask(true);
+      setEditingTask(index);
+    };
+    if (requestPanelNavigation(proceed)) proceed();
+  }
+
+  const [completedOpen, setCompletedOpen] = useState(false);
+  const sampleTaskReturn = useRef<number | null>(null);
+  useEffect(() => {
+    if (editingTask !== null || sampleTaskReturn.current === null) return;
+    const target = sampleTaskReturn.current;
+    if ((target === 0 ? checked : reviewChecks[target - 1]) && !completedOpen) {
+      setCompletedOpen(true);
+      return;
+    }
+    document
+      .getElementById(`sample-task-${target}`)
+      ?.querySelector<HTMLButtonElement>(".shared-task-title")
+      ?.focus({ preventScroll: true });
+    sampleTaskReturn.current = null;
+  }, [editingTask, completedOpen, checked, reviewChecks]);
   const completed = Number(checked) + reviewChecks.filter(Boolean).length;
   const completion = Math.round((completed / 3) * 100);
   const [modal, setModal] = useState(false),
@@ -191,215 +245,261 @@ export function DesignSystem() {
     });
   }
   function openPanel(itemId = selected, kind = "record") {
-    restorePanelFocus.current = false;
-    panelOrigin.current = document.activeElement as HTMLElement;
-    setExample(kind);
-    setSelected(itemId);
-    setPanelChoice(true);
+    const proceed = () => {
+      restorePanelFocus.current = false;
+      sampleTaskReturn.current = null;
+      setReturningSampleTask(false);
+      setEditingTask(null);
+      panelOrigin.current = document.activeElement as HTMLElement;
+      setExample(kind);
+      setSelected(itemId);
+      setPanelChoice(true);
+    };
+    if (requestPanelNavigation(proceed)) proceed();
   }
   function closePanel() {
-    restorePanelFocus.current = true;
-    setPanelChoice(false);
+    const proceed = () => {
+      restorePanelFocus.current = true;
+      setEditingTask(null);
+      setPanelChoice(false);
+    };
+    if (requestPanelNavigation(proceed)) proceed();
   }
   const workingPanel = panel ? (
-    <WorkingPanel
-      key={selected}
-      title={
-        example === "requirement"
-          ? "Publish three peer-reviewed articles"
-          : selectedItem.title
-      }
-      eyebrow={
-        example === "requirement"
-          ? "REQUIREMENT · LOCAL SAMPLE"
-          : "SAMPLE RECORD"
-      }
-      autoFocus={panelChoice === true}
-      onClose={closePanel}
-      onAfterClose={() => {
-        if (restorePanelFocus.current) {
-          if (panelOrigin.current?.isConnected) panelOrigin.current.focus();
-          else panelTrigger.current?.focus();
+    editingTask !== null ? (
+      <SampleTaskEditor
+        key={editingTask}
+        initial={localTasks[editingTask]}
+        onClose={() => setEditingTask(null)}
+        onDismiss={() => {
+          restorePanelFocus.current = true;
+          setEditingTask(null);
+          setPanelChoice(false);
+        }}
+        onSave={(value) => {
+          setTaskEdits((old) => ({ ...old, [editingTask]: value }));
+          toggleSampleTask(editingTask, value.complete);
+          setEditingTask(null);
+        }}
+      />
+    ) : (
+      <WorkingPanel
+        key={selected}
+        title={
+          example === "requirement"
+            ? "Publish three peer-reviewed articles"
+            : selectedItem.title
         }
-      }}
-      footer={
-        <>
-          <button className="button button-secondary" onClick={closePanel}>
-            Close sample panel
-          </button>
-          <button
-            className="button"
-            onClick={() => {
-              modalTrigger.current = document.activeElement as HTMLElement;
-              setModal(true);
-            }}
-          >
-            Inspect sample notes
-          </button>
-        </>
-      }
-    >
-      <div className="showcase-stack">
-        <div className="showcase-inline">
-          {example === "requirement" ? (
-            <>
-              <Badge tone="info">In Progress</Badge>
-              <Badge>Research &amp; Creative Activity</Badge>
-              <Badge tone="danger">High Priority</Badge>
-            </>
-          ) : (
-            <>
-              <RecordCategoryBadge category={selectedItem.category} />
-              <RecordStatusBadge status={selectedItem.status} />
-            </>
-          )}
-        </div>
-        <section>
-          <h3>
-            {example === "requirement" ? "Description" : "Academic context"}
-          </h3>
-          <p className="muted-text">
-            {example === "requirement"
-              ? "Publish three peer-reviewed journal articles during the review period. Demonstrate sustained, high-quality scholarly work in your discipline. This is a local sample, not an institutional requirement."
-              : selectedItem.category === "publication"
-                ? "A local example of a peer-reviewed contribution, organized for academic review and evidence collection."
-                : selectedItem.category === "service"
-                  ? "A local example of committee service and academic leadership, retained alongside related contributions."
-                  : "An archived sample contribution, preserved for historical review rather than removed from the library."}
-          </p>
-        </section>
-        <section>
-          <h3>Sample task progress</h3>
-          <ProgressIndicator
-            value={completion}
-            label="Panel sample progress"
-            tone="success"
-          />
-          <p className="muted-text text-sm">
-            {completed} of 3 local checklist tasks complete. This does not imply
-            academic fulfillment.
-          </p>
-        </section>
-        <section>
-          <h3>Tasks (3)</h3>
-          {(() => {
-            const tasks = [
-              {
-                title: "Draft manuscript for Article 1",
-                done: checked,
-                date: "2026-09-15",
-                status: "In Progress",
-                toggle: () => setChecked(!checked),
-              },
-              ...["Submit Article 1 to journal", "Publish Article 1"].map(
-                (title, index) => ({
-                  title,
-                  done: reviewChecks[index],
-                  date: index ? "2026-12-15" : "2026-10-30",
-                  status: index ? "Not Started" : "In Progress",
-                  toggle: () =>
-                    setReviewChecks((old) =>
-                      old.map((value, i) => (i === index ? !value : value)),
-                    ),
-                }),
-              ),
-            ];
-            const row = (task: (typeof tasks)[number]) => (
-              <div className="showcase-task-row" key={task.title}>
-                <button
-                  type="button"
-                  className="showcase-task-toggle"
-                  role="checkbox"
-                  aria-checked={task.done}
-                  aria-label={task.title}
-                  onClick={task.toggle}
-                >
-                  {task.done && <CheckCircle2 size={20} aria-hidden="true" />}
-                </button>
-                <div>
-                  <strong>{task.title}</strong>
-                  <p className="muted-text">{readableDate(task.date)}</p>
-                </div>
-                <Badge
-                  tone={
-                    task.done
-                      ? "success"
-                      : task.status === "In Progress"
-                        ? "info"
-                        : "neutral"
-                  }
-                >
-                  {task.done ? "Complete" : task.status}
-                </Badge>
-              </div>
-            );
-            return (
-              <>
-                <div className="showcase-task-list">
-                  {tasks.filter((task) => !task.done).map(row)}
-                </div>
-                <details className="showcase-completed">
-                  <summary>
-                    Completed tasks ({tasks.filter((task) => task.done).length})
-                  </summary>
-                  <div className="showcase-task-list">
-                    {tasks.filter((task) => task.done).map(row)}
-                  </div>
-                </details>
-              </>
-            );
-          })()}
-        </section>
-        <section>
-          <h3>Linked academic records</h3>
-          <p className="muted-text text-sm">
-            Selection changes only this local preview; no relationship is saved.
-          </p>
-          {samples.map((item) => (
-            <SelectableRow
-              key={item.id}
-              title={item.title}
-              selected={selected === item.id}
-              onSelect={() => openPanel(item.id)}
-              icon={<BookOpen size={20} />}
+        eyebrow={
+          example === "requirement"
+            ? "REQUIREMENT · LOCAL SAMPLE"
+            : "SAMPLE RECORD"
+        }
+        autoFocus={panelChoice === true && !returningSampleTask}
+        onClose={closePanel}
+        onAfterClose={() => {
+          if (restorePanelFocus.current) {
+            if (panelOrigin.current?.isConnected) panelOrigin.current.focus();
+            else panelTrigger.current?.focus();
+          }
+        }}
+        footer={
+          <>
+            <button className="button button-secondary" onClick={closePanel}>
+              Close sample panel
+            </button>
+            <button
+              className="button"
+              onClick={() => {
+                modalTrigger.current = document.activeElement as HTMLElement;
+                setModal(true);
+              }}
             >
-              <RecordCategoryBadge category={item.category} />
-              <RecordStatusBadge status={item.status} />
-            </SelectableRow>
-          ))}
-        </section>
-        <section>
-          <h3>Additional information</h3>
-          <dl className="showcase-panel-metadata">
-            <div>
-              <dt>Accomplishment date</dt>
-              <dd>{readableDate(selectedItem.date)}</dd>
-            </div>
-            <div>
-              <dt>Academic path</dt>
-              <dd>{pathType === "tenure" ? "Tenure" : "PhD Defense"}</dd>
-            </div>
-            <div>
-              <dt>Priority</dt>
-              <dd>{priority}</dd>
-            </div>
-            <div>
-              <dt>Owner</dt>
-              <dd>Local demonstration only</dd>
-            </div>
-          </dl>
-        </section>
-        <section>
-          <h3>Review notes</h3>
-          <p className="muted-text">
-            Compare the contribution with the intended academic objective,
-            identify evidence still needed, and retain a clear description of
-            its context. All examples in this panel are local demonstration
-            content, not institutional requirements or real records.
-          </p>
-        </section>
-      </div>
-    </WorkingPanel>
+              Inspect sample notes
+            </button>
+          </>
+        }
+      >
+        <div className="showcase-stack">
+          <div className="showcase-inline">
+            {example === "requirement" ? (
+              <>
+                <Badge tone="info">In Progress</Badge>
+                <Badge>Research &amp; Creative Activity</Badge>
+                <Badge tone="danger">High Priority</Badge>
+              </>
+            ) : (
+              <>
+                <RecordCategoryBadge category={selectedItem.category} />
+                <RecordStatusBadge status={selectedItem.status} />
+              </>
+            )}
+          </div>
+          <section>
+            <h3>
+              {example === "requirement" ? "Description" : "Academic context"}
+            </h3>
+            <p className="muted-text">
+              {example === "requirement"
+                ? "Publish three peer-reviewed journal articles during the review period. Demonstrate sustained, high-quality scholarly work in your discipline. This is a local sample, not an institutional requirement."
+                : selectedItem.category === "publication"
+                  ? "A local example of a peer-reviewed contribution, organized for academic review and evidence collection."
+                  : selectedItem.category === "service"
+                    ? "A local example of committee service and academic leadership, retained alongside related contributions."
+                    : "An archived sample contribution, preserved for historical review rather than removed from the library."}
+            </p>
+          </section>
+          <section>
+            <h3>Sample task progress</h3>
+            <ProgressIndicator
+              value={completion}
+              label="Panel sample progress"
+              tone="success"
+            />
+            <p className="muted-text text-sm">
+              {completed} of 3 local checklist tasks complete. This does not
+              imply academic fulfillment.
+            </p>
+          </section>
+          <section>
+            <h3>Tasks (3)</h3>
+            {(() => {
+              const row = (task: SampleTask, index: number) => (
+                <TaskRow
+                  key={index}
+                  id={`sample-task-${index}`}
+                  title={task.title}
+                  metadata={task.date ? readableDate(task.date) : undefined}
+                  complete={task.complete}
+                  onToggle={() => toggleSampleTask(index, !task.complete)}
+                  onOpen={() => openSampleTask(index)}
+                  priority={
+                    <Badge
+                      tone={task.priority === "high" ? "danger" : "neutral"}
+                    >
+                      <span
+                        className={
+                          task.priority === "low" ? "muted-text" : undefined
+                        }
+                      >
+                        {task.priority === "high"
+                          ? "High"
+                          : task.priority === "low"
+                            ? "Low"
+                            : "Normal"}{" "}
+                        priority
+                      </span>
+                    </Badge>
+                  }
+                  status={
+                    <Badge
+                      tone={
+                        task.complete
+                          ? "success"
+                          : task.status === "in_progress"
+                            ? "info"
+                            : "neutral"
+                      }
+                    >
+                      {task.complete
+                        ? "Complete"
+                        : task.status === "in_progress"
+                          ? "In progress"
+                          : "Not started"}
+                    </Badge>
+                  }
+                  actions={
+                    <ActionMore title={task.title}>
+                      <button
+                        className="button button-secondary"
+                        onClick={() => openSampleTask(index)}
+                      >
+                        Edit sample task
+                      </button>
+                    </ActionMore>
+                  }
+                />
+              );
+              return (
+                <>
+                  <div className="showcase-task-list">
+                    {localTasks.map(
+                      (task, index) => !task.complete && row(task, index),
+                    )}
+                  </div>
+                  <details
+                    className="showcase-completed"
+                    open={completedOpen}
+                    onToggle={(event) =>
+                      setCompletedOpen(event.currentTarget.open)
+                    }
+                  >
+                    <summary>
+                      Completed tasks (
+                      {localTasks.filter((task) => task.complete).length})
+                    </summary>
+                    <div className="showcase-task-list">
+                      {localTasks.map(
+                        (task, index) => task.complete && row(task, index),
+                      )}
+                    </div>
+                  </details>
+                </>
+              );
+            })()}
+          </section>
+          <section>
+            <h3>Linked academic records</h3>
+            <p className="muted-text text-sm">
+              Selection changes only this local preview; no relationship is
+              saved.
+            </p>
+            {samples.map((item) => (
+              <SelectableRow
+                key={item.id}
+                title={item.title}
+                selected={selected === item.id}
+                onSelect={() => openPanel(item.id)}
+                icon={<BookOpen size={20} />}
+              >
+                <RecordCategoryBadge category={item.category} />
+                <RecordStatusBadge status={item.status} />
+              </SelectableRow>
+            ))}
+          </section>
+          <section>
+            <h3>Additional information</h3>
+            <dl className="showcase-panel-metadata">
+              <div>
+                <dt>Accomplishment date</dt>
+                <dd>{readableDate(selectedItem.date)}</dd>
+              </div>
+              <div>
+                <dt>Academic path</dt>
+                <dd>{pathType === "tenure" ? "Tenure" : "PhD Defense"}</dd>
+              </div>
+              <div>
+                <dt>Priority</dt>
+                <dd>{priority}</dd>
+              </div>
+              <div>
+                <dt>Owner</dt>
+                <dd>Local demonstration only</dd>
+              </div>
+            </dl>
+          </section>
+          <section>
+            <h3>Review notes</h3>
+            <p className="muted-text">
+              Compare the contribution with the intended academic objective,
+              identify evidence still needed, and retain a clear description of
+              its context. All examples in this panel are local demonstration
+              content, not institutional requirements or real records.
+            </p>
+          </section>
+        </div>
+      </WorkingPanel>
+    )
   ) : undefined;
   return (
     <AuthenticatedShell

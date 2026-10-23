@@ -5307,7 +5307,8 @@ body:has(.appearance-dialog[open]) {
 .requirement-panel-content .requirements-task-list li {
   border: 0;
   border-radius: 0;
-  padding: var(--space-tight);
+  padding: 0;
+  margin-top: 0;
 }
 .requirement-panel-content .requirements-task-list li + li {
   border-top: 1px solid var(--border);
@@ -5460,40 +5461,71 @@ body:has(.appearance-dialog[open]) {
   min-height: 48px;
 }
 .shared-task-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-tight);
   min-width: 0;
   padding: var(--space-tight);
-}
-.shared-task-row > svg,
-.shared-task-row > button:first-child:not(.shared-task-copy) {
-  flex-shrink: 0;
+  container-type: inline-size;
 }
 .shared-task-copy {
-  flex: 1;
   min-width: 0;
   text-align: start;
   overflow-wrap: anywhere;
+}
+.shared-task-title {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  text-align: start;
+  border-radius: var(--control-radius);
+  color: var(--foreground);
+}
+.shared-task-title:hover:not(:disabled) {
+  color: var(--primary);
+  background: var(--control-hover-surface);
 }
 .shared-task-copy strong,
 .shared-task-copy small {
   display: block;
 }
-.shared-task-copy small,
-.shared-task-copy p {
+.shared-task-copy small {
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
 }
-.shared-task-copy p {
-  margin-top: var(--space-tight);
-  white-space: pre-wrap;
-}
-.shared-task-state {
+.shared-task-badges {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-tight);
-  flex-shrink: 0;
+}
+.shared-task-badges .record-badge {
+  font-size: 0.6875rem;
+  padding-block: 0.125rem;
+}
+.shared-task-actions {
+  align-self: center;
+}
+@container (min-width: 420px) {
+  .shared-task-copy {
+    display: flex;
+    align-items: center;
+    gap: var(--space-inline);
+  }
+  .shared-task-title {
+    flex: 1;
+    min-width: 0;
+  }
+  .shared-task-badges {
+    flex-shrink: 0;
+    justify-content: flex-end;
+  }
+}
+.panel-back {
+  align-self: start;
+  justify-self: start;
+  margin-bottom: var(--space-tight);
 }
 .requirement-panel-content .requirements-task-list {
   overflow: visible;
@@ -5505,12 +5537,6 @@ body:has(.appearance-dialog[open]) {
 @media (max-width: 600px) {
   .requirements-overview-columns {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .shared-task-row {
-    flex-wrap: wrap;
-  }
-  .shared-task-state {
-    margin-inline-start: auto;
   }
 }
 
@@ -5526,4 +5552,8 @@ body:has(.appearance-dialog[open]) {
   border-radius: 50%;
   border-color: transparent;
   background: transparent;
+}
+
+.shared-task-complete {
+  color: var(--success);
 }

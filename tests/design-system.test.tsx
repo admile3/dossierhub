@@ -318,22 +318,61 @@ it("toggles local requirement tasks and reveals completed tasks without fulfilli
     name: "Publish three peer-reviewed articles",
   });
   expect(within(panel).getByText("High Priority")).toBeVisible();
-  const task = within(panel).getByRole("checkbox", {
-    name: "Draft manuscript for Article 1",
+  const task = within(panel).getByRole("button", {
+    name: "Complete Draft manuscript for Article 1",
   });
   fireEvent.click(task);
   expect(
     within(panel).getByRole("progressbar", { name: "Panel sample progress" }),
   ).toHaveAttribute("value", "67");
   fireEvent.click(within(panel).getByText("Completed tasks (2)"));
-  const completed = within(panel).getByRole("checkbox", {
-    name: "Draft manuscript for Article 1",
+  const completed = within(panel).getByRole("button", {
+    name: "Reopen Draft manuscript for Article 1",
   });
-  expect(completed).toHaveAttribute("aria-checked", "true");
+  expect(completed).toHaveAttribute("aria-pressed", "true");
   fireEvent.click(completed);
   expect(
     within(panel).getByRole("progressbar", { name: "Panel sample progress" }),
   ).toHaveAttribute("value", "33");
   expect(within(panel).getByText("High Priority")).toBeVisible();
   expect(within(panel).getByText("Research & Creative Activity")).toBeVisible();
+});
+
+it("demonstrates compact task editing in the shared panel with guarded Back and local saves", async () => {
+  setup();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: /Publish three peer-reviewed articles/,
+    }),
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Draft manuscript for Article 1" }),
+  );
+  const editor = screen.getByRole("complementary", {
+    name: "Sample task details",
+  });
+  expect(document.querySelectorAll(".ui-working-panel")).toHaveLength(1);
+  fireEvent.change(within(editor).getByLabelText("Sample task notes"), {
+    target: { value: "Local draft notes" },
+  });
+  fireEvent.click(
+    within(editor).getByRole("button", { name: "Back to sample requirement" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Keep Editing" }));
+  expect(screen.getByLabelText("Sample task notes")).toHaveValue(
+    "Local draft notes",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Save sample task" }));
+  expect(
+    await screen.findByRole("complementary", {
+      name: "Publish three peer-reviewed articles",
+    }),
+  ).toBeVisible();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Draft manuscript for Article 1" }),
+  );
+  expect(screen.getByLabelText("Sample task notes")).toHaveValue(
+    "Local draft notes",
+  );
+  expect(network).not.toHaveBeenCalled();
 });
