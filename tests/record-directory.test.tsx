@@ -124,3 +124,54 @@ it("copies the stable record URL without opening the record", async () => {
     else Reflect.deleteProperty(navigator, "clipboard");
   }
 });
+it.each(["list", "cards"] as const)(
+  "keeps the inline evidence control independent of the title in %s view",
+  (view) => {
+    const onAttachments = vi.fn(),
+      onView = vi.fn();
+    const item = {
+      ...record,
+      organization: "University",
+      resolvedTags: [
+        { id: "T".repeat(20), name: "Research tag", status: "active" as const },
+      ],
+    };
+    render(
+      <RecordDirectory
+        page={{
+          records: [item],
+          nextCursor: null,
+          evidencePresence: { [item.id]: true },
+        }}
+        view={view}
+        disabled={false}
+        onView={onView}
+        onEdit={vi.fn()}
+        onStatus={vi.fn()}
+        onAttachments={onAttachments}
+      />,
+    );
+    const indicator = screen.getByRole("button", {
+      name: `Open attachments for ${item.title}`,
+    });
+    expect(indicator).toHaveClass("directory-evidence-button");
+    expect(indicator).not.toHaveClass("workspace-icon-button");
+    expect(indicator).toHaveAttribute("type", "button");
+    indicator.focus();
+    expect(indicator).toHaveFocus();
+    fireEvent.click(indicator);
+    expect(onAttachments).toHaveBeenCalledWith(item);
+    expect(onView).not.toHaveBeenCalled();
+    const title = screen.getByRole("button", { name: item.title });
+    const organization = screen.getByText("University"),
+      tags = screen.getByText("Research tag");
+    expect(
+      title.compareDocumentPosition(organization) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      organization.compareDocumentPosition(tags) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  },
+);

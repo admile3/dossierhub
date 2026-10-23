@@ -6072,13 +6072,6 @@ body:has(.appearance-dialog[open]) {
   .working-panel-body .record-evidence-heading {
     flex-wrap: wrap;
   }
-  .working-panel-body .document-row {
-    flex-wrap: wrap;
-  }
-  .working-panel-body .document-actions {
-    flex-wrap: wrap;
-    margin-left: auto;
-  }
   .working-panel-body .file-dropzone {
     flex-wrap: wrap;
   }
@@ -6196,4 +6189,84 @@ body:has(.appearance-dialog[open]) {
 }
 .academic-shell .working-panel-body .auth-error {
   overflow-wrap: anywhere;
+}
+
+/* Evidence responds to its working panel, not the outer viewport/modal width. */
+.academic-shell .working-panel-body .record-evidence {
+  container: supporting-documents / inline-size;
+}
+.academic-shell .working-panel-body .document-row {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.academic-shell .working-panel-body .document-row-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+}
+.academic-shell .working-panel-body .document-row-heading h4 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.academic-shell .working-panel-body .document-state {
+  grid-column: 2;
+  justify-self: start;
+}
+.academic-shell .working-panel-body .document-icon {
+  grid-row: 1 / span 2;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+.academic-shell .working-panel-body .document-actions {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.academic-shell
+  .working-panel-body
+  .document-actions
+  .reference-copy:has(input) {
+  flex-basis: 100%;
+}
+@container supporting-documents (min-width: 40rem) {
+  .academic-shell .working-panel-body .document-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .academic-shell .working-panel-body .document-actions {
+    justify-content: flex-end;
+  }
+}
+/* A 24px inline target preserves compact title rows without losing focus/labels. */
+.academic-shell .directory-evidence-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 3px;
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--primary);
+  cursor: pointer;
+}
+.academic-shell .directory-evidence-button:is(:hover, :focus-visible) {
+  background: var(--navigation-active);
+}
+.academic-shell .directory-evidence-button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.academic-shell .directory-evidence-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.academic-shell .working-panel-body .document-actions .attachment-more {
+  margin-left: auto;
+}
+.academic-shell .working-panel-body .document-actions .attachment-more-actions {
+  max-width: 100cqi;
 }

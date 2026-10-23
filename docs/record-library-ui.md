@@ -107,3 +107,7 @@ actual production components with synthetic APIs and compare open/closed layouts
 at 1920, 1280, 768 and 375px, across Light/Dark/System and Comfortable/Compact.
 They are not live Firebase signing, CORS, IAM or reconciliation verification. The
 worker, rules, indexes and Storage configuration were not modified.
+
+## V2-G.2.1 attachment presentation
+
+Working-panel evidence uses a content-width container query, not the old modal/viewport breakpoint. Rows stack document information above wrapping actions until the evidence region has 40rem for both information and action groups; wider regions use two columns. The heading gives filename and status their own grid cells beside the file icon, so neither the badge nor intrinsic action widths can collapse the filename. Soft breaks at filename separators preserve exact names, with character wrapping reserved for unbroken tokens. Contextual menus stay anchored within the evidence region. Modal row layout and all document operations are unchanged. Directory paperclips use a 24px inline keyboard-focusable target instead of the 44px outlined workspace control, in both list and card views; organization and registry tags retain their existing order below the title.

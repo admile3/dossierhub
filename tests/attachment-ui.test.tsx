@@ -323,3 +323,22 @@ it("keeps primary actions visible and supports closing the secondary disclosure 
     screen.getByRole("button", { name: "Rename Evidence" }),
   ).not.toBeVisible();
 });
+it("keeps full separator-delimited filenames accessible and unchanged during rename", async () => {
+  const name = "ArMi_PopGrant_2026.pdf";
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(
+      response({
+        attachments: [{ ...row, displayName: name, filename: name }],
+        nextCursor: null,
+      }),
+    ),
+  );
+  render(<Attachments recordId={recordId} />);
+  const heading = await screen.findByRole("heading", { name });
+  expect(heading.textContent).toBe(name);
+  expect(heading.querySelectorAll("wbr").length).toBeGreaterThan(0);
+  fireEvent.click(screen.getByLabelText(`More actions for ${name}`));
+  fireEvent.click(screen.getByRole("button", { name: `Rename ${name}` }));
+  expect(screen.getByLabelText("Attachment name")).toHaveValue(name);
+});

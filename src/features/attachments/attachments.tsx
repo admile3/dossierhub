@@ -11,9 +11,22 @@ import { LocalTimestamp } from "@/features/library/record-detail";
 import { FileSelection, fileSize } from "./file-selection";
 import { uploadEvidence } from "./upload-files";
 import { CopyReferenceLink } from "@/features/references/copy-reference-link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { type Attachment } from "@/schemas/attachment";
 
+/** Soft breaks preserve exact names while preferring filename separators over letters. */
+function DocumentName({ value }: { value: string }) {
+  return (
+    <>
+      {value.split(/([_.\-\s]+)/).map((part, index) => (
+        <Fragment key={index}>
+          {part}
+          {/[_.\-\s]$/.test(part) && <wbr />}
+        </Fragment>
+      ))}
+    </>
+  );
+}
 export function Attachments({
   recordId,
   targetId,
@@ -284,8 +297,9 @@ export function Attachments({
                   ref={item.id === target?.id ? targetHeading : undefined}
                   tabIndex={item.id === target?.id ? -1 : undefined}
                   className="font-semibold break-words"
+                  aria-label={item.displayName}
                 >
-                  {item.displayName}
+                  <DocumentName value={item.displayName} />
                 </h4>
                 <span
                   className={`record-badge document-state document-state-${item.state}`}
@@ -297,7 +311,11 @@ export function Attachments({
                 <p className="muted-text text-sm">Linked supporting document</p>
               )}
               <p className="muted-text mt-1 text-sm break-words">
-                {item.filename !== item.displayName && <>{item.filename} · </>}
+                {item.filename !== item.displayName && (
+                  <>
+                    <DocumentName value={item.filename} /> ·{" "}
+                  </>
+                )}
                 {item.filename.split(".").at(-1)?.toUpperCase()} ·{" "}
                 {fileSize(item.size)} · Uploaded{" "}
                 <LocalTimestamp value={item.createdAt} compact />

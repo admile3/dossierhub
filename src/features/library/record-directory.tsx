@@ -87,7 +87,7 @@ export function RecordDirectory({
                     type="button"
                     disabled={disabled}
                     onClick={() => (onAttachments ?? onView)(record)}
-                    className="directory-evidence workspace-icon-button"
+                    className="directory-evidence directory-evidence-button"
                     aria-label={`Open attachments for ${record.title}`}
                     title="Available supporting documents"
                   >
