@@ -126,6 +126,7 @@ vi.mock("@/lib/data/references", () => ({
 }));
 import {
   createRequirement,
+  readRequirementSummary,
   changeRequirement,
   listRequirements,
   readRequirement,
@@ -533,4 +534,28 @@ it("rolls back the entire initial requirement save and safely retries the same c
   await expect(
     createRequirement(wid, { ...complete, initialTasks: [{ title: "" }] }),
   ).rejects.toThrow();
+});
+
+it("provides authorized track-link summaries without exposing requirement descriptions or associations", async () => {
+  const { id } = await createRequirement(wid, {
+    ...input,
+    initialTasks: [task],
+  });
+  const summary = await readRequirementSummary(wid, id);
+  expect(summary).toMatchObject({
+    id,
+    title: input.title,
+    status: "not_started",
+    archived: false,
+  });
+  expect(summary.tasks[0]).toMatchObject({
+    title: task.title,
+    status: task.status,
+  });
+  expect(summary).not.toHaveProperty("description");
+  expect(summary).not.toHaveProperty("resolvedRecords");
+  state.store.get(path(id))!.ownerUid = "foreign";
+  await expect(readRequirementSummary(wid, id)).rejects.toMatchObject({
+    status: 404,
+  });
 });

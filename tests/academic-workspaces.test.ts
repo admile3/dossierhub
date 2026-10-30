@@ -266,14 +266,16 @@ describe("academic workspace persistence", () => {
       changeAcademicWorkspace(id, { name: "x", ownerUid: "victim" }),
     ).rejects.toThrow();
   });
-  it("never touches records, attachments, Storage or future association documents", async () => {
+  it("only touches workspace and selection preferences, never records, attachments or Storage", async () => {
     const { id } = await createAcademicWorkspace(input);
     await changeAcademicWorkspace(id, { status: "archived" });
     await changeAcademicWorkspace(id, { status: "active" });
     expect(
       state.paths.every(
         (p) =>
-          p.startsWith("users/owner/academicWorkspaces") || p === preference,
+          p.startsWith("users/owner/academicWorkspaces") ||
+          p === preference ||
+          p === "users/owner/preferences/academicTrack",
       ),
     ).toBe(true);
   });

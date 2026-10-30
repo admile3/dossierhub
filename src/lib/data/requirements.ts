@@ -135,7 +135,7 @@ export async function listRequirements(workspaceId: unknown, input: unknown) {
     };
   });
 }
-export async function readRequirement(workspaceId: unknown, id: unknown) {
+async function readOwnedRequirement(workspaceId: unknown, id: unknown) {
   const context = await owned(workspaceId);
   const requirement = await context.db.runTransaction(async (tx) => {
     await workspace(context, tx);
@@ -144,6 +144,28 @@ export async function readRequirement(workspaceId: unknown, id: unknown) {
       context,
     );
   });
+  return { context, requirement };
+}
+/** Authorized link metadata without hydrating unrelated tags or record links. */
+export async function readRequirementSummary(
+  workspaceId: unknown,
+  id: unknown,
+) {
+  const { requirement } = await readOwnedRequirement(workspaceId, id);
+  return {
+    id: requirement.id,
+    title: requirement.title,
+    status: requirement.status,
+    archived: requirement.archived,
+    tasks: requirement.tasks.map((task) => ({
+      id: task.id,
+      title: task.title,
+      status: task.status,
+    })),
+  };
+}
+export async function readRequirement(workspaceId: unknown, id: unknown) {
+  const { context, requirement } = await readOwnedRequirement(workspaceId, id);
   const [tagged] = await resolveRecordTags(context.uid, [requirement]);
   return {
     ...tagged,

@@ -2,6 +2,8 @@
 
 **Status: proposed, awaiting architecture approval.** Assessed against `216c3efb649b0e706b64c5970cae8506b9b6640d`. Documentation only: no Track Builder, track schema, API, index or permission changes are implemented by this assessment. The approved Dashboard remains unchanged.
 
+**V2-K.2 update:** The backend foundation is now implemented; see the [final schema, API, templates, provenance and deployment contract](../academic-tracks.md). The latest approved K.2 request supersedes the proposals below where they differ: completion is `not_completed`/`completed`; customizable versioned templates add phase labels; user-reported institutional decisions are supported independently; formal institution-authorized verification remains absent. Progress calculation moved into K.2, while Track Builder UI, Dashboard adoption and Calendar integration remain unimplemented. Earlier sections are retained as the assessment, not a claim that all planned stages shipped.
+
 ## 1. Executive recommendation
 
 Build **workspace-owned tracks**, with multiple tracks per workspace and one optional account-level primary-track pointer for Dashboard. Use a shallow **Track → Milestones → references** structure. Keep requirements/tasks in their current workspace and academic records/attachments in their canonical account-wide Library. Milestones report the user's own completion; task counts, record status and attached evidence never imply institutional approval.

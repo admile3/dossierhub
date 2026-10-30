@@ -157,6 +157,12 @@ export async function changeAcademicWorkspace(id: unknown, input: unknown) {
   const ref = collection.doc(workspaceIdSchema.parse(id));
   await db.runTransaction(async (transaction) => {
     const workspace = serialize(await transaction.get(ref), uid);
+    // A primary academic goal must not silently revive when a workspace is restored.
+    const primaryRef = db.doc(`users/${uid}/preferences/academicTrack`);
+    const primary =
+      "status" in fields && fields.status === "archived"
+        ? (await transaction.get(primaryRef)).data()
+        : null;
     if ("status" in fields)
       await resolveSelection(
         context,
@@ -169,6 +175,12 @@ export async function changeAcademicWorkspace(id: unknown, input: unknown) {
       ...fields,
       updatedAt: FieldValue.serverTimestamp(),
     });
+    if (primary?.workspaceId === ref.id)
+      transaction.set(primaryRef, {
+        workspaceId: null,
+        trackId: null,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
   });
   return { id: ref.id };
 }
