@@ -6644,3 +6644,112 @@ body:has(.appearance-dialog[open]) {
 .academic-shell .dashboard-task-list li {
   align-items: center;
 }
+/* Dashboard refinement: real three-card data and balanced contextual widgets. */
+.academic-shell .dashboard-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-grid);
+}
+.academic-shell .dashboard-kpis .dashboard-record-metrics {
+  display: contents;
+}
+.academic-shell .dashboard-foundation-grid {
+  align-items: stretch;
+}
+.academic-shell .dashboard-track-planned {
+  display: flex;
+  align-items: center;
+  gap: var(--space-grid);
+  min-height: 12rem;
+}
+.academic-shell .dashboard-track-planned h3 {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.academic-shell .dashboard-track-illustration {
+  width: 9rem;
+  height: 9rem;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 1rem solid var(--border);
+  border-radius: 50%;
+  color: var(--muted);
+}
+.academic-shell .dashboard-access-grid .category-card-action {
+  align-self: flex-end;
+}
+.academic-shell .dashboard-recent-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.academic-shell .dashboard-recent-link,
+.academic-shell .dashboard-task-link {
+  display: grid;
+  align-items: center;
+  gap: var(--space-tight);
+  padding-block: var(--space-inline);
+  min-width: 0;
+  color: var(--foreground);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.academic-shell .dashboard-recent-link {
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  border-top: 1px solid var(--border);
+}
+.academic-shell .dashboard-recent-link > svg {
+  color: var(--primary);
+}
+.academic-shell .dashboard-task-list li {
+  display: block;
+  padding: 0;
+}
+.academic-shell .dashboard-task-link {
+  grid-template-columns: minmax(0, 1fr) minmax(7rem, auto) auto auto auto;
+}
+.academic-shell .dashboard-task-date {
+  color: var(--ui-accent, var(--muted));
+  font-size: 0.8125rem;
+  display: grid;
+}
+.academic-shell .dashboard-task-date small {
+  font-weight: 600;
+}
+.academic-shell :is(.dashboard-task-link, .dashboard-recent-link):hover {
+  background: var(--secondary-surface);
+}
+.academic-shell
+  :is(.dashboard-task-link, .dashboard-recent-link):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: var(--control-radius);
+}
+@media (max-width: 1450px) {
+  .academic-shell .dashboard-task-link {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .academic-shell .dashboard-task-link > div:first-child {
+    grid-column: 1 / -1;
+  }
+  .academic-shell .dashboard-task-link > .record-badge {
+    justify-self: start;
+  }
+}
+@media (max-width: 700px) {
+  .academic-shell .dashboard-kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .academic-shell .dashboard-track-planned {
+    flex-wrap: wrap;
+    min-height: 0;
+  }
+  .academic-shell .dashboard-recent-link {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .academic-shell .dashboard-recent-link > .record-badge {
+    grid-column: 2;
+  }
+}

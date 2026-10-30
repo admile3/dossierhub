@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 import { useAcademicWorkspaces } from "@/features/workspaces/workspace-context";
 import { PanelEmptyState } from "@/components/shared/panel-section";
 import { Badge } from "@/components/shared/visual";
+import { useLocalToday } from "./use-local-today";
+import { taskTargetHref, taskUrgency } from "@/schemas/dashboard";
+import { ChevronRight } from "lucide-react";
 import { readableDate } from "@/features/library/record-detail";
 import {
   priorities,
@@ -71,6 +74,7 @@ function WorkspaceTasks({
   workspaceId: string;
   name: string;
 }) {
+  const today = useLocalToday();
   const [page, setPage] = useState<RequirementPage | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -98,8 +102,8 @@ function WorkspaceTasks({
   return (
     <>
       <p className="muted-text text-sm">
-        {name} · From up to 25 loaded requirements, excluding archived
-        requirements. This is not a workspace-wide task list.
+        {name} · A preview from loaded requirements, not a workspace-wide task
+        list.
       </p>
       {error ? (
         <div role="alert">
@@ -123,18 +127,32 @@ function WorkspaceTasks({
             <ul className="dashboard-task-list">
               {tasks.map((task) => (
                 <li key={`${task.requirementId}-${task.id}`}>
-                  <div className="min-w-0">
-                    <strong className="block">{task.title}</strong>
-                    <p className="muted-text text-sm">
-                      {task.requirementTitle}
-                    </p>
-                    <p className="muted-text text-sm">
-                      {task.dueDate
-                        ? `Due ${readableDate(task.dueDate)}`
-                        : "No due date"}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap ui-tight">
+                  <Link
+                    className="dashboard-task-link"
+                    href={taskTargetHref(
+                      workspaceId,
+                      task.requirementId,
+                      task.id,
+                    )}
+                  >
+                    <div className="min-w-0">
+                      <strong className="block">{task.title}</strong>
+                      <p className="muted-text text-sm">
+                        {task.requirementTitle}
+                      </p>
+                    </div>
+                    <div
+                      className={`dashboard-task-date ui-tone-${taskUrgency(task.dueDate, today).tone}`}
+                    >
+                      <span>
+                        {task.dueDate
+                          ? readableDate(task.dueDate)
+                          : "No due date"}
+                      </span>
+                      {task.dueDate && (
+                        <small>{taskUrgency(task.dueDate, today).label}</small>
+                      )}
+                    </div>
                     <Badge
                       tone={task.status === "in_progress" ? "info" : "neutral"}
                     >
@@ -145,7 +163,8 @@ function WorkspaceTasks({
                     >
                       {priorities[task.priority]} priority
                     </Badge>
-                  </div>
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </Link>
                 </li>
               ))}
             </ul>

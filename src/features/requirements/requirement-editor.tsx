@@ -28,6 +28,7 @@ import {
   type TaskInput,
 } from "@/schemas/requirement";
 export function RequirementEditor({
+  externalHistory = false,
   initial,
   task = false,
   creating = false,
@@ -42,6 +43,7 @@ export function RequirementEditor({
   onAfterClose,
   onOpenRecord,
 }: {
+  externalHistory?: boolean;
   initial: RequirementInput | TaskInput;
   task?: boolean;
   creating?: boolean;
@@ -82,6 +84,7 @@ export function RequirementEditor({
   const [records, setRecords] = useState<ReferenceResolution[]>([]),
     [picker, setPicker] = useState(false);
   const session = usePanelDraft({
+    externalHistory,
     initial: {
       fields: initial,
       initialTasks: [] as TaskInput[],

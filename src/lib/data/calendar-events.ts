@@ -1,4 +1,5 @@
 import "server-only";
+import { eventCountWindow } from "@/schemas/dashboard";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
@@ -278,4 +279,31 @@ export async function listNativeCalendarEvents(
           ).toString("base64url")
         : null,
   };
+}
+
+/** Account-wide native events starting in the viewer's next 30 calendar days. */
+export async function countUpcomingEvents(zone: unknown, now = new Date()) {
+  const { uid, collection } = await owned();
+  const window = eventCountWindow(zone, now);
+  try {
+    const [timed, allDay] = await Promise.all([
+      collection
+        .where("ownerUid", "==", uid)
+        .where("allDay", "==", false)
+        .where("startsAt", ">=", window.now)
+        .where("startsAt", "<", window.end)
+        .count()
+        .get(),
+      collection
+        .where("ownerUid", "==", uid)
+        .where("allDay", "==", true)
+        .where("startDate", ">=", window.today)
+        .where("startDate", "<", window.endDate)
+        .count()
+        .get(),
+    ]);
+    return { count: timed.data().count + allDay.data().count, ...window };
+  } catch {
+    return { count: null, ...window };
+  }
 }

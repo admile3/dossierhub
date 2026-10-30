@@ -47,7 +47,7 @@ export function WorkspaceCard({ data }: { data: WorkspaceCardData }) {
         </p>
         {data.status && <p className="text-sm">{data.status}</p>}
         <span className="category-card-action text-sm font-semibold">
-          Open <ArrowRight size={18} aria-hidden="true" />
+          <ArrowRight size={18} aria-hidden="true" />
         </span>
       </div>
     </Link>

@@ -1,11 +1,20 @@
 "use client";
 import Link from "next/link";
+import { useTaskNavigation } from "./task-navigation";
+import { taskTargetFromURL } from "@/schemas/dashboard";
+import type { DraftGuard } from "@/components/shared/use-panel-draft";
 import { PageHeader, PageBreadcrumbs } from "@/components/shared/page-header";
 import { LinkedRecordRow } from "@/features/references/linked-record-row";
 import { TaskRow } from "@/components/shared/task-row";
 import { ActionMore } from "@/components/shared/action-more";
 import { RequirementsOverview } from "./requirements-overview";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   BookOpen,
   CheckCircle2,
@@ -56,7 +65,7 @@ import {
   StatisticCard,
   type StatisticCardData,
 } from "@/features/dashboard/statistic-card";
-import type { DraftGuard } from "@/components/shared/use-panel-draft";
+
 import { RequirementEditor } from "./requirement-editor";
 
 // Empty titles are drafts only; server parsing is always mandatory.
@@ -148,6 +157,15 @@ function RequirementsHeader({ action }: { action?: ReactNode } = {}) {
 }
 export function Requirements() {
   const context = useAcademicWorkspaces();
+  const navigation = useTaskNavigation();
+  let target: ReturnType<typeof taskTargetFromURL> = null,
+    targetError = "";
+  try {
+    target = taskTargetFromURL(navigation.url || "/requirements");
+  } catch {
+    targetError = "Invalid task link.";
+  }
+
   const workspaceId = context?.selected?.id;
   // Remount workspace-local state on every selection change; no previous data flashes.
   return (
@@ -156,7 +174,31 @@ export function Requirements() {
         context?.loading ||
         context?.busy ||
         context?.error) && <RequirementsHeader />}
-      {context?.loading || context?.busy ? (
+      {!navigation.url ? (
+        <p role="status">Loading task navigation…</p>
+      ) : targetError ? (
+        <p role="alert">{targetError}</p>
+      ) : target &&
+        target.workspace !== context?.selected?.id &&
+        !context?.loading &&
+        !context?.busy ? (
+        <section className="surface-card ui-stack">
+          <h2>Switch workspace to open this task</h2>
+          <p>
+            Confirm the workspace change before opening the linked requirement
+            and task.
+          </p>
+          <button
+            className="button"
+            onClick={() =>
+              void context?.select(target!.workspace).catch(() => {})
+            }
+          >
+            Switch workspace
+          </button>
+          {context?.error && <p role="alert">{context.error}</p>}
+        </section>
+      ) : context?.loading || context?.busy ? (
         <p role="status">Loading academic workspace…</p>
       ) : context?.error ? (
         <div role="alert">
@@ -173,6 +215,14 @@ export function Requirements() {
           key={workspaceId}
           workspaceId={workspaceId}
           workspaceType={context.selected!.type}
+          taskTarget={
+            target?.task
+              ? { requirement: target.requirement, task: target.task }
+              : undefined
+          }
+          onTargetClose={navigation.clearTarget}
+          onNavigationGuard={navigation.setGuard}
+          externalHistory
         />
       ) : (
         <section className="surface-card ui-stack">
@@ -192,9 +242,17 @@ export function Requirements() {
 export function WorkspaceRequirements({
   workspaceId,
   workspaceType,
+  taskTarget,
+  onTargetClose,
+  onNavigationGuard,
+  externalHistory = false,
 }: {
   workspaceId: string;
   workspaceType: "tenure" | "phd_defense";
+  taskTarget?: { requirement: string; task: string };
+  onTargetClose?: () => void;
+  onNavigationGuard?: (guard: DraftGuard | null) => void;
+  externalHistory?: boolean;
 }) {
   const [page, setPage] = useState<RequirementPage>({
     requirements: [],
@@ -477,6 +535,66 @@ export function WorkspaceRequirements({
       },
     });
   }
+  useEffect(() => {
+    onNavigationGuard?.((proceed) => {
+      if (operation.current) return;
+      if (editorGuard.current) editorGuard.current(proceed);
+      else proceed();
+    });
+    return () => onNavigationGuard?.(null);
+  });
+  const linkedTaskOp = useRef<
+    | ((
+        target: { requirement: string; task: string } | undefined,
+        isCancelled: () => boolean,
+      ) => Promise<void>)
+    | null
+  >(null);
+  const hadLinkedTarget = useRef(false);
+  useLayoutEffect(() => {
+    linkedTaskOp.current = async (target, isCancelled) => {
+      if (!target) {
+        if (hadLinkedTarget.current) {
+          setEditor(null);
+          hadLinkedTarget.current = false;
+        }
+        return;
+      }
+      hadLinkedTarget.current = true;
+      setEditor(null);
+      const item = await readOpen(target.requirement);
+      if (isCancelled() || !item) return;
+      const task = item.tasks.find((value) => value.id === target.task);
+      if (!task) {
+        setError("The linked task is unavailable or has been deleted.");
+        return;
+      }
+      taskReturn.current = { id: task.id, scroll: 0 };
+      setReturningTask(true);
+      setEditor({
+        kind: "task",
+        taskId: task.id,
+        initial: {
+          title: task.title,
+          description: task.description,
+          status: task.status,
+          priority: task.priority,
+          dueDate: task.dueDate,
+        },
+      });
+      setEditorVersion((value) => value + 1);
+    };
+  });
+  useEffect(() => {
+    let cancelled = false;
+    const target = taskTarget?.task
+      ? { requirement: taskTarget.requirement, task: taskTarget.task }
+      : undefined;
+    void linkedTaskOp.current?.(target, () => cancelled);
+    return () => {
+      cancelled = true;
+    };
+  }, [taskTarget?.requirement, taskTarget?.task]);
   const suggested =
     workspaceType === "tenure"
       ? [
@@ -594,6 +712,7 @@ export function WorkspaceRequirements({
               disabled={loading || busy}
               onClick={() => {
                 closeDetail();
+                onTargetClose?.();
                 void loadMore(true);
               }}
             >
@@ -874,7 +993,11 @@ export function WorkspaceRequirements({
       readOnly={editor.kind === "task" && selected?.archived}
       areas={areas}
       initialTags={selected?.resolvedTags}
-      onClose={() => setEditor(null)}
+      externalHistory={externalHistory}
+      onClose={() => {
+        setEditor(null);
+        onTargetClose?.();
+      }}
       onDismiss={
         editor.kind === "task"
           ? () => {

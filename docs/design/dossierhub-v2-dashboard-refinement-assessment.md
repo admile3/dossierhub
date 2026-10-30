@@ -124,3 +124,23 @@ The current widget's five rows remain **a loaded subset**, sorted by due date ac
 Required approvals: exact recent index preparation/deployment by an authorized operator; the new bounded record helper; task URL/history and workspace-switch policy; due-soon threshold; optional event definition/zone/read contract and its indexes. No Firebase/index/security-rule modification is authorized by this assessment. Repository definitions are evidence of intended indexes, not live readiness.
 
 For implementation, focus tests on recent order/tie/archive exclusion/ownership/missing index; native-event timed/all-day boundaries, DST, multi-day one-count/deletion and aggregate failures if approved; task direct navigation/authorization/history/guards; local-date urgency; narrow row layouts, Light/Dark and both densities at 1920/1280/768/375px. This documentation-only stage performs formatting/link/whitespace checks, not application tests/builds or live data verification.
+
+## V2-J.2e implementation status
+
+The refined Dashboard now has three KPIs, real five-record previews, canonical record modals, task links, date/urgency columns, compact Quick Access and a balanced neutral Track Builder illustration. Open Tasks remains a bounded selected-workspace preview, not a KPI; track percentages, milestone tabs and recurrence remain deferred. Total/Active keep their existing account-wide aggregates. `readRecentAcademicRecords` filters active records before `updatedAt DESC, __name__ DESC, limit(5)` and reuses owner authorization/serialization; streamed loading, empty and unavailable states are distinct.
+
+`GET /api/calendar/summary?timeZone=<IANA zone>` is a strict authenticated no-store read. The browser supplies its validated timezone; the server captures one current instant. Timed native events count starts in `[now, midnight(today+30 days))`; all-day starts count `[today, today+30 days)`. Both are account-wide, independent of selected workspace; overlapping multi-day events count once as documents, already-started timed events/record projections are excluded. No recurrence/cancel/archive state is invented. In addition to the owner-derived path, both aggregates filter `ownerUid == uid` to exclude inconsistent foreign metadata. Both must succeed before returning a total; missing indexes yield null/unavailable. No data logging, Storage reads or event-page traversal is involved.
+
+The repository now prepares these **COLLECTION** composite indexes (not deployed):
+
+| Collection        | Fields in order                                 |
+| ----------------- | ----------------------------------------------- |
+| `academicRecords` | `status ASC`, `updatedAt DESC`, `__name__ DESC` |
+| `calendarEvents`  | `ownerUid ASC`, `allDay ASC`, `startsAt ASC`    |
+| `calendarEvents`  | `ownerUid ASC`, `allDay ASC`, `startDate ASC`   |
+
+The two event indexes include the additional ownership equality; this is the final query definition, superseding the shorter feasibility examples above. After separate deployment approval, an authorized operator should inspect Firebase Console → project → Firestore → Indexes for equivalents, create only missing definitions in Collection scope (verify automatically appended document-name direction), and wait for Enabled before live Preview data validation. Live readiness is not verified here. No index deployment, rule change, data backfill or infrastructure modification occurred. Existing collection indexes/field overrides remain intact.
+
+Dashboard tasks link to `/requirements?workspace=<id>&requirement=<id>&task=<id>`. IDs/duplicates/partial targets are validated before target lookup. A different workspace requires explicit selection through the existing authorized context action. Requirements directly reads the owned parent even off-page and reuses its task editor, read-only archive behavior and revision checks. Missing/deleted targets remain unavailable. The existing shared history guard owns task-target history; editor drafts delegate history via `externalHistory`, preserve pending navigation through Keep/Discard/Save & Exit, and bypass only nested record-preview history changes. Closing the linked editor clears target parameters and returns to the parent context. No second task editor or persistence model was added.
+
+Due dates use browser-local today, date-only calendar arithmetic and actual due fields: past is Overdue, today is Due today, through seven calendar days ahead is Due soon, later is neutral, and missing dates remain No due date. Priority stays independent. Classification refreshes on local midnight/focus; no urgency fields are stored. The future multiple-track/primary-track/weighted-milestone/completion-versus-verification contract remains unchanged.

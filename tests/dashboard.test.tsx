@@ -24,6 +24,9 @@ vi.mock("@/lib/data/user-profile", () => ({
 vi.mock("@/features/auth/sign-out", () => ({
   SignOut: () => <button>Sign out</button>,
 }));
+vi.mock("@/features/dashboard/recent-summary", () => ({
+  DashboardRecentSummary: () => <span>Recent summary</span>,
+}));
 vi.mock("@/features/dashboard/record-summary", () => ({
   DashboardRecordSummary: () => <span>Record summary</span>,
 }));

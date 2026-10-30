@@ -255,3 +255,15 @@ export async function readLibrarySummary() {
     return { total: null, active: null };
   }
 }
+
+/** Fixed Dashboard preview: active records only, globally ordered before limiting. */
+export async function readRecentAcademicRecords() {
+  const { uid, collection } = await ownedCollection();
+  const snapshot = await collection
+    .where("status", "==", "active")
+    .orderBy("updatedAt", "desc")
+    .orderBy(FieldPath.documentId(), "desc")
+    .limit(5)
+    .get();
+  return snapshot.docs.map((doc) => serializeAcademicRecord(doc, uid));
+}

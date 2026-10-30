@@ -1250,3 +1250,87 @@ it("saves a nested draft before completing the pending whole-panel close", async
   );
   expect(item.tasks[0].description).toBe("Saved before panel close");
 });
+
+it("opens an authorized off-page task target in the canonical editor and guards Back", async () => {
+  const path = `/requirements?workspace=${wid}&requirement=${rid}&task=${tid}`;
+  history.replaceState({}, "", path);
+  render(<Requirements />);
+  await waitFor(() =>
+    expect(screen.getByLabelText("Title")).toHaveValue("Draft article"),
+  );
+  expect(
+    fetcher.mock.calls.some(([url]) => url.endsWith(`/requirements/${rid}`)),
+  ).toBe(true);
+  fireEvent.change(screen.getByLabelText("Title"), {
+    target: { value: "Unsaved linked task" },
+  });
+  // Simulate an accepted browser history target; shared guard must revert before exposing it.
+  history.pushState({}, "", "/requirements");
+  fireEvent(window, new PopStateEvent("popstate", { state: {} }));
+  await screen.findByRole("button", { name: "Keep Editing" });
+  fireEvent.click(screen.getByRole("button", { name: "Keep Editing" }));
+  expect(screen.getByLabelText("Title")).toHaveValue("Unsaved linked task");
+  expect(location.search).toContain(`task=${tid}`);
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
+  await waitFor(() => expect(location.search).not.toContain("task="));
+  expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
+});
+it("rejects invalid targets before lookup and requires explicit workspace switching", async () => {
+  history.replaceState({}, "", "/requirements?task=bad");
+  const view = render(<Requirements />);
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Invalid task link",
+  );
+  expect(fetcher).not.toHaveBeenCalled();
+  view.unmount();
+  const select = vi.fn().mockResolvedValue(undefined);
+  state.workspace = { selected: { id: wid, type: "tenure" }, select };
+  history.replaceState(
+    {},
+    "",
+    `/requirements?workspace=${"X".repeat(20)}&requirement=${rid}&task=${tid}`,
+  );
+  render(<Requirements />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Switch workspace" }),
+  );
+  expect(select).toHaveBeenCalledWith("X".repeat(20));
+  expect(fetcher).not.toHaveBeenCalled();
+});
+it("reports deleted task targets without creating an editor or writing data", async () => {
+  history.replaceState(
+    {},
+    "",
+    `/requirements?workspace=${wid}&requirement=${rid}&task=${"D".repeat(20)}`,
+  );
+  render(<Requirements />);
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "linked task is unavailable",
+  );
+  expect(screen.queryByLabelText("Title")).not.toBeInTheDocument();
+  expect(fetcher.mock.calls.some(([, options]) => options?.method)).toBe(false);
+});
+
+it("saves a linked task before completing a pending browser navigation", async () => {
+  history.replaceState(
+    {},
+    "",
+    `/requirements?workspace=${wid}&requirement=${rid}&task=${tid}`,
+  );
+  render(<Requirements />);
+  await waitFor(() =>
+    expect(screen.getByLabelText("Title")).toHaveValue("Draft article"),
+  );
+  fireEvent.change(screen.getByLabelText("Title"), {
+    target: { value: "Saved linked task" },
+  });
+  history.pushState({}, "", "/requirements");
+  fireEvent(window, new PopStateEvent("popstate", { state: {} }));
+  fireEvent.click(await screen.findByRole("button", { name: "Save & Exit" }));
+  await waitFor(() => expect(item.tasks[0].title).toBe("Saved linked task"));
+  await waitFor(() => expect(location.search).toBe(""));
+  expect(
+    fetcher.mock.calls.filter(([, options]) => options?.method === "PATCH"),
+  ).toHaveLength(1);
+});

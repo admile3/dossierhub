@@ -1,3 +1,5 @@
+import { DashboardRecentSummary } from "@/features/dashboard/recent-summary";
+import { RecentRecords } from "@/features/dashboard/recent-records";
 import { Suspense } from "react";
 import { DashboardRecordSummary } from "@/features/dashboard/record-summary";
 import { RecordStatistics } from "@/features/dashboard/record-statistics";
@@ -31,6 +33,11 @@ export default async function DashboardPage() {
   return (
     <Dashboard
       displayName={profile.displayName}
+      recent={
+        <Suspense fallback={<RecentRecords records={null} loading />}>
+          <DashboardRecentSummary />
+        </Suspense>
+      }
       summary={
         <Suspense
           fallback={
