@@ -6696,12 +6696,76 @@ body:has(.appearance-dialog[open]) {
   text-decoration: none;
   overflow-wrap: anywhere;
 }
+.academic-shell .dashboard-recent-directory {
+  container-type: inline-size;
+}
+.academic-shell :is(.dashboard-recent-columns, .dashboard-recent-link) {
+  grid-template-columns: minmax(0, 1fr) 12.5rem 8rem;
+  column-gap: var(--space-inline);
+}
+.academic-shell .dashboard-recent-columns {
+  display: grid;
+  color: var(--muted);
+  font-size: 0.75rem;
+  padding-bottom: var(--space-tight);
+}
 .academic-shell .dashboard-recent-link {
-  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  min-height: 48px;
   border-top: 1px solid var(--border);
 }
-.academic-shell .dashboard-recent-link > svg {
+.academic-shell .dashboard-recent-record {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+  min-width: 0;
+}
+.academic-shell .dashboard-recent-record > svg {
   color: var(--primary);
+  flex-shrink: 0;
+}
+.academic-shell .dashboard-recent-record strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.academic-shell .dashboard-recent-category .record-badge {
+  white-space: nowrap;
+}
+.academic-shell .dashboard-recent-category {
+  min-width: 0;
+  justify-self: start;
+}
+.academic-shell .dashboard-recent-updated {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-tight);
+  white-space: nowrap;
+}
+.academic-shell .dashboard-recent-updated > svg {
+  flex-shrink: 0;
+  color: var(--primary);
+}
+@container (max-width: 560px) {
+  .academic-shell .dashboard-recent-columns {
+    display: none;
+  }
+  .academic-shell .dashboard-recent-link {
+    grid-template-columns: minmax(0, 1fr) 8rem;
+    row-gap: var(--space-tight);
+  }
+  .academic-shell .dashboard-recent-record {
+    grid-column: 1 / -1;
+  }
+  .academic-shell .dashboard-recent-category {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .academic-shell .dashboard-recent-updated {
+    grid-column: 2;
+    grid-row: 2;
+  }
 }
 .academic-shell .dashboard-task-list li {
   display: block;
@@ -6759,11 +6823,5 @@ body:has(.appearance-dialog[open]) {
   .academic-shell .dashboard-track-planned {
     flex-wrap: wrap;
     min-height: 0;
-  }
-  .academic-shell .dashboard-recent-link {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-  .academic-shell .dashboard-recent-link > .record-badge {
-    grid-column: 2;
   }
 }

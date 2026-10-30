@@ -144,3 +144,62 @@ it("shows safe event index diagnostics rather than a misleading zero", async () 
   ).toBeVisible();
   expect(screen.queryByText("0", { exact: true })).not.toBeInTheDocument();
 });
+
+it("renders consistent preview columns without institution text and preserves full long titles and updatedAt", () => {
+  const longTitle =
+    "An extended academic contribution title that should truncate visually without losing its full accessible name";
+  const records = [
+    record,
+    {
+      ...record,
+      id: "S".repeat(20),
+      organization: "",
+      title: longTitle,
+      category: "professional_development" as const,
+    },
+  ];
+  render(<RecentRecords records={records} />);
+  const directory = document.querySelector(".dashboard-recent-directory")!;
+  expect(
+    within(directory as HTMLElement).getByText("Record", { exact: true }),
+  ).toBeInTheDocument();
+  expect(
+    within(directory as HTMLElement).getByText("Category", { exact: true }),
+  ).toBeInTheDocument();
+  expect(
+    within(directory as HTMLElement).getByText("Last Updated", { exact: true }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText("Your most recently updated academic records."),
+  ).toBeVisible();
+  expect(
+    within(directory as HTMLElement).queryByText("University"),
+  ).not.toBeInTheDocument();
+  const rows = directory.querySelectorAll(".dashboard-recent-link");
+  expect(rows).toHaveLength(2);
+  for (const row of rows) {
+    expect(row.children).toHaveLength(3);
+    expect(
+      row.querySelector(".dashboard-recent-record svg"),
+    ).toBeInTheDocument();
+    expect(
+      row.querySelector(".dashboard-recent-category .record-badge"),
+    ).toBeInTheDocument();
+    expect(row.querySelector("time")).toHaveAttribute(
+      "dateTime",
+      record.updatedAt,
+    );
+    expect(row.querySelector("time")).toHaveTextContent(
+      new Intl.DateTimeFormat(undefined, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      }).format(new Date(record.updatedAt)),
+    );
+  }
+  expect(screen.getByTitle(longTitle)).toHaveTextContent(longTitle);
+  expect(
+    screen.getByRole("link", { name: new RegExp(longTitle) }),
+  ).toHaveAttribute("href", `/library?record=${records[1].id}`);
+  expect(record.organization).toBe("University");
+});

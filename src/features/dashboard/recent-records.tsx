@@ -35,7 +35,7 @@ export function RecentRecords({
         </Link>
       </header>
       <p className="muted-text text-sm">
-        Your five most recently updated active academic records.
+        Your most recently updated academic records.
       </p>
       {loading ? (
         <p role="status">Loading recent records…</p>
@@ -50,42 +50,53 @@ export function RecentRecords({
           description="Add an academic record to begin."
         />
       ) : (
-        <ul className="dashboard-recent-list">
-          {records.map((record) => (
-            <li key={record.id}>
-              <a
-                className="dashboard-recent-link"
-                href={referenceHref({ type: "academicRecord", id: record.id })}
-                onClick={(event) => {
-                  if (
-                    event.button ||
-                    event.metaKey ||
-                    event.ctrlKey ||
-                    event.shiftKey ||
-                    event.altKey
-                  )
-                    return;
-                  event.preventDefault();
-                  event.currentTarget.focus();
-                  preview.current?.open(record.id);
-                }}
-              >
-                <BookOpen size={20} aria-hidden="true" />
-                <div className="min-w-0">
-                  <strong>{record.title}</strong>
-                  {record.organization && (
-                    <p className="muted-text text-sm">{record.organization}</p>
-                  )}
-                </div>
-                <RecordCategoryBadge category={record.category} />
-                <span className="muted-text text-sm">
-                  <LocalTimestamp value={record.updatedAt} compact />
-                </span>
-                <ChevronRight size={16} aria-hidden="true" />
-              </a>
-            </li>
-          ))}
-        </ul>
+        <div className="dashboard-recent-directory">
+          <div className="dashboard-recent-columns" aria-hidden="true">
+            <span>Record</span>
+            <span>Category</span>
+            <span>Last Updated</span>
+          </div>
+          <ul className="dashboard-recent-list">
+            {records.map((record) => (
+              <li key={record.id}>
+                <a
+                  className="dashboard-recent-link"
+                  href={referenceHref({
+                    type: "academicRecord",
+                    id: record.id,
+                  })}
+                  onClick={(event) => {
+                    if (
+                      event.button ||
+                      event.metaKey ||
+                      event.ctrlKey ||
+                      event.shiftKey ||
+                      event.altKey
+                    )
+                      return;
+                    event.preventDefault();
+                    event.currentTarget.focus();
+                    preview.current?.open(record.id);
+                  }}
+                >
+                  <span className="dashboard-recent-record">
+                    <BookOpen size={20} aria-hidden="true" />
+                    <strong title={record.title}>{record.title}</strong>
+                  </span>
+                  <span className="dashboard-recent-category">
+                    <span className="sr-only">Category: </span>
+                    <RecordCategoryBadge category={record.category} />
+                  </span>
+                  <span className="dashboard-recent-updated muted-text text-sm">
+                    <span className="sr-only">Last Updated: </span>
+                    <LocalTimestamp value={record.updatedAt} compact />
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {!loading && (
         <Library

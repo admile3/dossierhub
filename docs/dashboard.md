@@ -46,3 +46,11 @@ Shortest browser activation procedure (authorized project owner):
 5. If either widget remains unavailable, use the safe diagnostic to distinguish query prerequisites from permissions/retrieval errors, inspect authorized server logs, and report the precise cause before changing queries or permissions. Successful index creation alone does not prove live integration.
 
 Local verification: 78 focused tests across six Dashboard/Requirements files, TypeScript, targeted ESLint/Prettier, whitespace checks, and isolated Chromium checks at 1920/1280/768/375px across Light/Dark and Comfortable/Compact. Browser checks use synthetic local fixtures, not live Firebase or Preview. No full suite or Production build.
+
+## V2-J.2g recent-record presentation
+
+Recently Updated Records now uses aligned **Record | Category | Last Updated** columns with subdued headers, consistent minimum-height rows, existing icons/category badges, and single-line title truncation with full-title tooltips and accessible text. Institution is omitted only from this preview; canonical data, Library and modal presentation are unchanged. The description reads “Your most recently updated academic records.” The blue View All Records button and shared modal/navigation/focus behavior are preserved.
+
+The layout responds to the card's available width: above 560px, all columns remain on one line with shared header/row column sizes; narrower cards place the title above a category/date line. It retains theme/density tokens and keyboard focus styling. Last Updated still uses `record.updatedAt` through the existing locale/timezone-aware compact `LocalTimestamp`; the active-only descending query and five-record limit are unchanged. No query, index, security-rule, KPI, task or other widget behavior changes accompany this stage.
+
+The owner reports that the indexes were manually activated and the three KPIs and recent-record retrieval now work in Preview. This is user-confirmed operational status, not a new independent cloud inspection. Local validation covers focused recent-preview/Dashboard tests, targeted static checks and isolated responsive browser checks at 1920/1280/768/375px with Light/Dark and Comfortable/Compact, including differing institutions, long titles/categories, column alignment, uniform rows and existing modal navigation.
