@@ -2,7 +2,6 @@ import Link from "next/link";
 import { ArrowRight, type LucideIcon } from "lucide-react";
 import type { CSSProperties } from "react";
 import { destinations } from "@/components/shared/navigation";
-import { dashboardSectionIds } from "./sections";
 
 export type WorkspaceCardData = {
   id: string;
@@ -48,7 +47,7 @@ export function WorkspaceCard({ data }: { data: WorkspaceCardData }) {
         </p>
         {data.status && <p className="text-sm">{data.status}</p>}
         <span className="category-card-action text-sm font-semibold">
-          Open workspace <ArrowRight size={18} aria-hidden="true" />
+          Open <ArrowRight size={18} aria-hidden="true" />
         </span>
       </div>
     </Link>
@@ -57,33 +56,49 @@ export function WorkspaceCard({ data }: { data: WorkspaceCardData }) {
 export function Workspaces() {
   return (
     <section
-      id={dashboardSectionIds.workspaces}
-      className="ui-stack"
-      aria-labelledby="dashboard-workspaces-title"
+      className="surface-card ui-stack"
+      aria-labelledby="dashboard-quick-access-title"
     >
       <div>
-        <h2 id="dashboard-workspaces-title" className="text-xl font-semibold">
-          Workspaces
-        </h2>
-        <p className="muted-text text-sm">Jump back in.</p>
+        <h2 id="dashboard-quick-access-title">Quick Access</h2>
+        <p className="muted-text text-sm">
+          Go directly to the tools you use most often.
+        </p>
       </div>
-      <div className="dashboard-workspace-grid">
-        {destinations.flatMap((destination) =>
-          "workspace" in destination
-            ? [
-                <WorkspaceCard
-                  key={destination.id}
-                  data={{
-                    id: destination.id,
-                    title: destination.label,
-                    href: destination.href,
-                    icon: destination.icon,
-                    description: destination.workspace.description,
-                  }}
-                />,
-              ]
-            : [],
-        )}
+      <div className="dashboard-access-grid">
+        {destinations
+          .filter((destination) =>
+            ["library", "requirements", "calendar", "search"].includes(
+              destination.id,
+            ),
+          )
+          .sort(
+            (a, b) =>
+              ["library", "requirements", "calendar", "search"].indexOf(a.id) -
+              ["library", "requirements", "calendar", "search"].indexOf(b.id),
+          )
+          .map((destination) => (
+            <WorkspaceCard
+              key={destination.id}
+              data={{
+                id: destination.id,
+                title:
+                  destination.id === "search"
+                    ? "Universal Search"
+                    : destination.label,
+                href: destination.href,
+                icon: destination.icon,
+                description: (
+                  {
+                    library: "Manage records and supporting documents.",
+                    requirements: "Review requirements and their tasks.",
+                    calendar: "View appointments and academic dates.",
+                    search: "Find academic records across your library.",
+                  } as Record<string, string>
+                )[destination.id],
+              }}
+            />
+          ))}
       </div>
     </section>
   );

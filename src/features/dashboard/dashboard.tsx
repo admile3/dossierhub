@@ -1,81 +1,50 @@
-import { BookOpen, Paperclip, ListChecks, Target } from "lucide-react";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { PanelEmptyState } from "@/components/shared/panel-section";
 import { WelcomeActions } from "./welcome";
-import { StatisticCard, type StatisticCardData } from "./statistic-card";
 import { Workspaces } from "./workspaces";
-import { dashboardSectionIds } from "./sections";
+import { RecordStatistics } from "./record-statistics";
+import { DashboardTasks } from "./tasks";
 
-const statistics: readonly StatisticCardData[] = [
-  {
-    id: "academic-records",
-    title: "Academic records",
-    icon: BookOpen,
-    unavailableReason: "Library-wide totals are not available yet.",
-  },
-  {
-    id: "supporting-documents",
-    title: "Supporting documents",
-    icon: Paperclip,
-    unavailableReason: "Document totals are not available yet.",
-  },
-  {
-    id: "outstanding-items",
-    title: "Outstanding items",
-    icon: ListChecks,
-    unavailableReason: "No requirements checklist is connected.",
-  },
-  {
-    id: "requirements-progress",
-    title: "Requirements progress",
-    icon: Target,
-    unavailableReason: "Progress will need defined academic requirements.",
-  },
-];
-export function Dashboard({ displayName }: { displayName: string | null }) {
+export function Dashboard({
+  displayName,
+  summary,
+}: {
+  displayName: string | null;
+  summary?: ReactNode;
+}) {
   return (
-    <div className="dashboard-sections">
+    <div className="dashboard-foundation ui-stack">
       <WelcomeActions displayName={displayName} />
-      <section
-        id={dashboardSectionIds.statistics}
-        className="ui-stack"
-        aria-labelledby="dashboard-statistics-title"
-      >
-        <h2 id="dashboard-statistics-title" className="text-xl font-semibold">
-          At a glance
-        </h2>
-        <div className="dashboard-statistic-grid">
-          {statistics.map((data) => (
-            <StatisticCard key={data.id} data={data} />
-          ))}
-        </div>
-      </section>
-      <Workspaces />
-      <div className="dashboard-activity-grid">
+      {summary ?? <RecordStatistics summary={{ total: null, active: null }} />}
+      <div className="dashboard-foundation-grid">
         <section
-          id={dashboardSectionIds.activity}
           className="surface-card ui-stack"
-          aria-labelledby="dashboard-activity-title"
+          aria-labelledby="dashboard-track-title"
         >
-          <h2 id="dashboard-activity-title" className="text-xl font-semibold">
-            Recent Activity
-          </h2>
-          <p className="muted-text text-sm">
-            An activity feed is not available yet. View and update your records
-            in Record Library.
-          </p>
+          <h2 id="dashboard-track-title">Academic Track Progress</h2>
+          <PanelEmptyState
+            title="Academic track tracking is planned"
+            description="A future Track Builder will support your academic goals and a primary Dashboard track. No track progress is calculated yet."
+          />
         </section>
+        <Workspaces />
         <section
-          id={dashboardSectionIds.milestones}
           className="surface-card ui-stack"
-          aria-labelledby="dashboard-milestones-title"
+          aria-labelledby="dashboard-recent-title"
         >
-          <h2 id="dashboard-milestones-title" className="text-xl font-semibold">
-            Upcoming Milestones
-          </h2>
-          <p className="muted-text text-sm">
-            No milestone calendar is connected. Academic deadlines and review
-            dates are not tracked here yet.
-          </p>
+          <header className="dashboard-widget-header">
+            <h2 id="dashboard-recent-title">Recently Updated Records</h2>
+            <Link className="text-link" href="/library">
+              View All Records
+            </Link>
+          </header>
+          <PanelEmptyState
+            title="Recent records are not available yet"
+            description="Open Record Library to view and update your academic records."
+          />
         </section>
+        <DashboardTasks />
       </div>
     </div>
   );

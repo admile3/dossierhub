@@ -24,6 +24,9 @@ vi.mock("@/lib/data/user-profile", () => ({
 vi.mock("@/features/auth/sign-out", () => ({
   SignOut: () => <button>Sign out</button>,
 }));
+vi.mock("@/features/dashboard/record-summary", () => ({
+  DashboardRecordSummary: () => <span>Record summary</span>,
+}));
 import Dashboard from "@/app/(workspace)/dashboard/page";
 import Login from "@/app/login/page";
 import { AccountUnavailableError } from "@/lib/data/user-profile";

@@ -14,11 +14,13 @@ export function WelcomeActions({
       aria-label="Welcome and quick actions"
     >
       <PageHeader
-        appearance="plain"
-        title={
-          displayName ? `Welcome, ${displayName}` : "Welcome to DossierHub"
+        eyebrow="Dashboard"
+        title="Your Academic Workspace"
+        description={
+          displayName
+            ? `Welcome, ${displayName}. Review your records and return to your academic work.`
+            : "Review your records and return to your academic work."
         }
-        description="Your private academic workspace."
       >
         <div className="dashboard-quick-actions">
           <Link

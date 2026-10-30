@@ -1,3 +1,6 @@
+import { Suspense } from "react";
+import { DashboardRecordSummary } from "@/features/dashboard/record-summary";
+import { RecordStatistics } from "@/features/dashboard/record-statistics";
 import { Dashboard } from "@/features/dashboard/dashboard";
 import { AppShell } from "@/components/shared/app-shell";
 import { PageHeader } from "@/components/shared/page-header";
@@ -25,5 +28,18 @@ export default async function DashboardPage() {
       </AppShell>
     );
   }
-  return <Dashboard displayName={profile.displayName} />;
+  return (
+    <Dashboard
+      displayName={profile.displayName}
+      summary={
+        <Suspense
+          fallback={
+            <RecordStatistics summary={{ total: null, active: null }} loading />
+          }
+        >
+          <DashboardRecordSummary />
+        </Suspense>
+      }
+    />
+  );
 }

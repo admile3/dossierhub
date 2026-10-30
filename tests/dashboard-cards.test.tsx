@@ -8,8 +8,6 @@ import {
   StatisticCard,
   type StatisticCardData,
 } from "@/features/dashboard/statistic-card";
-import { destinations } from "@/components/shared/navigation";
-import { dashboardSectionIds } from "@/features/dashboard/sections";
 afterEach(cleanup);
 const base: StatisticCardData = {
   id: "test",
@@ -21,40 +19,34 @@ describe("dashboard information architecture", () => {
   it("renders the fixed hierarchy with real workspace destinations and no fabricated data", () => {
     render(<Dashboard displayName="Scholar" />);
     expect(
-      screen.getByRole("heading", { name: "Welcome, Scholar" }),
+      screen.getByRole("heading", { name: "Your Academic Workspace" }),
     ).toBeInTheDocument();
-    for (const id of Object.values(dashboardSectionIds))
-      expect(document.getElementById(id)).toBeInTheDocument();
+    expect(screen.getByText(/Welcome, Scholar/)).toBeVisible();
+    for (const [name, href] of [
+      ["Record Library", "/library"],
+      ["Requirements & Tasks", "/requirements"],
+      ["Calendar", "/calendar"],
+      ["Universal Search", "/search"],
+    ])
+      expect(screen.getByRole("link", { name })).toHaveAttribute("href", href);
+    expect(screen.getByRole("heading", { name: "Quick Access" })).toBeVisible();
     expect(
-      Array.from(document.querySelectorAll("section[id]")).map(
-        (node) => node.id,
-      ),
-    ).toEqual(Object.values(dashboardSectionIds));
-    for (const destination of destinations) {
-      if ("workspace" in destination)
-        expect(
-          screen.getByRole("link", { name: destination.label }),
-        ).toHaveAttribute("href", destination.href);
-      else
-        expect(
-          screen.queryByRole("link", { name: destination.label }),
-        ).not.toBeInTheDocument();
-    }
-    expect(
-      screen.queryByRole("link", { name: "Teaching" }),
+      screen.queryByRole("heading", { name: "Workspaces" }),
     ).not.toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Add Academic Record" }),
     ).toHaveAttribute("href", "/library?action=create");
     expect(
-      screen.getByRole("link", { name: "Open Record Library" }),
+      screen.getByRole("link", { name: "View All Records" }),
     ).toHaveAttribute("href", "/library");
+    expect(
+      screen.getByText("Academic track tracking is planned"),
+    ).toBeVisible();
+    expect(
+      screen.getByText("Recent records are not available yet"),
+    ).toBeVisible();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     expect(screen.queryByText(/^\d+%?$/)).not.toBeInTheDocument();
-    expect(
-      screen.getByText(/activity feed is not available/),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/No milestone calendar/)).toBeInTheDocument();
   });
 });
 describe("statistic cards", () => {
