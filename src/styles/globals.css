@@ -6446,3 +6446,118 @@ body:has(.appearance-dialog[open]) {
 .academic-shell .tag-editor-metadata dd {
   margin: 0;
 }
+
+/* V2 Search composes existing controls/results; matching and preview stay unchanged. */
+.academic-shell .universal-search .search-main-field {
+  min-width: 0;
+}
+.academic-shell .universal-search .search-input-row input {
+  min-width: 0;
+}
+.academic-shell .universal-search .module-toolbar-main {
+  align-items: end;
+}
+.academic-shell .universal-search .module-toolbar-main > .form-field {
+  display: grid;
+  gap: var(--space-tight);
+  flex: 0 1 16rem;
+}
+.academic-shell .search-guidance {
+  display: grid;
+  gap: var(--space-tight);
+}
+.academic-shell .search-guidance p {
+  margin: 0;
+}
+.academic-shell .universal-search .search-directory-table {
+  table-layout: fixed;
+}
+.academic-shell .search-result-identity {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-tight);
+  min-width: 0;
+}
+.academic-shell .search-result-identity > svg {
+  align-self: start;
+  flex-shrink: 0;
+  color: var(--primary);
+  margin-top: 0.15rem;
+}
+.academic-shell .search-result-identity .library-record-title,
+.academic-shell .search-record-cell p {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.academic-shell .search-directory-row > :is(th, td) {
+  padding: var(--space-inline);
+}
+.academic-shell .search-directory-row:focus-within {
+  background: var(--navigation-active);
+}
+.academic-shell .search-directory-row .record-chips li {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.academic-shell .search-result-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-inline);
+}
+.academic-shell .search-result-footer .search-coverage {
+  flex: 1 1 18rem;
+}
+@media (hover: hover) {
+  .academic-shell .search-directory-row:hover {
+    background: var(--secondary-surface);
+  }
+}
+@media (min-width: 1101px) {
+  .academic-shell .search-directory-table th:nth-child(2) {
+    width: 15%;
+  }
+  .academic-shell .search-directory-table th:nth-child(3) {
+    width: 25%;
+  }
+  .academic-shell .search-directory-table th:nth-child(4) {
+    width: 12%;
+  }
+  .academic-shell .search-directory-table th:nth-child(5) {
+    width: 10%;
+  }
+}
+@media (max-width: 640px) {
+  .academic-shell .universal-search .module-toolbar-main > .form-field {
+    flex: 1 1 10rem;
+  }
+}
+.academic-shell .search-directory-row .record-chips li {
+  color: var(--foreground);
+}
+@media (max-width: 1100px) {
+  .academic-shell .search-directory-table tbody tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: var(--space-inline);
+  }
+  .academic-shell .search-directory-row > :is(th, td) {
+    padding: 0;
+    min-width: 0;
+  }
+  .academic-shell .search-directory-table td[data-label="Category"] {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .academic-shell .search-directory-table td[data-label="Status"] {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .academic-shell .search-directory-table td[data-label="Tags"] {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+  .academic-shell .search-directory-table td[data-label="Action"] {
+    grid-row: 4;
+  }
+}

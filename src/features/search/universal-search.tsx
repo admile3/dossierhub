@@ -1,14 +1,19 @@
 "use client";
-import { PageHeader, PageBreadcrumbs } from "@/components/shared/page-header";
+import {
+  ModuleToolbar,
+  PageHeader,
+  PageBreadcrumbs,
+} from "@/components/shared/page-header";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, Eye, Hash } from "lucide-react";
+import { Search, Eye, Hash, BookOpen } from "lucide-react";
 import { recordCategories } from "@/schemas/record";
 import {
   RecordCategoryBadge,
   RecordStatusBadge,
 } from "@/features/library/record-detail";
 import { tagSearchToken, type SearchPage } from "@/schemas/search";
+import { PanelEmptyState } from "@/components/shared/panel-section";
 import type { GlobalTag } from "@/schemas/tag";
 import { Library, type RecordPreviewHandle } from "@/features/library/library";
 
@@ -190,7 +195,7 @@ function SearchPanel({ parameters }: { parameters: string }) {
               aria-expanded={suggestOpen && prefix !== undefined}
               aria-controls={`${id}-suggestions`}
               aria-activedescendant={activeId}
-              aria-describedby={`${id}-help`}
+              aria-describedby={`${id}-help ${id}-scope`}
               value={q}
               maxLength={300}
               autoComplete="off"
@@ -266,12 +271,8 @@ function SearchPanel({ parameters }: { parameters: string }) {
               </p>
             </div>
           )}
-          <p id={`${id}-help`} className="muted-text text-sm">
-            Search by title, contributor, organization, or #tag. Add multiple
-            tags to narrow results.
-          </p>
         </div>
-        <div className="search-filters">
+        <ModuleToolbar label="Search filters">
           <div className="form-field">
             <label htmlFor={`${id}-category`}>Category</label>
             <select
@@ -323,6 +324,16 @@ function SearchPanel({ parameters }: { parameters: string }) {
               Clear search
             </button>
           )}
+        </ModuleToolbar>
+        <div className="search-guidance">
+          <p id={`${id}-help`} className="muted-text text-sm">
+            Use a text phrase or exact #tag name. Multiple tags narrow results
+            together.
+          </p>
+          <p id={`${id}-scope`} className="muted-text text-sm">
+            Academic records only. Requirements, tasks, calendar events, and
+            attachment names or contents are not currently searchable.
+          </p>
         </div>
       </form>
       <section
@@ -333,14 +344,20 @@ function SearchPanel({ parameters }: { parameters: string }) {
         <h2 id="search-results-heading">
           {initial.get("q")?.trim() ? "Search results" : "Ready to search"}
         </h2>
-        <p role="status" className="muted-text text-sm">
+        <p role="status" aria-live="polite" className="muted-text text-sm">
           {loading
-            ? "Searching your records…"
-            : latest?.unresolvedTags.length
-              ? "No records were searched because a registered tag could not be resolved."
-              : pages.length
-                ? `${count} result${count === 1 ? "" : "s"} shown. ${latest?.nextCursor ? "More records remain — continue searching to see additional matches." : "Search complete for the selected filters."}`
-                : ""}
+            ? count
+              ? `Searching more records… ${count} loaded result${count === 1 ? " remains" : "s remain"} available.`
+              : "Searching your records…"
+            : error
+              ? count
+                ? `${count} loaded result${count === 1 ? "" : "s"} retained. Search could not finish; retry the request.`
+                : "Search could not finish. Retry the request."
+              : latest?.unresolvedTags.length
+                ? "No records were searched because a registered tag could not be resolved."
+                : pages.length
+                  ? `${count} loaded result${count === 1 ? "" : "s"}. ${latest?.nextCursor ? "More records remain — continue searching to see additional matches." : "Search complete for the selected filters."}`
+                  : ""}
         </p>
         {error && (
           <div role="alert" className="auth-error surface-card">
@@ -366,19 +383,21 @@ function SearchPanel({ parameters }: { parameters: string }) {
             </p>
           </div>
         ) : !initial.get("q")?.trim() ? (
-          <div className="search-ready">
-            <Search size={23} aria-hidden="true" />
-            <p>
-              Search existing academic records by a phrase or registered tag.
-            </p>
-          </div>
+          <PanelEmptyState
+            title="Find an academic record"
+            description="Search existing academic records by a phrase or registered tag."
+          />
         ) : (
           !loading &&
           !error &&
           !count && (
             <div className="surface-card search-empty">
               <Search aria-hidden="true" />
-              <h3>No matches in the records checked</h3>
+              <h3>
+                {latest?.nextCursor
+                  ? "No matches in the records checked"
+                  : "No matching records"}
+              </h3>
               <p>
                 {latest?.nextCursor
                   ? "Continue searching: additional records have not been checked yet."
@@ -404,26 +423,32 @@ function SearchPanel({ parameters }: { parameters: string }) {
                 {pages
                   .flatMap((page) => page.results)
                   .map((result) => (
-                    <tr key={`${result.type}-${result.id}`}>
+                    <tr
+                      key={`${result.type}-${result.id}`}
+                      className="search-directory-row"
+                    >
                       <th scope="row" className="search-record-cell">
-                        <a
-                          className="library-record-title"
-                          href={result.href}
-                          onClick={(event) => {
-                            if (
-                              event.button !== 0 ||
-                              event.metaKey ||
-                              event.ctrlKey ||
-                              event.shiftKey ||
-                              event.altKey
-                            )
-                              return;
-                            event.preventDefault();
-                            preview.current?.open(result.id);
-                          }}
-                        >
-                          {result.title}
-                        </a>
+                        <div className="search-result-identity">
+                          <BookOpen size={18} aria-hidden="true" />
+                          <a
+                            className="library-record-title"
+                            href={result.href}
+                            onClick={(event) => {
+                              if (
+                                event.button !== 0 ||
+                                event.metaKey ||
+                                event.ctrlKey ||
+                                event.shiftKey ||
+                                event.altKey
+                              )
+                                return;
+                              event.preventDefault();
+                              preview.current?.open(result.id);
+                            }}
+                          >
+                            {result.title}
+                          </a>
+                        </div>
                         {result.context && (
                           <p className="muted-text text-sm">{result.context}</p>
                         )}
@@ -472,27 +497,29 @@ function SearchPanel({ parameters }: { parameters: string }) {
             </table>
           </div>
         )}
-        {!!pages.length && !latest?.unresolvedTags.length && (
-          <details className="search-coverage">
-            <summary>Search coverage</summary>
-            <p>
-              {scanned} candidate records checked. Matches are prioritized
-              within each retrieved segment, not globally ranked.{" "}
-              {latest?.nextCursor
-                ? "Additional records remain unchecked."
-                : "The selected filters have been fully traversed."}
-            </p>
-          </details>
-        )}
-        {latest?.nextCursor && (
-          <button
-            className="button button-secondary"
-            disabled={loading}
-            onClick={() => void load(latest.nextCursor!)}
-          >
-            Continue search
-          </button>
-        )}
+        <div className="search-result-footer">
+          {!!pages.length && !latest?.unresolvedTags.length && !error && (
+            <details className="search-coverage">
+              <summary>Search coverage</summary>
+              <p>
+                {scanned} candidate records checked. Matches are prioritized
+                within each retrieved segment, not globally ranked.{" "}
+                {latest?.nextCursor
+                  ? "Additional records remain unchecked."
+                  : "The selected filters have been fully traversed."}
+              </p>
+            </details>
+          )}
+          {latest?.nextCursor && (
+            <button
+              className="button button-secondary"
+              disabled={loading}
+              onClick={() => void load(latest.nextCursor!)}
+            >
+              Continue search
+            </button>
+          )}
+        </div>
       </section>
       <Library
         initialPage={{ records: [], nextCursor: null }}

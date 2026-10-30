@@ -334,11 +334,11 @@ it("preserves dirty-edit dismissal safeguards in Search and guards the Library d
   fireEvent.change(screen.getByLabelText("Title (required)"), {
     target: { value: "Unsaved title" },
   });
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   fireEvent(
     screen.getByRole("dialog"),
     new Event("cancel", { cancelable: true }),
   );
+  fireEvent.click(screen.getByRole("button", { name: "Keep Editing" }));
   expect(screen.getByLabelText("Title (required)")).toHaveValue(
     "Unsaved title",
   );
@@ -346,9 +346,10 @@ it("preserves dirty-edit dismissal safeguards in Search and guards the Library d
     name: "Open in Record Library",
   });
   expect(fireEvent.click(destination)).toBe(false);
-  expect(confirm).toHaveBeenCalledTimes(2);
-  confirm.mockReturnValue(true);
+  expect(screen.getByRole("button", { name: "Discard Changes" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Keep Editing" }));
   fireEvent.click(screen.getByRole("button", { name: "Close record dialog" }));
+  fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
   expect(location.search).toBe("?q=research");
 });
 
@@ -431,4 +432,91 @@ it("guards pending saves and refreshes the selected record without refetching Se
       url.startsWith("/api/academic-records?"),
     ),
   ).toBe(false);
+});
+
+it("keeps record-only coverage guidance associated with the prominent search field", () => {
+  vi.stubGlobal("fetch", vi.fn());
+  render(<UniversalSearch />);
+  const input = screen.getByRole("combobox", {
+    name: "Search records or use #tag",
+  });
+  expect(input).toHaveAccessibleDescription(/Academic records only/);
+  expect(
+    screen.getByRole("group", { name: "Search filters" }),
+  ).toContainElement(screen.getByLabelText("Category"));
+  expect(
+    screen.getByText(
+      /attachment names or contents are not currently searchable/,
+    ),
+  ).toBeVisible();
+  expect(screen.getByText("Find an academic record")).toBeVisible();
+  expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+});
+
+it("distinguishes completed no matches from an incomplete empty segment", async () => {
+  state.parameters = "q=missing";
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(response({ ...page, results: [], scanned: 12 })),
+  );
+  render(<UniversalSearch />);
+  await screen.findByRole("heading", { name: "No matching records" });
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "0 loaded results. Search complete for the selected filters.",
+  );
+  expect(
+    screen.queryByRole("button", { name: "Continue search" }),
+  ).not.toBeInTheDocument();
+});
+
+it("retains results through failed continuation, retries the same cursor and labels coverage honestly", async () => {
+  state.parameters = "q=Research";
+  let finish!: (value: unknown) => void;
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(response({ ...page, nextCursor: "next" }))
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    )
+    .mockResolvedValueOnce(
+      response({
+        ...page,
+        results: [{ ...row, id: "S".repeat(20), title: "Second result" }],
+      }),
+    );
+  vi.stubGlobal("fetch", fetcher);
+  render(<UniversalSearch />);
+  await screen.findByRole("link", { name: row.title });
+  fireEvent.click(screen.getByRole("button", { name: "Continue search" }));
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "1 loaded result remains available",
+  );
+  expect(
+    screen.getByRole("button", { name: "Continue search" }),
+  ).toBeDisabled();
+  expect(screen.getByRole("link", { name: row.title })).toBeVisible();
+  await act(async () =>
+    finish(response({ error: "Continuation unavailable" }, false)),
+  );
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "Continuation unavailable",
+  );
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "1 loaded result retained. Search could not finish",
+  );
+  expect(
+    screen.queryByText(/Search complete for the selected filters/),
+  ).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Retry search" }));
+  await screen.findByRole("link", { name: "Second result" });
+  expect(fetcher.mock.calls.slice(1).map(([url]) => url)).toEqual(
+    Array(2).fill("/api/search?q=Research&cursor=next"),
+  );
+  expect(screen.getAllByRole("link", { name: row.title })).toHaveLength(1);
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "2 loaded results. Search complete",
+  );
 });
