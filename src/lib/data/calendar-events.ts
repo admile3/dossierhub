@@ -1,3 +1,4 @@
+import { dashboardReadFailure } from "./dashboard-error";
 import "server-only";
 import { eventCountWindow } from "@/schemas/dashboard";
 import { createHash } from "node:crypto";
@@ -303,7 +304,7 @@ export async function countUpcomingEvents(zone: unknown, now = new Date()) {
         .get(),
     ]);
     return { count: timed.data().count + allDay.data().count, ...window };
-  } catch {
-    return { count: null, ...window };
+  } catch (error) {
+    return { count: null, failure: dashboardReadFailure(error), ...window };
   }
 }

@@ -114,3 +114,33 @@ it("restores a direct preview only after the streamed recent widget is ready", a
     ),
   ).toHaveLength(1);
 });
+
+it("uses the shared primary navigation style and a safe index-specific unavailable reason", () => {
+  render(
+    <RecentRecords
+      records={null}
+      unavailableReason="Required query index is not ready. Contact the project owner."
+    />,
+  );
+  expect(
+    screen.getByRole("link", { name: "View All Records" }),
+  ).toHaveAttribute("href", "/library");
+  expect(screen.getByRole("link", { name: "View All Records" })).toHaveClass(
+    "button-primary",
+  );
+  expect(screen.getByText(/Required query index/)).toBeVisible();
+});
+it("shows safe event index diagnostics rather than a misleading zero", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ count: null, failure: "index" }),
+    }),
+  );
+  render(<UpcomingEvents />);
+  expect(
+    await screen.findByText(/Required query index is not ready/),
+  ).toBeVisible();
+  expect(screen.queryByText("0", { exact: true })).not.toBeInTheDocument();
+});

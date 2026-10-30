@@ -6708,12 +6708,19 @@ body:has(.appearance-dialog[open]) {
   padding: 0;
 }
 .academic-shell .dashboard-task-link {
-  grid-template-columns: minmax(0, 1fr) minmax(7rem, auto) auto auto auto;
+  grid-template-columns: minmax(0, 1fr) 7.5rem 6.5rem 7.5rem 1rem;
+  min-height: 68px;
+  padding-block: var(--space-inline);
+}
+.academic-shell .dashboard-task-link > .record-badge {
+  justify-self: start;
+  white-space: nowrap;
 }
 .academic-shell .dashboard-task-date {
   color: var(--ui-accent, var(--muted));
   font-size: 0.8125rem;
   display: grid;
+  white-space: nowrap;
 }
 .academic-shell .dashboard-task-date small {
   font-weight: 600;
@@ -6727,15 +6734,22 @@ body:has(.appearance-dialog[open]) {
   outline-offset: 2px;
   border-radius: var(--control-radius);
 }
-@media (max-width: 1450px) {
-  .academic-shell .dashboard-task-link {
-    grid-template-columns: minmax(0, 1fr) auto;
+@media (min-width: 701px) and (max-width: 1450px) {
+  .academic-shell .dashboard-foundation-grid:has(.dashboard-task-list) {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .academic-shell .dashboard-task-link > div:first-child {
-    grid-column: 1 / -1;
+}
+@media (max-width: 700px) {
+  .academic-shell .dashboard-task-link {
+    grid-template-columns: minmax(0, 1fr) 7.5rem 1rem;
   }
   .academic-shell .dashboard-task-link > .record-badge {
+    grid-row: 2;
     justify-self: start;
+  }
+  .academic-shell .dashboard-task-link > svg {
+    grid-column: 3;
+    grid-row: 1;
   }
 }
 @media (max-width: 700px) {

@@ -1,9 +1,16 @@
 "use client";
 import { useEffect, useState } from "react";
 import { CalendarDays } from "lucide-react";
+import {
+  dashboardFailureMessage,
+  type DashboardReadFailure,
+} from "@/lib/data/dashboard-error";
 import { StatisticCard } from "./statistic-card";
 export function UpcomingEvents() {
-  const [data, setData] = useState<{ count: number | null } | null>(null);
+  const [data, setData] = useState<{
+    count: number | null;
+    failure?: DashboardReadFailure;
+  } | null>(null);
   useEffect(() => {
     const abort = new AbortController();
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -36,8 +43,7 @@ export function UpcomingEvents() {
           : data.count === null
             ? "unavailable"
             : "ready",
-        unavailableReason:
-          "Event summary unavailable. Revisit Dashboard to retry.",
+        unavailableReason: `Event summary unavailable. ${data?.failure ? dashboardFailureMessage(data.failure) : "Revisit Dashboard to retry."}`,
         supportingText:
           "Account-wide native events starting in the next 30 days; all-day includes today.",
       }}

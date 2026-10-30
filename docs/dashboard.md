@@ -23,3 +23,26 @@ The requested active-only recently-updated query needs an absent `status`/`updat
 The recent-record pause is superseded by an authorized fixed-five active-record helper and shared Library preview rows. The repository includes the required recent index and two native-event aggregate indexes; deployment is separately authorized, never automatic. Missing indexes degrade to unavailable widgets rather than empty/zero values. Upcoming Events is a third account-wide KPI sourced from two owner-filtered aggregates using the browser's validated timezone, not a loaded Calendar page. See the [final query/index definitions and deployment prerequisite](design/dossierhub-v2-dashboard-refinement-assessment.md#v2-j2e-implementation-status).
 
 Task titles now navigate to validated workspace/requirement/task targets in the existing Requirements editor. Dates/status/priority are independently aligned; urgency comes from date-only comparisons with local today. The task preview still reads at most one requirement page and labels incomplete coverage. Neutral Track Builder illustration, balanced cards and compact shortcuts follow the approved mockup without fictional progress or new track features. The shared header/sidebar, record ownership, attachment lifecycle and client-deny rules are unchanged.
+
+## V2-J.2f polish and activation status
+
+Task rows now use distinct title/context, fixed-width concise calendar date/urgency, status and priority areas. At intermediate widths the lower pair stacks to preserve readable columns; mobile keeps dates beside titles and badges beneath. View All Records and Manage Tasks reuse the shared primary-button styling and existing routes. Retrieval failures expose only a safe index-prerequisite, permission or generic retrieval classification; authentication/account exceptions still follow existing handling. A failed aggregate is unavailable, never a fabricated zero.
+
+The owner authorized only the three V2-J.2e indexes for project `dossierhub-6a2e3`, default Firestore database. Definitions match the implementation. **No indexes were deployed or independently inspected in V2-J.2f:** this execution environment's configured Google credential file is an empty JSON object, and no authenticated Firebase cloud connector is available. Existing equivalents, live database identity, readiness and both live Dashboard integrations remain unverified. Missing indexes are a plausible cause of the screenshot, not a confirmed diagnosis. No security rules, documents, environment variables or other resources were changed.
+
+Shortest browser activation procedure (authorized project owner):
+
+1. Open Firebase Console → `dossierhub-6a2e3` → Firestore Database → confirm `(default)` → Indexes. Inspect existing equivalents first; reuse Enabled equivalents without recreating them.
+2. Create only missing **Collection** scope indexes below, preserving all other indexes. Console may append the document-name field automatically; verify its direction.
+
+   | Collection        | Ordered fields                                  |
+   | ----------------- | ----------------------------------------------- |
+   | `academicRecords` | `status ASC`, `updatedAt DESC`, `__name__ DESC` |
+   | `calendarEvents`  | `ownerUid ASC`, `allDay ASC`, `startsAt ASC`    |
+   | `calendarEvents`  | `ownerUid ASC`, `allDay ASC`, `startDate ASC`   |
+
+3. Record each actual state: Building, Enabled/Ready, or Failed. Wait for Enabled before judging live widgets. Do not use a whole-file Firebase deployment: it could include unrelated definitions.
+4. Sign into the feature Preview with an authorized existing account. Read-only: compare the five newest **active** records by updated timestamp against Library; open/close a recent record to verify the shared modal. Compare Upcoming Events with native Calendar event starts using the documented timed/all-day 30-day boundaries and viewer timezone. Multi-day documents count once; record-date projections do not count; deleted native events are absent. Do not create data to force a zero; verify zero only if the existing account/window has none.
+5. If either widget remains unavailable, use the safe diagnostic to distinguish query prerequisites from permissions/retrieval errors, inspect authorized server logs, and report the precise cause before changing queries or permissions. Successful index creation alone does not prove live integration.
+
+Local verification: 78 focused tests across six Dashboard/Requirements files, TypeScript, targeted ESLint/Prettier, whitespace checks, and isolated Chromium checks at 1920/1280/768/375px across Light/Dark and Comfortable/Compact. Browser checks use synthetic local fixtures, not live Firebase or Preview. No full suite or Production build.

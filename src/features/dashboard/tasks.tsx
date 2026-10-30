@@ -7,7 +7,7 @@ import { Badge } from "@/components/shared/visual";
 import { useLocalToday } from "./use-local-today";
 import { taskTargetHref, taskUrgency } from "@/schemas/dashboard";
 import { ChevronRight } from "lucide-react";
-import { readableDate } from "@/features/library/record-detail";
+import { taskDueDate } from "@/schemas/dashboard";
 import {
   priorities,
   taskStatuses,
@@ -42,8 +42,8 @@ export function DashboardTasks() {
     >
       <header className="dashboard-widget-header">
         <h2 id="dashboard-tasks-title">Open Tasks</h2>
-        <Link className="text-link" href="/requirements">
-          Manage tasks
+        <Link className="button button-primary" href="/requirements">
+          Manage Tasks
         </Link>
       </header>
       {context?.loading ? (
@@ -146,7 +146,7 @@ function WorkspaceTasks({
                     >
                       <span>
                         {task.dueDate
-                          ? readableDate(task.dueDate)
+                          ? taskDueDate(task.dueDate)
                           : "No due date"}
                       </span>
                       {task.dueDate && (

@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
   rows: [] as Record<string, unknown>[],
   calls: [] as unknown[][],
   fail: false,
+  failureCode: 9,
 }));
 vi.mock("@/lib/auth/session", () => ({ currentSession: state.session }));
 vi.mock("@/lib/data/user-profile", () => ({ ownProfile: state.profile }));
@@ -34,13 +35,19 @@ vi.mock("@/lib/firebase/admin", () => ({
             count: () => ({
               get: async () => {
                 state.calls.push([path, filters, "count"]);
-                if (state.fail) throw Error("missing index");
+                if (state.fail)
+                  throw Object.assign(Error("private provider details"), {
+                    code: state.failureCode,
+                  });
                 return { data: () => ({ count: matching().length }) };
               },
             }),
             get: async () => {
               state.calls.push([path, filters, orders, cap]);
-              if (state.fail) throw Error("missing index");
+              if (state.fail)
+                throw Object.assign(Error("private provider details"), {
+                  code: state.failureCode,
+                });
               return {
                 docs: matching()
                   .sort((a, b) => {
@@ -94,6 +101,7 @@ beforeEach(() => {
   state.rows = [];
   state.calls = [];
   state.fail = false;
+  state.failureCode = 9;
 });
 it("counts native starting events once using exclusive window boundaries and no workspace subset", async () => {
   const window = eventCountWindow("America/New_York", now),
@@ -266,4 +274,23 @@ it("declares the exact collection-scope recent and event aggregate indexes witho
       ),
     ).toHaveLength(1);
   }
+});
+
+it("distinguishes unavailable indexes, permission failures and other aggregate errors without leaking provider details", async () => {
+  state.fail = true;
+  for (const [code, failure] of [
+    [9, "index"],
+    [7, "permission"],
+    [13, "retrieval"],
+  ] as const) {
+    state.failureCode = code;
+    const result = await countUpcomingEvents("UTC", now);
+    expect(result).toMatchObject({ count: null, failure });
+    expect(JSON.stringify(result)).not.toContain("private provider details");
+  }
+});
+it("formats concise calendar dates without timezone shifts", async () => {
+  const { taskDueDate } = await import("@/schemas/dashboard");
+  expect(taskDueDate("2026-10-23")).toBe("Oct 23, 2026");
+  expect(taskDueDate("invalid")).toBe("Due date unavailable");
 });

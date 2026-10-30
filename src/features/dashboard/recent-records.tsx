@@ -13,9 +13,11 @@ import { referenceHref } from "@/schemas/reference";
 export function RecentRecords({
   records,
   loading = false,
+  unavailableReason = "Open Record Library or revisit Dashboard to retry.",
 }: {
   records: AcademicRecord[] | null;
   loading?: boolean;
+  unavailableReason?: string;
 }) {
   const preview = useRef<RecordPreviewHandle>(null);
   useEffect(() => {
@@ -28,7 +30,7 @@ export function RecentRecords({
     >
       <header className="dashboard-widget-header">
         <h2 id="dashboard-recent-title">Recently Updated Records</h2>
-        <Link className="text-link" href="/library">
+        <Link className="button button-primary" href="/library">
           View All Records
         </Link>
       </header>
@@ -40,7 +42,7 @@ export function RecentRecords({
       ) : records === null ? (
         <PanelEmptyState
           title="Recent records unavailable"
-          description="Open Record Library or revisit Dashboard to retry."
+          description={unavailableReason}
         />
       ) : !records.length ? (
         <PanelEmptyState

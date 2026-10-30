@@ -79,3 +79,16 @@ export function taskUrgency(due: string, today: string) {
       }
     : { label: "Later", tone: "neutral" as const };
 }
+
+/** Format calendar dates without converting them to the browser's timezone. */
+export function taskDueDate(value: string) {
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(date.getTime())
+    ? new Intl.DateTimeFormat("en", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        timeZone: "UTC",
+      }).format(date)
+    : "Due date unavailable";
+}
