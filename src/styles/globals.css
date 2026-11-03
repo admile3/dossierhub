@@ -7094,6 +7094,28 @@ body:has(.appearance-dialog[open]) {
 .academic-shell .track-editor-content {
   display: grid;
   gap: var(--space-stack);
+  container: track-editor / inline-size;
+}
+.academic-shell .track-phase-field {
+  min-width: 0;
+}
+.academic-shell .track-milestone-schedule {
+  align-items: start;
+}
+.academic-shell .track-manage-phases {
+  justify-self: start;
+  padding-inline: 0;
+  font-size: 0.8125rem;
+}
+.academic-shell .track-milestone-status-fields {
+  display: grid;
+  gap: var(--space-inline);
+  align-items: start;
+}
+@container track-editor (min-width: 32rem) {
+  .academic-shell .track-milestone-status-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .academic-shell .track-editor-content fieldset.ui-stack {
   min-width: 0;

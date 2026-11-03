@@ -775,21 +775,30 @@ export function MilestoneEditor({
               onChange={(e) => set("title", e.target.value)}
             />
           </label>
-          <div className="track-form-columns">
-            <label className="form-field">
-              <span>Phase / Group</span>
-              <select
-                value={session.draft.phaseId ?? ""}
-                onChange={(e) => set("phaseId", e.target.value || null)}
+          <div className="track-form-columns track-milestone-schedule">
+            <div className="track-phase-field">
+              <label className="form-field">
+                <span>Phase / Group</span>
+                <select
+                  value={session.draft.phaseId ?? ""}
+                  onChange={(e) => set("phaseId", e.target.value || null)}
+                >
+                  <option value="">Ungrouped</option>
+                  {track.phases.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                className="button button-text track-manage-phases"
+                type="button"
+                onClick={onManagePhases}
               >
-                <option value="">Ungrouped</option>
-                {track.phases.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+                Manage phases in Edit Track
+              </button>
+            </div>
             <label className="form-field">
               <span>Target date</span>
               <input
@@ -799,13 +808,6 @@ export function MilestoneEditor({
               />
             </label>
           </div>
-          <button
-            className="button button-text"
-            type="button"
-            onClick={onManagePhases}
-          >
-            Manage phases in Edit Track
-          </button>
           <label className="form-field">
             <span>Description</span>
             <textarea
@@ -816,34 +818,36 @@ export function MilestoneEditor({
               onChange={(e) => set("description", e.target.value)}
             />
           </label>
-          <fieldset className="track-completion-options">
-            <legend>Completion (Self-Reported)</legend>
-            {(["not_completed", "completed"] as const).map((value) => (
-              <label key={value}>
-                <input
-                  type="radio"
-                  name={`${formId}-completion`}
-                  checked={session.draft.completionStatus === value}
-                  onChange={() => set("completionStatus", value)}
-                />
-                {value === "completed" ? "Completed" : "Not Completed"}
-              </label>
-            ))}
-          </fieldset>
-          <label className="form-field">
-            <span>Institutional Status (User Reported)</span>
-            <select
-              aria-label="Institutional Status (User Reported)"
-              value={session.draft.institutionalStatus}
-              onChange={(e) => set("institutionalStatus", e.target.value)}
-            >
-              {institutionalStatuses.map((status) => (
-                <option key={status} value={status}>
-                  {institutionalLabels[status]}
-                </option>
+          <div className="track-milestone-status-fields">
+            <fieldset className="track-completion-options">
+              <legend>Completion (Self-Reported)</legend>
+              {(["not_completed", "completed"] as const).map((value) => (
+                <label key={value}>
+                  <input
+                    type="radio"
+                    name={`${formId}-completion`}
+                    checked={session.draft.completionStatus === value}
+                    onChange={() => set("completionStatus", value)}
+                  />
+                  {value === "completed" ? "Completed" : "Not Completed"}
+                </label>
               ))}
-            </select>
-          </label>
+            </fieldset>
+            <label className="form-field">
+              <span>Institutional Status (User Reported)</span>
+              <select
+                aria-label="Institutional Status (User Reported)"
+                value={session.draft.institutionalStatus}
+                onChange={(e) => set("institutionalStatus", e.target.value)}
+              >
+                {institutionalStatuses.map((status) => (
+                  <option key={status} value={status}>
+                    {institutionalLabels[status]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
           <p className="muted-text text-sm">
             Institutional decisions are recorded by you, not independently
             verified by DossierHub. They do not change completion progress.
