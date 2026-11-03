@@ -1,0 +1,506 @@
+"use client";
+import { useState } from "react";
+import {
+  GraduationCap,
+  Layers,
+  TrendingUp,
+  Target,
+  Star,
+  ArrowUp,
+  ArrowDown,
+  Plus,
+  Pencil,
+} from "lucide-react";
+import {
+  Badge,
+  ProgressIndicator,
+  ExpandableGroup,
+  Tabs,
+} from "@/components/shared/visual";
+import { ActionMore } from "@/components/shared/action-more";
+import { PanelEmptyState } from "@/components/shared/panel-section";
+import { readableDate, LocalTimestamp } from "@/features/library/record-detail";
+import {
+  TRACK_LIMITS,
+  trackProgress,
+  type AcademicTrack,
+} from "@/schemas/academic-track";
+import {
+  trackTypeLabels,
+  institutionalLabels,
+  type TrackSummary,
+} from "./track-fields";
+const icons = {
+  phd_completion: GraduationCap,
+  tenure: Layers,
+  promotion: TrendingUp,
+  certification: Target,
+  custom: Target,
+};
+export function TrackType({ type }: { type: AcademicTrack["type"] }) {
+  return (
+    <span className={`record-badge track-type-${type}`}>
+      {trackTypeLabels[type]}
+    </span>
+  );
+}
+export function TrackStatus({
+  track,
+}: {
+  track: Pick<AcademicTrack, "archived" | "status">;
+}) {
+  return (
+    <Badge
+      tone={track.archived || track.status === "paused" ? "neutral" : "success"}
+    >
+      {track.archived
+        ? "Archived"
+        : track.status === "paused"
+          ? "Paused"
+          : "Active"}
+    </Badge>
+  );
+}
+export function PrimaryBadge() {
+  return (
+    <Badge tone="info">
+      <Star size={12} aria-hidden="true" />
+      Primary
+    </Badge>
+  );
+}
+type Actions = {
+  onOpen: (id: string) => void;
+  onEdit: (id: string) => void;
+  onPrimary: (track: Pick<AcademicTrack, "id" | "workspaceId">) => void;
+  onArchive: (
+    track: Pick<AcademicTrack, "id" | "revision" | "archived" | "name">,
+  ) => void;
+  busy: boolean;
+};
+export function TrackOverview({
+  tracks,
+  primaryId,
+  ...actions
+}: Actions & { tracks: TrackSummary[]; primaryId: string | null }) {
+  return (
+    <div className="surface-card track-directory">
+      <table className="track-table">
+        <caption className="sr-only">Academic tracks in this workspace</caption>
+        <thead>
+          <tr>
+            {[
+              "Track",
+              "Type",
+              "Progress (Self-Reported)",
+              "Milestones",
+              "Target Completion",
+              "Status",
+              "Actions",
+            ].map((label) => (
+              <th scope="col" key={label}>
+                {label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {tracks.map((track) => {
+            const Icon = icons[track.type];
+            return (
+              <tr
+                key={track.id}
+                className={track.id === primaryId ? "is-primary" : ""}
+              >
+                <th scope="row" data-label="Track">
+                  <button
+                    className="track-name"
+                    disabled={actions.busy}
+                    onClick={() => actions.onOpen(track.id)}
+                  >
+                    <span className="track-icon">
+                      <Icon size={24} aria-hidden="true" />
+                    </span>
+                    <span>
+                      <strong>{track.name}</strong>
+                      {track.description && <small>{track.description}</small>}
+                    </span>
+                  </button>
+                </th>
+                <td data-label="Type">
+                  <TrackType type={track.type} />
+                </td>
+                <td data-label="Progress (Self-Reported)">
+                  {track.archived ? (
+                    <span className="muted-text">Archived</span>
+                  ) : track.progress.percent === null ? (
+                    <span className="muted-text">No milestones</span>
+                  ) : (
+                    <ProgressIndicator
+                      value={track.progress.percent}
+                      label={`${track.name}: self-reported completion`}
+                    />
+                  )}
+                </td>
+                <td data-label="Milestones">
+                  {track.progress.complete} / {track.progress.total}
+                </td>
+                <td data-label="Target Completion">
+                  {track.targetDate ? (
+                    readableDate(track.targetDate)
+                  ) : (
+                    <span className="muted-text">Not set</span>
+                  )}
+                </td>
+                <td data-label="Status">
+                  <div className="track-badges">
+                    {track.id === primaryId && <PrimaryBadge />}
+                    <TrackStatus track={track} />
+                  </div>
+                </td>
+                <td data-label="Actions">
+                  <ActionMore title={track.name}>
+                    <button
+                      disabled={actions.busy}
+                      onClick={() => actions.onOpen(track.id)}
+                    >
+                      Open Track
+                    </button>
+                    {!track.archived && (
+                      <>
+                        <button
+                          disabled={actions.busy}
+                          onClick={() => actions.onEdit(track.id)}
+                        >
+                          Edit Track
+                        </button>
+                        <button
+                          disabled={actions.busy || track.id === primaryId}
+                          onClick={() => actions.onPrimary(track)}
+                        >
+                          Set as Primary
+                        </button>
+                      </>
+                    )}
+                    <button
+                      disabled={actions.busy}
+                      onClick={() => actions.onArchive(track)}
+                    >
+                      {track.archived ? "Restore Track" : "Archive Track"}
+                    </button>
+                  </ActionMore>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+export function TrackDetail({
+  track,
+  workspaceName,
+  primary,
+  onEdit,
+  onPrimary,
+  onArchive,
+  busy,
+  onMilestone,
+  onAdd,
+  onComplete,
+  onMove,
+  onDelete,
+}: {
+  track: AcademicTrack;
+  workspaceName: string;
+  primary: boolean;
+  onMilestone: (id: string) => void;
+  onAdd: () => void;
+  onComplete: (id: string) => void;
+  onMove: (id: string, direction: number) => void;
+  onDelete: (id: string) => void;
+} & Omit<Actions, "onOpen" | "onEdit"> & { onEdit: () => void }) {
+  const [tab, setTab] = useState("Milestones"),
+    progress = trackProgress(track.milestones, track.archived);
+  const groups = [...track.phases, { id: null, name: "Ungrouped" }].filter(
+    (group) =>
+      group.id !== null || track.milestones.some((m) => m.phaseId === null),
+  );
+  return (
+    <>
+      <div className="track-detail-identity surface-card">
+        <div className="track-badges">
+          <TrackType type={track.type} />
+          {primary && <PrimaryBadge />}
+          <TrackStatus track={track} />
+          <span className="muted-text text-sm">{workspaceName} workspace</span>
+        </div>
+        <div className="track-detail-actions">
+          {!track.archived && (
+            <button
+              className="button button-secondary"
+              disabled={busy}
+              onClick={onEdit}
+            >
+              <Pencil size={16} aria-hidden="true" />
+              Edit Track
+            </button>
+          )}
+          <ActionMore title={track.name}>
+            {!track.archived && (
+              <button
+                disabled={busy || primary}
+                onClick={() => onPrimary(track)}
+              >
+                Set as Primary
+              </button>
+            )}
+            <button disabled={busy} onClick={() => onArchive(track)}>
+              {track.archived ? "Restore Track" : "Archive Track"}
+            </button>
+          </ActionMore>
+        </div>
+      </div>
+      <section
+        className="surface-card track-progress-summary"
+        aria-label="Track progress summary"
+      >
+        {progress.percent === null ? (
+          <Target size={44} aria-hidden="true" />
+        ) : (
+          <ProgressIndicator
+            circular
+            value={progress.percent}
+            label="Self-reported track completion"
+          />
+        )}
+        <div>
+          <strong>Track Progress (Self-Reported)</strong>
+          <p className="muted-text text-sm">
+            {progress.total
+              ? `${progress.complete} of ${progress.total} milestones completed`
+              : "Add milestones to calculate progress."}
+          </p>
+          {track.archived && (
+            <p className="muted-text text-sm">
+              Archived: historical progress, not an active progress item.
+            </p>
+          )}
+        </div>
+        <div className="track-target">
+          <span className="muted-text text-sm">Target Completion</span>
+          <strong>
+            {track.targetDate ? readableDate(track.targetDate) : "Not set"}
+          </strong>
+        </div>
+      </section>
+      <div className="track-detail-toolbar">
+        <Tabs
+          label="Track sections"
+          options={["Milestones", "Details"]}
+          value={tab}
+          onChange={setTab}
+          panelId="track-content"
+        />
+        {!track.archived && (
+          <button
+            className="button"
+            disabled={
+              busy || track.milestones.length >= TRACK_LIMITS.milestones
+            }
+            onClick={onAdd}
+          >
+            <Plus size={16} aria-hidden="true" />
+            Add Milestone
+          </button>
+        )}
+      </div>
+      <section
+        id="track-content"
+        role="tabpanel"
+        aria-label={tab}
+        className="ui-stack"
+      >
+        {tab === "Details" ? (
+          <div className="surface-card ui-stack">
+            <h2>Track Details</h2>
+            <p className="record-description">
+              {track.description || "No description provided."}
+            </p>
+            <dl className="track-details-grid">
+              <div>
+                <dt>Start date</dt>
+                <dd>
+                  {track.startDate ? readableDate(track.startDate) : "Not set"}
+                </dd>
+              </div>
+              <div>
+                <dt>Target completion</dt>
+                <dd>
+                  {track.targetDate
+                    ? readableDate(track.targetDate)
+                    : "Not set"}
+                </dd>
+              </div>
+              <div>
+                <dt>Created</dt>
+                <dd>
+                  <LocalTimestamp value={track.createdAt} />
+                </dd>
+              </div>
+              <div>
+                <dt>Updated</dt>
+                <dd>
+                  <LocalTimestamp value={track.updatedAt} />
+                </dd>
+              </div>
+            </dl>
+            <p className="muted-text text-sm">
+              Completion and institutional decisions are user reported.
+              DossierHub does not independently verify them.
+            </p>
+          </div>
+        ) : (
+          <>
+            <p className="muted-text text-sm">
+              Completion is self-reported. Institutional Status badges are user
+              reported, not independent verification.
+            </p>
+            {track.milestones.length >= TRACK_LIMITS.milestones && (
+              <p role="status">
+                This track has reached the {TRACK_LIMITS.milestones}-milestone
+                limit. Remove a milestone before adding another.
+              </p>
+            )}
+            {!track.milestones.length ? (
+              <PanelEmptyState
+                title="No milestones yet"
+                description="Add your first milestone, or customize phase groups in Edit Track."
+              />
+            ) : (
+              groups.map((group, index) => {
+                const milestones = track.milestones.filter(
+                  (m) => m.phaseId === group.id,
+                );
+                return (
+                  <ExpandableGroup
+                    key={group.id ?? "ungrouped"}
+                    title={group.name}
+                    description={`${milestones.length} milestone${milestones.length === 1 ? "" : "s"}`}
+                    initialOpen={index === 0}
+                  >
+                    <ul className="track-milestone-list">
+                      {milestones.map((milestone, position) => (
+                        <li
+                          key={milestone.id}
+                          className={milestone.archived ? "is-archived" : ""}
+                        >
+                          <label className="track-completion-toggle">
+                            <input
+                              type="checkbox"
+                              checked={
+                                milestone.completionStatus === "completed"
+                              }
+                              disabled={
+                                busy || track.archived || milestone.archived
+                              }
+                              aria-label={`Mark ${milestone.title} ${milestone.completionStatus === "completed" ? "not completed" : "completed"} (self-reported)`}
+                              onChange={() => onComplete(milestone.id)}
+                            />
+                          </label>
+                          <button
+                            className="track-milestone-title"
+                            disabled={busy}
+                            onClick={() => onMilestone(milestone.id)}
+                          >
+                            {milestone.title}
+                            {milestone.archived && (
+                              <small>Archived milestone</small>
+                            )}
+                          </button>
+                          <span title="Institutional Status (User Reported)">
+                            <span className="sr-only">
+                              Institutional Status (User Reported):{" "}
+                            </span>
+                            <Badge
+                              tone={
+                                milestone.institutionalStatus === "accepted"
+                                  ? "success"
+                                  : milestone.institutionalStatus === "rejected"
+                                    ? "danger"
+                                    : milestone.institutionalStatus ===
+                                        "revisions_requested"
+                                      ? "warning"
+                                      : milestone.institutionalStatus ===
+                                          "pending_review"
+                                        ? "info"
+                                        : "neutral"
+                              }
+                            >
+                              {
+                                institutionalLabels[
+                                  milestone.institutionalStatus
+                                ]
+                              }
+                            </Badge>
+                          </span>
+                          <span className="muted-text text-sm">
+                            {milestone.targetDate
+                              ? readableDate(milestone.targetDate)
+                              : "No target date"}
+                          </span>
+                          <ActionMore title={milestone.title}>
+                            <button
+                              disabled={busy}
+                              onClick={() => onMilestone(milestone.id)}
+                            >
+                              {track.archived
+                                ? "View Milestone"
+                                : "Edit Milestone"}
+                            </button>
+                            {!track.archived && (
+                              <>
+                                <button
+                                  disabled={busy || !position}
+                                  onClick={() => onMove(milestone.id, -1)}
+                                >
+                                  <ArrowUp size={14} aria-hidden="true" />
+                                  Move up in phase
+                                </button>
+                                <button
+                                  disabled={
+                                    busy || position === milestones.length - 1
+                                  }
+                                  onClick={() => onMove(milestone.id, 1)}
+                                >
+                                  <ArrowDown size={14} aria-hidden="true" />
+                                  Move down in phase
+                                </button>
+                                <button
+                                  disabled={busy}
+                                  onClick={() => onDelete(milestone.id)}
+                                >
+                                  Delete Milestone
+                                </button>
+                              </>
+                            )}
+                          </ActionMore>
+                        </li>
+                      ))}
+                    </ul>
+                    {!milestones.length && (
+                      <p className="muted-text text-sm">
+                        No milestones in this phase.
+                      </p>
+                    )}
+                  </ExpandableGroup>
+                );
+              })
+            )}
+          </>
+        )}
+      </section>
+    </>
+  );
+}

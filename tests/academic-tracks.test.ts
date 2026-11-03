@@ -706,6 +706,12 @@ it("pages owner track metadata with bounded continuation and archived filtering"
   const page = await listAcademicTracks(wid, {});
   expect(page.tracks).toHaveLength(25);
   expect(page.tracks[0]).not.toHaveProperty("milestones");
+  expect(page.tracks[0].progress).toMatchObject({
+    provenance: "user_reported",
+    percent: 0,
+    complete: 0,
+    total: 5,
+  });
   expect(
     (await listAcademicTracks(wid, { cursor: page.nextCursor })).tracks,
   ).toHaveLength(2);

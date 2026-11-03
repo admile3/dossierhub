@@ -9,6 +9,7 @@ import {
 const versionOne = {
   phd_completion: {
     name: "PhD Completion",
+    description: "Organize your doctoral pathway, from coursework to defense.",
     type: "phd_completion",
     phases: [
       "Coursework",
@@ -20,6 +21,8 @@ const versionOne = {
   },
   tenure: {
     name: "Tenure Track",
+    description:
+      "Plan your academic contributions and tenure review preparation.",
     type: "tenure",
     phases: [
       "Research and scholarship",
@@ -31,6 +34,7 @@ const versionOne = {
   },
   academic_promotion: {
     name: "Academic Promotion",
+    description: "Prepare for your next academic rank and promotion review.",
     type: "promotion",
     phases: [
       "Research contributions",
@@ -40,7 +44,12 @@ const versionOne = {
       "Institutional review",
     ],
   },
-  blank: { name: "Start Blank", type: "custom", phases: [] },
+  blank: {
+    name: "Start Blank",
+    description: "Create a fully customizable track from scratch.",
+    type: "custom",
+    phases: [],
+  },
 } as const;
 /** Retain immutable older definitions when adding future versions. */
 export const academicTrackTemplateVersions = { 1: versionOne } as const;

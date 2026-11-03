@@ -1,0 +1,809 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Plus, ArrowLeft, RefreshCw } from "lucide-react";
+import {
+  PageHeader,
+  PageBreadcrumbs,
+  ModuleToolbar,
+} from "@/components/shared/page-header";
+import { WorkspaceFrame } from "@/components/shared/workspace-frame";
+import { PanelEmptyState } from "@/components/shared/panel-section";
+import { SegmentedControl } from "@/components/shared/visual";
+import { RecordModal } from "@/features/library/record-modal";
+import { type Confirmation } from "@/components/shared/confirmation";
+import { useToast } from "@/components/shared/toast-provider";
+import {
+  useAcademicWorkspaces,
+  workspaceMutation,
+} from "@/features/workspaces/workspace-context";
+import {
+  TRACK_LIMITS,
+  type AcademicTrack,
+  type TrackInput,
+  milestoneFieldsSchema,
+} from "@/schemas/academic-track";
+import { recordIdSchema } from "@/schemas/record";
+import { trackRequest, trackURL, type TrackPage } from "./track-fields";
+import { TrackOverview, TrackDetail } from "./track-views";
+import {
+  CreateTrackEditor,
+  TrackEditor,
+  MilestoneEditor,
+} from "./track-editors";
+import { useTrackNavigation, parseTrackLocation } from "./track-navigation";
+
+type PanelState = (
+  | { kind: "create" }
+  | { kind: "track"; track: AcademicTrack }
+  | { kind: "milestone"; track: AcademicTrack; milestoneId?: string }
+) & { epoch?: number };
+export function AcademicTracks() {
+  const context = useAcademicWorkspaces(),
+    toast = useToast();
+  const [panel, setPanel] = useState<PanelState | null>(null),
+    [filter, setFilter] = useState("All"),
+    [pageSnapshot, setPage] = useState<(TrackPage & { scope: string }) | null>(
+      null,
+    ),
+    [snapshot, setSelected] = useState<AcademicTrack | null>(null),
+    [primary, setPrimary] = useState<{
+      workspaceId: string;
+      trackId: string;
+    } | null>(null);
+  const [error, setError] = useState(""),
+    [primaryError, setPrimaryError] = useState(""),
+    [busy, setBusy] = useState(false),
+    [moreBusy, setMoreBusy] = useState(false),
+    [reload, setReload] = useState(0),
+    [confirmation, setConfirmation] = useState<Confirmation>();
+  const operation = useRef(false),
+    mounted = useRef(true),
+    opener = useRef<HTMLElement | null>(null),
+    main = useRef<HTMLDivElement>(null),
+    currentTrack = useRef<AcademicTrack | null>(null),
+    sequence = useRef(0),
+    listSequence = useRef(0),
+    priorWorkspace = useRef<string | null>(null),
+    switchingLink = useRef(false);
+  const ownRevisions = useRef(new Map<string, number>());
+  const panelSerial = useRef(0);
+  function showPanel(next: PanelState) {
+    setPanel({ ...next, epoch: ++panelSerial.current });
+  }
+  const closePanel = useCallback(() => setPanel(null), []);
+  const isBusy = useCallback(
+    () => operation.current || !!confirmation,
+    [confirmation],
+  );
+  const acceptLocation = useCallback(() => {
+    setPanel(null);
+    setError("");
+  }, []);
+  const navigation = useTrackNavigation(acceptLocation, isBusy);
+  const wid = context?.selected?.id ?? null,
+    workspaceName = context?.selected?.name ?? "";
+  let target: { workspaceId: string | null; trackId: string | null } = {
+      workspaceId: null,
+      trackId: null,
+    },
+    invalid = "";
+  try {
+    if (navigation.url) target = parseTrackLocation(navigation.url);
+  } catch {
+    invalid =
+      "This Academic Tracks link is invalid. Return to Academic Tracks to continue.";
+  }
+  const mismatch = !!target.workspaceId && !!wid && target.workspaceId !== wid,
+    trackId = target.trackId;
+  const locationReady = !!navigation.url;
+  const listScope = `${wid}:${filter}`;
+  const page = pageSnapshot?.scope === listScope ? pageSnapshot : null;
+  const selected =
+    snapshot?.id === trackId && snapshot.workspaceId === wid ? snapshot : null;
+  const focusTrackId = selected?.id ?? null;
+  const focusInitialized = useRef(false);
+  useEffect(() => {
+    if (!focusInitialized.current) {
+      focusInitialized.current = true;
+      return;
+    }
+    const heading = main.current?.querySelector<HTMLElement>("h1");
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+  }, [focusTrackId]);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (
+      priorWorkspace.current &&
+      wid !== priorWorkspace.current &&
+      !switchingLink.current
+    )
+      navigation.navigate(wid ? trackURL(wid) : "/academic-tracks", true);
+    priorWorkspace.current = wid;
+    switchingLink.current = false;
+  });
+  function captureFocus() {
+    const element = document.activeElement as HTMLElement | null;
+    opener.current =
+      element?.closest(".attachment-more")?.querySelector("summary") ?? element;
+  }
+  function restoreFocus() {
+    if (opener.current?.isConnected) {
+      opener.current.focus();
+      return;
+    }
+    const heading = main.current?.querySelector<HTMLElement>("h1");
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+  }
+  const readPrimary = useCallback(
+    (signal?: AbortSignal) =>
+      trackRequest<{ target: { workspaceId: string; trackId: string } | null }>(
+        "/api/academic-tracks/primary",
+        { signal },
+      )
+        .then((result) => {
+          if (!signal?.aborted && mounted.current) {
+            setPrimary(result.target);
+            setPrimaryError("");
+          }
+        })
+        .catch((error) => {
+          if (!signal?.aborted && mounted.current) {
+            setPrimary(null);
+            setPrimaryError(
+              error instanceof Error
+                ? error.message
+                : "Primary track unavailable.",
+            );
+          }
+        }),
+    [],
+  );
+  useEffect(() => {
+    if (!wid || invalid || mismatch || !locationReady) return;
+    const abort = new AbortController(),
+      ticket = ++listSequence.current;
+    void trackRequest<TrackPage>(
+      `/api/academic-workspaces/${wid}/tracks?${new URLSearchParams({ archived: filter === "All" ? "all" : filter === "Archived" ? "archived" : "active" })}`,
+      { signal: abort.signal },
+    )
+      .then((value) => {
+        if (!abort.signal.aborted && ticket === listSequence.current)
+          setPage({ ...value, scope: listScope });
+      })
+      .catch((error) => {
+        if (!abort.signal.aborted && ticket === listSequence.current)
+          setError(error.message);
+      });
+    void readPrimary(abort.signal);
+    return () => abort.abort();
+  }, [
+    wid,
+    filter,
+    reload,
+    invalid,
+    mismatch,
+    readPrimary,
+    locationReady,
+    listScope,
+  ]);
+  const readSelected = useCallback(
+    (id: string, signal?: AbortSignal) => {
+      if (!wid) return Promise.resolve();
+      const ticket = ++sequence.current;
+      return trackRequest<AcademicTrack>(
+        `/api/academic-workspaces/${wid}/tracks/${id}`,
+        { signal },
+      )
+        .then((track) => {
+          if (
+            ticket === sequence.current &&
+            !signal?.aborted &&
+            mounted.current
+          ) {
+            currentTrack.current = track;
+            setSelected(track);
+          }
+        })
+        .catch((error) => {
+          if (
+            ticket === sequence.current &&
+            !signal?.aborted &&
+            mounted.current
+          ) {
+            currentTrack.current = null;
+            setSelected(null);
+            setError(
+              error instanceof Error ? error.message : "Track unavailable.",
+            );
+          }
+        });
+    },
+    [wid],
+  );
+  useEffect(() => {
+    currentTrack.current = null;
+    sequence.current++;
+    if (!trackId || invalid || mismatch) return;
+    const abort = new AbortController();
+    void readSelected(trackId, abort.signal);
+    return () => abort.abort();
+  }, [trackId, invalid, mismatch, readSelected]);
+  const refresh = () => {
+    setError("");
+    setReload((v) => v + 1);
+    if (trackId) void readSelected(trackId);
+  };
+  function guarded(action: () => void) {
+    navigation.request(action);
+  }
+  function openPanel(next: PanelState) {
+    captureFocus();
+    guarded(() => showPanel(next));
+  }
+  function go(id?: string) {
+    if (wid) navigation.navigate(trackURL(wid, id));
+  }
+  async function patch(
+    id: string,
+    change: { revision: number; action: string; [key: string]: unknown },
+  ) {
+    if (!wid) throw Error("Choose an active workspace.");
+    const result = await trackRequest<{ id: string; milestoneId?: string }>(
+      `/api/academic-workspaces/${wid}/tracks/${id}`,
+      workspaceMutation(change),
+    );
+    ownRevisions.current.set(`${wid}:${id}`, change.revision + 1);
+    setReload((v) => v + 1);
+    if (trackId === id) await readSelected(id);
+    toast.success("Track updated.");
+    return result;
+  }
+  function perform(action: () => Promise<void>) {
+    if (operation.current) return;
+    operation.current = true;
+    setBusy(true);
+    setError("");
+    void action()
+      .catch((error) => {
+        if (mounted.current) {
+          setError(
+            error.message ??
+              "The change could not be confirmed. Reload before retrying.",
+          );
+          toast.error(error.message ?? "Unable to update track.");
+        }
+      })
+      .finally(() => {
+        operation.current = false;
+        if (mounted.current) setBusy(false);
+      });
+  }
+  function editTrack(id: string) {
+    captureFocus();
+    guarded(() => {
+      setPanel(null);
+      perform(async () => {
+        const track = await trackRequest<AcademicTrack>(
+          `/api/academic-workspaces/${wid}/tracks/${id}`,
+        );
+        if (track.archived) throw Error("Restore this track before editing.");
+        showPanel({ kind: "track", track });
+      });
+    });
+  }
+  function confirmAction(
+    title: string,
+    description: string,
+    label: string,
+    action: () => Promise<void>,
+  ) {
+    setConfirmation({
+      title,
+      description,
+      confirmLabel: label,
+      cancelLabel: "Cancel",
+      onCancel: () => {
+        if (!operation.current) setConfirmation(undefined);
+      },
+      onConfirm: () => {
+        if (operation.current) return;
+        operation.current = true;
+        setBusy(true);
+        setConfirmation((old) =>
+          old ? { ...old, busy: true, error: undefined } : old,
+        );
+        void action()
+          .then(() => setConfirmation(undefined))
+          .catch((error) => {
+            setConfirmation((old) =>
+              old
+                ? {
+                    ...old,
+                    busy: false,
+                    error:
+                      error.message ??
+                      "Unable to save. Reload and review before retrying.",
+                  }
+                : old,
+            );
+            toast.error(error.message ?? "Unable to update track.");
+          })
+          .finally(() => {
+            operation.current = false;
+            if (mounted.current) setBusy(false);
+          });
+      },
+    });
+  }
+  function archive(
+    track: Pick<AcademicTrack, "id" | "revision" | "archived" | "name">,
+  ) {
+    guarded(() =>
+      confirmAction(
+        track.archived ? "Restore this track?" : "Archive this track?",
+        track.archived
+          ? "The track becomes editable again. It will not automatically become primary."
+          : "Milestones and history are preserved. A matching primary preference will be cleared.",
+        track.archived ? "Restore Track" : "Archive Track",
+        async () => {
+          await patch(track.id, {
+            action: "archive",
+            revision: Math.max(
+              track.revision,
+              ownRevisions.current.get(`${wid}:${track.id}`) ?? track.revision,
+            ),
+            archived: !track.archived,
+          });
+          setPanel(null);
+          await readPrimary();
+        },
+      ),
+    );
+  }
+  function makePrimary(track: Pick<AcademicTrack, "id" | "workspaceId">) {
+    guarded(() =>
+      perform(async () => {
+        await trackRequest(
+          "/api/academic-tracks/primary",
+          workspaceMutation({
+            workspaceId: track.workspaceId,
+            trackId: track.id,
+          }),
+        );
+        setPrimary({ workspaceId: track.workspaceId, trackId: track.id });
+        setPrimaryError("");
+        toast.success("Primary track selected.");
+      }),
+    );
+  }
+  function deleteMilestone(id: string, revision?: number) {
+    const track =
+      currentTrack.current ??
+      (panel && panel.kind !== "create" ? panel.track : null);
+    if (!track) return;
+    confirmAction(
+      "Delete this milestone?",
+      "This removes the milestone from the current track and may change progress. History and linked resources are preserved. Unsaved edits to this milestone will be discarded.",
+      "Delete Milestone",
+      async () => {
+        await patch(track.id, {
+          action: "milestone-remove",
+          revision: revision ?? track.revision,
+          milestoneId: id,
+        });
+        setPanel(null);
+      },
+    );
+  }
+  function changeMilestone(
+    id: string,
+    action: "complete" | "move",
+    direction = 0,
+  ) {
+    guarded(() => {
+      setPanel(null);
+      perform(async () => {
+        const track = currentTrack.current;
+        if (!track || track.archived)
+          throw Error("Reload an active track before editing milestones.");
+        const milestone = track.milestones.find((m) => m.id === id);
+        if (!milestone) throw Error("Milestone unavailable.");
+        if (action === "complete")
+          await patch(track.id, {
+            action: "milestone-save",
+            revision: track.revision,
+            milestoneId: id,
+            fields: {
+              ...milestoneFieldsSchema.parse(
+                Object.fromEntries(
+                  Object.keys(milestoneFieldsSchema.shape).map((key) => [
+                    key,
+                    milestone[key as keyof typeof milestone],
+                  ]),
+                ),
+              ),
+              completionStatus:
+                milestone.completionStatus === "completed"
+                  ? "not_completed"
+                  : "completed",
+            },
+          });
+        else {
+          const siblings = track.milestones.filter(
+              (m) => m.phaseId === milestone.phaseId,
+            ),
+            index = siblings.findIndex((m) => m.id === id),
+            other = siblings[index + direction];
+          if (!other) return;
+          const ids = track.milestones.map((m) => m.id),
+            a = ids.indexOf(id),
+            b = ids.indexOf(other.id);
+          [ids[a], ids[b]] = [ids[b], ids[a]];
+          await patch(track.id, {
+            action: "milestone-reorder",
+            revision: track.revision,
+            milestoneIds: ids,
+          });
+        }
+      });
+    });
+  }
+  async function loadMore() {
+    if (!wid || !page?.nextCursor || moreBusy) return;
+    const ticket = listSequence.current;
+    setMoreBusy(true);
+    try {
+      const next = await trackRequest<TrackPage>(
+        `/api/academic-workspaces/${wid}/tracks?${new URLSearchParams({ archived: filter === "All" ? "all" : filter === "Archived" ? "archived" : "active", cursor: page.nextCursor })}`,
+      );
+      if (ticket === listSequence.current)
+        setPage((old) =>
+          old
+            ? {
+                scope: listScope,
+                tracks: [
+                  ...new Map(
+                    [...old.tracks, ...next.tracks].map((t) => [t.id, t]),
+                  ).values(),
+                ],
+                nextCursor: next.nextCursor,
+              }
+            : { ...next, scope: listScope },
+        );
+    } catch (error) {
+      if (mounted.current && ticket === listSequence.current)
+        setError(
+          error instanceof Error
+            ? error.message
+            : "Unable to load more tracks.",
+        );
+    } finally {
+      if (mounted.current) setMoreBusy(false);
+    }
+  }
+  const shared = {
+    onGuard: navigation.setGuard,
+    onClose: closePanel,
+    onAfterClose: restoreFocus,
+    onReload: () =>
+      guarded(() => {
+        closePanel();
+        refresh();
+      }),
+    externalBusy: busy || !!confirmation,
+  };
+  let editor = null;
+  if (panel && wid) {
+    if (panel.kind === "create")
+      editor = (
+        <CreateTrackEditor
+          key={`create-${panel.epoch}`}
+          {...shared}
+          workspaceName={workspaceName}
+          onCreate={async (value) => {
+            const result = await trackRequest<{ id: string }>(
+              `/api/academic-workspaces/${wid}/tracks`,
+              workspaceMutation(value, "POST"),
+            );
+            recordIdSchema.parse(result.id);
+            setReload((v) => v + 1);
+            toast.success("Track created.");
+            return result;
+          }}
+          onCreated={(id) => navigation.navigate(trackURL(wid, id), true)}
+        />
+      );
+    if (panel.kind === "track")
+      editor = (
+        <TrackEditor
+          key={`track-${panel.track.id}-${panel.epoch}`}
+          {...shared}
+          track={panel.track}
+          workspaceName={workspaceName}
+          onSave={async (fields: TrackInput, revision: number) => {
+            await patch(panel.track.id, { action: "edit", revision, fields });
+          }}
+        />
+      );
+    if (panel.kind === "milestone")
+      editor = (
+        <MilestoneEditor
+          key={`milestone-${panel.track.id}-${panel.milestoneId ?? "new"}-${panel.epoch}`}
+          {...shared}
+          track={panel.track}
+          milestoneId={panel.milestoneId}
+          onSave={async (fields, revision, milestoneId) => {
+            const result = await patch(panel.track.id, {
+              action: "milestone-save",
+              revision,
+              milestoneId,
+              fields,
+            });
+            return { milestoneId: recordIdSchema.parse(result.milestoneId) };
+          }}
+          onDelete={(revision, id) => deleteMilestone(id, revision)}
+          onManagePhases={() => editTrack(panel.track.id)}
+        />
+      );
+  }
+  const title = trackId
+    ? (selected?.name ?? "Academic Track")
+    : "Academic Tracks";
+  const header = (
+    <PageHeader
+      title={title}
+      eyebrow="ACADEMIC TRACKS"
+      description={
+        trackId
+          ? undefined
+          : "Define and track progress toward your academic and professional goals."
+      }
+      breadcrumbs={
+        trackId ? (
+          <PageBreadcrumbs
+            items={[
+              {
+                label: "Academic Tracks",
+                href: wid ? trackURL(wid) : "/academic-tracks",
+              },
+              { label: selected?.name ?? "Track" },
+            ]}
+          />
+        ) : undefined
+      }
+    >
+      {!trackId && wid && !mismatch && !invalid && (
+        <button
+          className="button"
+          disabled={busy}
+          onClick={() => openPanel({ kind: "create" })}
+        >
+          <Plus size={18} aria-hidden="true" />
+          Create Track
+        </button>
+      )}
+    </PageHeader>
+  );
+  return (
+    <div className="academic-tracks" ref={main}>
+      <WorkspaceFrame resizable panel={editor}>
+        <div className="ui-stack">
+          {header}
+          {!navigation.url || context?.loading ? (
+            <p role="status">Loading academic workspace…</p>
+          ) : context?.error ? (
+            <div role="alert">
+              {context.error}
+              <button
+                className="button button-secondary"
+                onClick={() => void context.refresh().catch(() => {})}
+              >
+                Retry workspace
+              </button>
+            </div>
+          ) : invalid ? (
+            <div role="alert">
+              {invalid}
+              <button
+                className="button button-secondary"
+                onClick={() => navigation.navigate("/academic-tracks")}
+              >
+                Return to Academic Tracks
+              </button>
+            </div>
+          ) : !wid ? (
+            <PanelEmptyState
+              title="Choose an academic workspace"
+              description="Select an active workspace in the sidebar, or create one in Manage workspaces to start building tracks."
+            />
+          ) : mismatch ? (
+            <div className="surface-card ui-stack">
+              <p>
+                This track belongs to another workspace. Switch context to open
+                it.
+              </p>
+              <button
+                className="button"
+                onClick={() => {
+                  switchingLink.current = true;
+                  void context?.select(target.workspaceId).catch((error) => {
+                    switchingLink.current = false;
+                    setError(error.message);
+                  });
+                }}
+              >
+                Switch workspace to open track
+              </button>
+            </div>
+          ) : (
+            <>
+              {busy && <p role="status">Updating academic track…</p>}
+              {error && (
+                <div role="alert" className="surface-card ui-stack">
+                  <p className="auth-error">{error}</p>
+                  <button
+                    className="button button-secondary"
+                    disabled={busy}
+                    onClick={() =>
+                      guarded(() => {
+                        closePanel();
+                        refresh();
+                      })
+                    }
+                  >
+                    <RefreshCw size={16} aria-hidden="true" />
+                    Reload current data
+                  </button>
+                </div>
+              )}
+              {primaryError && (
+                <p role="alert">
+                  Primary preference unavailable: {primaryError}
+                </p>
+              )}
+              {trackId ? (
+                <>
+                  {!selected && !error ? (
+                    <p role="status">Loading track…</p>
+                  ) : selected ? (
+                    <TrackDetail
+                      key={selected.id}
+                      track={selected}
+                      workspaceName={workspaceName}
+                      primary={
+                        primary?.workspaceId === wid &&
+                        primary.trackId === selected.id
+                      }
+                      busy={busy}
+                      onEdit={() => editTrack(selected.id)}
+                      onPrimary={makePrimary}
+                      onArchive={archive}
+                      onMilestone={(id) =>
+                        openPanel({
+                          kind: "milestone",
+                          track: selected,
+                          milestoneId: id,
+                        })
+                      }
+                      onAdd={() => {
+                        if (
+                          selected.milestones.length < TRACK_LIMITS.milestones
+                        )
+                          openPanel({ kind: "milestone", track: selected });
+                      }}
+                      onComplete={(id) => changeMilestone(id, "complete")}
+                      onMove={(id, direction) =>
+                        changeMilestone(id, "move", direction)
+                      }
+                      onDelete={(id) => guarded(() => deleteMilestone(id))}
+                    />
+                  ) : (
+                    !error && (
+                      <PanelEmptyState
+                        title="Track unavailable"
+                        description="Return to Academic Tracks or reload current data."
+                      />
+                    )
+                  )}
+                  <button
+                    className="button button-secondary"
+                    disabled={busy}
+                    onClick={() => go()}
+                  >
+                    <ArrowLeft size={16} aria-hidden="true" />
+                    Academic Tracks
+                  </button>
+                </>
+              ) : (
+                <>
+                  <ModuleToolbar label="Track controls">
+                    <SegmentedControl
+                      label="Show tracks"
+                      options={["All", "Active", "Archived"]}
+                      value={filter}
+                      onChange={(value) =>
+                        guarded(() => {
+                          closePanel();
+                          setFilter(value);
+                        })
+                      }
+                    />
+                    <span className="muted-text text-sm">
+                      {workspaceName} · workspace-owned tracks
+                    </span>
+                  </ModuleToolbar>
+                  {!page && !error ? (
+                    <p role="status">Loading tracks…</p>
+                  ) : page?.tracks.length ? (
+                    <TrackOverview
+                      tracks={page.tracks}
+                      primaryId={
+                        primary?.workspaceId === wid ? primary.trackId : null
+                      }
+                      busy={busy}
+                      onOpen={go}
+                      onEdit={editTrack}
+                      onPrimary={makePrimary}
+                      onArchive={archive}
+                    />
+                  ) : page ? (
+                    <div className="surface-card ui-stack">
+                      <PanelEmptyState
+                        title={
+                          filter === "Archived"
+                            ? "No archived tracks"
+                            : "No tracks in this view"
+                        }
+                        description="Start with a predefined academic pathway or a fully customizable blank track."
+                      />
+                      <button
+                        className="button"
+                        disabled={busy}
+                        onClick={() => openPanel({ kind: "create" })}
+                      >
+                        Create Track
+                      </button>
+                    </div>
+                  ) : null}
+                  {page?.nextCursor && (
+                    <button
+                      className="button button-secondary"
+                      disabled={busy || moreBusy}
+                      onClick={() => void loadMore()}
+                    >
+                      {moreBusy ? "Loading…" : "Load More Tracks"}
+                    </button>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </div>
+      </WorkspaceFrame>
+      {confirmation && (
+        <RecordModal
+          titleId="app-confirmation-title"
+          eyebrow="ACADEMIC TRACK"
+          closeLabel="Cancel confirmation"
+          onRequestClose={confirmation.onCancel}
+          onAfterClose={() => {}}
+          message=""
+          confirmation={confirmation}
+        >
+          <span />
+        </RecordModal>
+      )}
+    </div>
+  );
+}

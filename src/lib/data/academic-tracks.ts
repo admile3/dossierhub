@@ -17,6 +17,7 @@ import { workspaceIdSchema } from "@/schemas/academic-workspace";
 import { recordIdSchema } from "@/schemas/record";
 import {
   TRACK_LIMITS,
+  trackProgress,
   trackInputSchema,
   trackCreateSchema,
   trackChangeSchema,
@@ -380,65 +381,18 @@ export async function listAcademicTracks(workspaceId: unknown, input: unknown) {
         query.archived === "archived",
       );
     if (query.cursor) selection = selection.startAfter(query.cursor);
-    // Bounded documents; directory returns metadata only, never all milestone payloads.
-    const snapshot = await tx.get(
-      selection
-        .limit(26)
-        .select(
-          ...Object.keys(trackInputSchema.shape).filter(
-            (key) => !["milestones", "phases"].includes(key),
-          ),
-          "id",
-          "ownerUid",
-          "workspaceId",
-          "schemaVersion",
-          "template",
-          "archived",
-          "revision",
-          "createdAt",
-          "updatedAt",
-          "milestoneCount",
-        ),
-    );
+    // Progress requires the complete bounded milestone array; never calculate from a partial page.
+    // One query, metadata/progress only in the response, no per-track follow-up reads.
+    const snapshot = await tx.get(selection.limit(26));
     return {
       tracks: snapshot.docs.slice(0, 25).map((doc) => {
-        const data = doc.data();
-        if (
-          data.id !== doc.id ||
-          data.ownerUid !== context.uid ||
-          data.workspaceId !== context.id ||
-          data.schemaVersion !== 1
-        )
-          throw new RecordAccessError(404, "Track unavailable.");
-        const metadata = trackCreateSchema.shape.fields.parse(
-          Object.fromEntries(
-            Object.keys(trackCreateSchema.shape.fields.shape).map((key) => [
-              key,
-              data[key],
-            ]),
-          ),
-        );
+        const track = serialize(doc, context);
+        const { milestones, phases, ...metadata } = track;
         return {
           ...metadata,
-          id: doc.id,
-          ownerUid: context.uid,
-          workspaceId: context.id,
-          schemaVersion: 1 as const,
-          template: trackCreateSchema.shape.template.parse(data.template),
-          archived: z.boolean().parse(data.archived),
-          revision: z.number().int().positive().parse(data.revision),
-          milestoneCount: z
-            .number()
-            .int()
-            .min(0)
-            .max(TRACK_LIMITS.milestones)
-            .parse(data.milestoneCount),
-          createdAt: z.iso
-            .datetime()
-            .parse(data.createdAt.toDate().toISOString()),
-          updatedAt: z.iso
-            .datetime()
-            .parse(data.updatedAt.toDate().toISOString()),
+          milestoneCount: milestones.length,
+          phaseCount: phases.length,
+          progress: trackProgress(milestones, track.archived),
         };
       }),
       nextCursor: snapshot.docs.length > 25 ? snapshot.docs[24].id : null,

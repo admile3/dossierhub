@@ -6825,3 +6825,392 @@ body:has(.appearance-dialog[open]) {
     min-height: 0;
   }
 }
+
+/* Academic Tracks: existing V2 frame, compact directory and contextual editors. */
+.academic-shell .academic-tracks .ui-stack {
+  display: grid;
+  align-content: start;
+}
+.academic-tracks {
+  --workspace-frame-height: calc(100dvh - 2 * var(--page-padding-block) - 3rem);
+}
+.academic-shell
+  .academic-tracks
+  :is(.workspace-frame-main, .track-editor-content) {
+  min-width: 0;
+}
+.academic-shell .academic-tracks .workspace-frame-main > .ui-stack {
+  padding-bottom: var(--space-inline);
+}
+.academic-shell .track-directory {
+  container: track-directory / inline-size;
+  overflow: visible;
+}
+.academic-shell .track-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 0.8125rem;
+}
+.academic-shell .track-table :is(th, td) {
+  padding: var(--space-inline) var(--space-tight);
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--border);
+}
+.academic-shell .track-table thead th {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.academic-shell .track-table th:first-child {
+  width: 31%;
+}
+.academic-shell .track-table th:nth-child(2) {
+  width: 9%;
+}
+.academic-shell .track-table th:nth-child(3) {
+  width: 16%;
+}
+.academic-shell .track-table th:nth-child(4) {
+  width: 8%;
+}
+.academic-shell .track-table th:nth-child(5) {
+  width: 14%;
+}
+.academic-shell .track-table th:nth-child(6) {
+  width: 16%;
+}
+.academic-shell .track-table th:last-child {
+  width: 6%;
+}
+.academic-shell .track-table tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+.academic-shell .track-table tr.is-primary {
+  background: var(--navigation-active);
+}
+.academic-shell .track-table tbody tr:hover {
+  background: var(--secondary-surface);
+}
+.academic-shell .track-name {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  min-width: 0;
+  gap: var(--space-inline);
+  text-align: left;
+  color: var(--foreground);
+  background: transparent;
+}
+.academic-shell .track-name > span:last-child {
+  min-width: 0;
+}
+.academic-shell .track-name strong {
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.academic-shell .track-name small {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--muted);
+  font-weight: 400;
+}
+.academic-shell .track-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--control-radius);
+  background: var(--navigation-active);
+  color: var(--primary);
+}
+.academic-shell .track-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-tight);
+}
+.academic-shell .track-badges .record-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.academic-shell .track-type-phd_completion {
+  color: var(--category-publication);
+  border-color: currentColor;
+}
+.academic-shell .track-type-tenure {
+  color: var(--primary);
+  border-color: currentColor;
+}
+.academic-shell .track-type-promotion {
+  color: var(--category-service);
+  border-color: currentColor;
+}
+.academic-shell .track-detail-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-inline);
+}
+.academic-shell .track-detail-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+}
+.academic-shell .track-progress-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-grid);
+  flex-wrap: wrap;
+}
+.academic-shell .track-progress-summary .ui-progress-ring {
+  width: 84px;
+  height: 84px;
+  flex-shrink: 0;
+  font-size: 1rem;
+}
+.academic-shell .track-target {
+  display: grid;
+  gap: var(--space-tight);
+  margin-left: auto;
+  padding-left: var(--space-grid);
+  border-left: 1px solid var(--border);
+}
+.academic-shell .track-detail-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-inline);
+}
+.academic-shell .track-milestone-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  container: track-milestones / inline-size;
+}
+.academic-shell .track-milestone-list li {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto minmax(6rem, auto) 44px;
+  align-items: center;
+  gap: var(--space-tight);
+  min-height: 52px;
+  border-top: 1px solid var(--border);
+}
+.academic-shell .track-milestone-list li:first-child {
+  border-top: 0;
+}
+.academic-shell .track-milestone-title {
+  min-height: 44px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  color: var(--foreground);
+  background: transparent;
+}
+.academic-shell .track-milestone-title small {
+  display: block;
+  color: var(--muted);
+}
+.academic-shell .track-completion-toggle {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.academic-shell .track-completion-toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--success);
+}
+.academic-shell .track-milestone-list li.is-archived {
+  color: var(--muted);
+}
+.academic-shell .track-form-columns,
+.academic-shell .track-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-inline);
+}
+.academic-shell .track-details-grid dt {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.academic-shell .track-template-options {
+  display: grid;
+  gap: var(--space-inline);
+  border: 0;
+  padding: 0;
+  margin-top: var(--space-inline);
+}
+.academic-shell .track-template-card {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 20px;
+  gap: var(--space-inline);
+  align-items: start;
+  cursor: pointer;
+  padding: var(--surface-padding);
+  border: 1px solid var(--input-border);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  transition:
+    background-color var(--interaction-duration),
+    border-color var(--interaction-duration);
+}
+.academic-shell .track-template-card:hover {
+  border-color: var(--hover-border);
+  box-shadow: var(--control-hover-shadow);
+}
+.academic-shell .track-template-card.is-selected {
+  border-color: var(--primary);
+  background: var(--navigation-active);
+}
+.academic-shell .track-template-card:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.academic-shell .track-template-card > svg {
+  color: var(--primary);
+}
+.academic-shell .track-template-card strong {
+  font-family: var(--font-display);
+  font-size: 1rem;
+}
+.academic-shell .track-template-card span > :is(span, small) {
+  display: block;
+  margin-top: var(--space-tight);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.academic-shell .track-editor-content {
+  display: grid;
+  gap: var(--space-stack);
+}
+.academic-shell .track-editor-content fieldset.ui-stack {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.academic-shell .track-editor-content :is(input, select, textarea) {
+  max-width: 100%;
+  min-width: 0;
+}
+.academic-shell .track-phase-editor-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, 44px);
+  align-items: center;
+  gap: var(--space-tight);
+}
+.academic-shell .track-phase-editor-row input {
+  border: 1px solid var(--input-border);
+  border-radius: var(--control-radius);
+  padding: var(--field-padding-y) var(--space-tight);
+  background: var(--surface);
+  color: var(--foreground);
+}
+.academic-shell .track-completion-options {
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  padding: var(--space-inline);
+}
+.academic-shell .track-completion-options label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+  min-height: 44px;
+}
+.academic-shell
+  .academic-tracks
+  :is(.track-name, .track-milestone-title):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: var(--control-radius);
+}
+@container track-directory (max-width: 900px) {
+  .academic-shell .track-table,
+  .academic-shell .track-table tbody {
+    display: block;
+  }
+  .academic-shell .track-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .academic-shell .track-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-tight);
+    padding: var(--space-inline);
+    border-bottom: 1px solid var(--border);
+  }
+  .academic-shell .track-table :is(th, td) {
+    display: block;
+    border: 0;
+    width: auto !important;
+    padding: var(--space-tight);
+    min-width: 0;
+  }
+  .academic-shell .track-table td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-bottom: var(--space-tight);
+  }
+  .academic-shell .track-table th[scope="row"] {
+    grid-column: 1/-1;
+  }
+  .academic-shell .track-table td:last-child {
+    justify-self: end;
+  }
+  .academic-shell .track-table td:last-child::before {
+    display: none;
+  }
+}
+@container track-milestones (max-width: 620px) {
+  .academic-shell .track-milestone-list li {
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    padding-block: var(--space-tight);
+  }
+  .academic-shell .track-milestone-list li > span {
+    grid-column: 2;
+  }
+  .academic-shell .track-milestone-list .attachment-more {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+@media (max-width: 767px) {
+  .academic-tracks {
+    --workspace-frame-height: calc(
+      100dvh - 69px - 2 * var(--page-padding-block) - 3rem
+    );
+  }
+}
+@media (max-width: 480px) {
+  .academic-shell .track-progress-summary .track-target {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+  .academic-shell .track-form-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .academic-shell .track-template-card {
+    transition: none;
+  }
+}

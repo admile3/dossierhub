@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  Target,
   ListTodo,
   LayoutDashboard,
   BriefcaseBusiness,
@@ -32,6 +33,12 @@ export const destinations = [
       description:
         "Organize your teaching, research, service, and professional accomplishments with supporting evidence.",
     },
+  },
+  {
+    id: "academic-tracks",
+    href: "/academic-tracks",
+    label: "Academic Tracks",
+    icon: Target,
   },
   {
     id: "academic-workspaces",

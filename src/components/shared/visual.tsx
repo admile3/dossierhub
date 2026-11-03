@@ -202,6 +202,7 @@ export function SelectableRow({
   );
 }
 export function ExpandableGroup({
+  initialOpen = true,
   title,
   icon,
   summaryContent,
@@ -209,13 +210,14 @@ export function ExpandableGroup({
   children,
 }: {
   title: string;
+  initialOpen?: boolean;
   icon?: ReactNode;
   summaryContent?: ReactNode;
   description?: string;
   children: ReactNode;
 }) {
   return (
-    <details className="ui-expandable-group" open>
+    <details className="ui-expandable-group" open={initialOpen}>
       <summary>
         {icon && (
           <span className="ui-icon-disc" aria-hidden="true">
