@@ -288,9 +288,11 @@ export function TrackDetail({
             label="Self-reported track completion"
           />
         )}
-        <div>
-          <strong>Track Progress (Self-Reported)</strong>
-          <p className="muted-text text-sm">
+        <div className="track-progress-copy">
+          <strong className="muted-text text-sm">
+            Track Progress (Self-Reported)
+          </strong>
+          <p className="track-progress-count">
             {progress.total
               ? `${progress.complete} of ${progress.total} milestones completed`
               : "Add milestones to calculate progress."}

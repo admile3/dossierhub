@@ -6973,10 +6973,20 @@ body:has(.appearance-dialog[open]) {
   flex-wrap: wrap;
 }
 .academic-shell .track-progress-summary .ui-progress-ring {
-  width: 84px;
-  height: 84px;
+  width: 96px;
+  height: 96px;
   flex-shrink: 0;
+  font-size: 1.25rem;
+}
+.academic-shell .track-progress-copy {
+  display: grid;
+  gap: var(--field-gap);
+  min-width: 0;
+}
+.academic-shell .track-progress-count {
   font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
 }
 .academic-shell .track-target {
   display: grid;
@@ -7244,6 +7254,28 @@ body:has(.appearance-dialog[open]) {
 }
 .academic-shell .academic-tracks .ui-expandable-group > summary {
   border-radius: var(--radius);
+  border-inline-start: 3px solid var(--border);
+  gap: var(--space-tight);
+}
+.academic-shell .academic-tracks .ui-expandable-group > summary > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-tight);
+  min-width: 0;
+}
+.academic-shell .academic-tracks .ui-expandable-group > summary strong {
+  font-weight: 700;
+}
+.academic-shell .academic-tracks .ui-expandable-group > summary small {
+  margin: 0;
+}
+.academic-shell .academic-tracks .ui-expandable-group[open] > summary {
+  border-inline-start-color: var(--primary);
+}
+.academic-shell .track-milestone-list {
+  background: var(--surface);
+  border-radius: 0 0 var(--radius) var(--radius);
 }
 .academic-shell .academic-tracks .ui-expandable-group[open] > summary {
   border-bottom: 1px solid var(--border);
@@ -7309,4 +7341,41 @@ body:has(.appearance-dialog[open]) {
 .attachment-more[data-menu-placement="up"] > .attachment-more-actions {
   top: auto;
   bottom: calc(100% + 0.3rem);
+}
+
+/* Milestone footer: separate destruction from the primary save group, with
+   two deliberate rows at narrow panel widths rather than incidental wrapping. */
+.academic-shell .track-milestone-footer {
+  width: 100%;
+  min-width: 0;
+  container: milestone-footer / inline-size;
+}
+.academic-shell .track-milestone-footer-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-tight) var(--space-inline);
+}
+.academic-shell .track-milestone-delete {
+  justify-self: start;
+}
+.academic-shell .track-milestone-discard {
+  grid-column: 2;
+  justify-self: end;
+  color: var(--muted);
+}
+.academic-shell .track-milestone-save-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-tight);
+}
+@container milestone-footer (min-width: 34rem) {
+  .academic-shell .track-milestone-footer-layout {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .academic-shell .track-milestone-save-actions {
+    grid-column: 3;
+  }
 }

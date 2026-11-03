@@ -711,48 +711,50 @@ export function MilestoneEditor({
       onReload={shared.onReload}
       onAfterClose={shared.onAfterClose}
       footer={
-        <>
-          {persistedId && !readOnly && (
-            <button
-              type="button"
-              className="button button-danger panel-cancel-action"
-              disabled={session.busy}
-              onClick={() =>
-                persistedId && onDelete(revision.current, persistedId)
-              }
-            >
-              <Trash2 size={16} aria-hidden="true" />
-              Delete Milestone
-            </button>
-          )}
-          <button
-            className="button button-secondary"
-            disabled={session.busy}
-            onClick={() => session.requestLeave()}
-          >
-            {readOnly ? "Close" : "Discard"}
-          </button>
-          {!readOnly && (
-            <>
+        <div className="track-milestone-footer">
+          <div className="track-milestone-footer-layout">
+            {persistedId && !readOnly && (
               <button
                 type="button"
-                className="button button-secondary"
+                className="button button-danger track-milestone-delete"
                 disabled={session.busy}
-                onClick={() => session.saveAndLeave()}
+                onClick={() =>
+                  persistedId && onDelete(revision.current, persistedId)
+                }
               >
-                Save & Exit
+                <Trash2 size={16} aria-hidden="true" />
+                Delete Milestone
               </button>
-              <button
-                className="button"
-                type="submit"
-                form={formId}
-                disabled={session.busy}
-              >
-                {session.busy ? "Saving…" : "Save Changes"}
-              </button>
-            </>
-          )}
-        </>
+            )}
+            <button
+              className="button button-text track-milestone-discard"
+              disabled={session.busy}
+              onClick={() => session.requestLeave()}
+            >
+              {readOnly ? "Close" : "Discard"}
+            </button>
+            {!readOnly && (
+              <div className="track-milestone-save-actions">
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  disabled={session.busy}
+                  onClick={() => session.saveAndLeave()}
+                >
+                  Save & Exit
+                </button>
+                <button
+                  className="button"
+                  type="submit"
+                  form={formId}
+                  disabled={session.busy}
+                >
+                  {session.busy ? "Saving…" : "Save Changes"}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
       }
     >
       <form
