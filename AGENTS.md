@@ -14,6 +14,7 @@ DossierHub serves graduate students preparing for defense and university faculty
 
 ## UI standards
 
+- Use the repository [frontend-design skill](.agents/skills/frontend-design/SKILL.md) when creating, modifying, or visually reviewing DossierHub interfaces. It supplements the approved design standard, mockups, tokens, shared components and established interaction patterns; those project requirements take precedence over generic skill advice. Reuse the existing design system rather than introducing a parallel palette, typography or layout system. Explicit invocation: `Use $frontend-design for this task, following DossierHub's design standards.`
 - Before implementing UI, consult the [official DossierHub design standard](docs/design/dossierhub-design-standard.md), based on the owner-approved Record Library modal. Adapt its design language without changing existing security or behavior.
 - Build from a centralized token system and shared accessible components.
 - Reuse established page layouts, templates, form patterns, loading states, and error states before adding new ones. Use `PageHeader` for the approved Record Library-style identity card, with breadcrumbs and an eyebrow as appropriate; compose module navigation/utilities beneath it using `ModuleToolbar`. Keep module controls in slots rather than duplicating header styling.
