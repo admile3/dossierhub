@@ -176,6 +176,8 @@ beforeEach(() => {
       track = tracks.get(id);
     if (!track) return response({ error: "Track unavailable." }, 404);
     if (options?.method === "PATCH") {
+      if (fail === "gone")
+        return response({ error: "Track unavailable." }, 404);
       if (fail === "save" || fail === "conflict")
         return response(
           {
@@ -236,6 +238,8 @@ beforeEach(() => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
 });
 afterEach(() => {
+  localStorage.clear();
+  window.dispatchEvent(new StorageEvent("storage", { key: null }));
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -244,7 +248,7 @@ async function openTrack() {
   fireEvent.click(
     await screen.findByRole("button", { name: /PhD Plan My academic goals/ }),
   );
-  await screen.findByRole("heading", { name: "PhD Plan", level: 1 });
+  await screen.findByRole("heading", { name: "PhD Plan", level: 2 });
 }
 async function openMilestone() {
   await openTrack();
@@ -274,7 +278,9 @@ it("renders real overview progress, no-milestone states and the three separate c
     within(panel).getByRole("radio", { name: /PhD Completion/ }),
   ).toBeChecked();
   expect(within(panel).getAllByRole("radio")).toHaveLength(4);
-  expect(within(panel).getAllByText(/5 initial milestones/)).toHaveLength(3);
+  expect(within(panel).getByText(/15 initial milestones/)).toBeVisible();
+  expect(within(panel).getByText(/18 initial milestones/)).toBeVisible();
+  expect(within(panel).getByText(/14 initial milestones/)).toBeVisible();
   fireEvent.click(within(panel).getByRole("button", { name: "Continue" }));
   const form = await screen.findByRole("complementary", {
     name: "Configure Track",
@@ -286,9 +292,9 @@ it("renders real overview progress, no-milestone states and the three separate c
     target: { value: "My doctorate" },
   });
   fireEvent.click(within(form).getByRole("button", { name: "Create Track" }));
-  await screen.findByRole("heading", { name: "My doctorate", level: 1 });
+  await screen.findByRole("heading", { name: "My doctorate", level: 2 });
   expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
-  expect(screen.getByText("0 of 5 milestones completed")).toBeVisible();
+  expect(screen.getByText("0 of 15 milestones completed")).toBeVisible();
   expect(tracks.size).toBe(3);
 });
 it("supports Start Blank, retains failed creation fields and reuses the stable creation identity", async () => {
@@ -310,9 +316,13 @@ it("supports Start Blank, retains failed creation fields and reuses the stable c
   );
   fail = "";
   fireEvent.click(within(form).getByRole("button", { name: "Create Track" }));
-  await screen.findByRole("heading", { name: "Independent goals", level: 1 });
+  await screen.findByRole("heading", { name: "Independent goals", level: 2 });
   expect(screen.getByText("No milestones yet")).toBeVisible();
-  expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  expect(
+    within(screen.getByRole("region", { name: "Selected track" })).queryByRole(
+      "progressbar",
+    ),
+  ).not.toBeInTheDocument();
   const creates = fetcher.mock.calls
     .filter(([, options]) => options?.method === "POST")
     .map(([, options]) => JSON.parse(options.body));
@@ -468,7 +478,12 @@ it("edits track metadata and custom phases without losing canonical milestone re
   ];
   render(<AcademicTracks />);
   await openTrack();
-  fireEvent.click(screen.getByRole("button", { name: "Edit Track" }));
+  fireEvent.click(
+    within(screen.getByRole("region", { name: "Selected track" })).getByRole(
+      "button",
+      { name: "Edit Track" },
+    ),
+  );
   const panel = await screen.findByRole("complementary", {
     name: "Edit Track",
   });
@@ -539,7 +554,7 @@ it("opens direct track links, rejects malformed targets and requires explicit cr
     `/academic-tracks?workspace=${wid}&track=${tid}`,
   );
   const view = render(<AcademicTracks />);
-  await screen.findByRole("heading", { name: "PhD Plan", level: 1 });
+  await screen.findByRole("heading", { name: "PhD Plan", level: 2 });
   view.unmount();
   history.replaceState({}, "", "/academic-tracks?workspace=bad");
   fetcher.mockClear();
@@ -659,9 +674,12 @@ it("guards browser Back and restores the detail with Forward after discarding a 
       name: "Discard Changes",
     }),
   );
+  await waitFor(() =>
+    expect(new URLSearchParams(location.search).has("track")).toBe(false),
+  );
   await screen.findByRole("heading", { name: "Academic Tracks", level: 1 });
   history.forward();
-  await screen.findByRole("heading", { name: "PhD Plan", level: 1 });
+  await screen.findByRole("heading", { name: "PhD Plan", level: 2 });
   expect(tracks.get(tid)!.milestones[0].title).toBe("Coursework");
 });
 it("preserves the draft when Save & Exit fails and completes the pending selection after retry", async () => {
@@ -730,4 +748,168 @@ it("preserves a pending archive after Save & Exit without using the pre-save rev
   );
   await waitFor(() => expect(tracks.get(tid)!.archived).toBe(true));
   expect(tracks.get(tid)!.milestones[0].title).toBe("Save before archiving");
+});
+
+it("keeps overview and selected detail together, highlights selection and remembers collapse without server writes", async () => {
+  const view = render(<AcademicTracks />);
+  await openTrack();
+  expect(screen.getByRole("table")).toBeVisible();
+  expect(
+    screen.getByRole("heading", { name: "PhD Plan", level: 2 }),
+  ).toBeVisible();
+  expect(
+    screen
+      .getByRole("button", { name: /PhD Plan My academic goals/ })
+      .closest("tr"),
+  ).toHaveClass("is-selected");
+  fireEvent.click(screen.getByRole("button", { name: "Collapse Track List" }));
+  expect(
+    screen.getByRole("button", { name: "Expand Track List" }),
+  ).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  expect(screen.getByText(/Selected track:/)).toHaveTextContent("PhD Plan");
+  expect(
+    screen.getByRole("heading", { name: "PhD Plan", level: 2 }),
+  ).toBeVisible();
+  expect(patchCalls()).toHaveLength(0);
+  view.unmount();
+  render(<AcademicTracks />);
+  await screen.findByRole("heading", { name: "PhD Plan", level: 2 });
+  expect(
+    screen.getByRole("button", { name: "Expand Track List" }),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Expand Track List" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: /Blank Plan My academic goals/ }),
+  );
+  await screen.findByRole("heading", { name: "Blank Plan", level: 2 });
+  expect(screen.getByRole("table")).toBeVisible();
+  expect(screen.getByText("No milestones yet")).toBeVisible();
+});
+it("separates row/title editing, overflow-menu selection and the completion checkbox", async () => {
+  render(<AcademicTracks />);
+  await openTrack();
+  const row = screen.getByRole("button", { name: "Coursework" }).closest("li")!;
+  fireEvent.click(within(row).getByText("No target date"));
+  let editor = await screen.findByRole("complementary", { name: "Coursework" });
+  expect(within(editor).getByLabelText("Description")).toHaveValue(
+    tracks.get(tid)!.milestones[0].description,
+  );
+  fireEvent.click(within(editor).getByRole("button", { name: "Discard" }));
+  const menu = within(row)
+    .getByLabelText("More actions for Coursework")
+    .closest("details")!;
+  fireEvent.click(within(row).getByLabelText("More actions for Coursework"));
+  expect(menu).toHaveAttribute("open");
+  expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+  fireEvent.click(within(menu).getByRole("button", { name: "Edit Milestone" }));
+  editor = await screen.findByRole("complementary", { name: "Coursework" });
+  expect(menu).not.toHaveAttribute("open");
+  fireEvent.click(within(editor).getByRole("button", { name: "Discard" }));
+  fireEvent.click(within(row).getByRole("checkbox"));
+  await waitFor(() =>
+    expect(tracks.get(tid)!.milestones[0].completionStatus).toBe("completed"),
+  );
+  expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+});
+it.each(["completed", "accepted", "manual", "no-date"])(
+  "opens the full editor for %s milestones",
+  async (kind) => {
+    const milestone = tracks.get(tid)!.milestones[0];
+    if (kind === "completed") milestone.completionStatus = "completed";
+    if (kind === "accepted") milestone.institutionalStatus = "accepted";
+    if (kind === "manual") milestone.title = "Manually added goal";
+    render(<AcademicTracks />);
+    await openTrack();
+    fireEvent.click(screen.getByRole("button", { name: milestone.title }));
+    const editor = await screen.findByRole("complementary", {
+      name: milestone.title,
+    });
+    expect(within(editor).getByLabelText("Title *")).toHaveValue(
+      milestone.title,
+    );
+    expect(
+      within(editor).getByLabelText("Institutional Status (User Reported)"),
+    ).toHaveValue(milestone.institutionalStatus);
+    expect(within(editor).getByLabelText("Title *")).toBeEnabled();
+  },
+);
+it("saves description, dates and institutional details then reopens them from independent service responses", async () => {
+  render(<AcademicTracks />);
+  let editor = await openMilestone();
+  for (const [label, value] of [
+    ["Description", "Reopen this saved description"],
+    ["Target date", "2027-04-01"],
+    ["Decision date", "2026-11-03"],
+    ["Reviewing Institution / Body", "External committee"],
+    ["Decision notes", "User-entered external acceptance"],
+  ])
+    fireEvent.change(within(editor).getByLabelText(label), {
+      target: { value },
+    });
+  fireEvent.change(
+    within(editor).getByLabelText("Institutional Status (User Reported)"),
+    { target: { value: "accepted" } },
+  );
+  fireEvent.click(within(editor).getByRole("button", { name: "Save & Exit" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("complementary")).not.toBeInTheDocument(),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Coursework" }));
+  editor = await screen.findByRole("complementary", { name: "Coursework" });
+  expect(within(editor).getByLabelText("Description")).toHaveValue(
+    "Reopen this saved description",
+  );
+  expect(within(editor).getByLabelText("Target date")).toHaveValue(
+    "2027-04-01",
+  );
+  expect(within(editor).getByLabelText("Decision notes")).toHaveValue(
+    "User-entered external acceptance",
+  );
+  expect(
+    within(editor).getByRole("radio", { name: "Not Completed" }),
+  ).toBeChecked();
+});
+
+it("keeps an explicit deep-link target through the workspace provider's intermediate busy render", async () => {
+  history.replaceState(
+    {},
+    "",
+    `/academic-tracks?workspace=${other}&track=${tid}`,
+  );
+  const view = render(<AcademicTracks />);
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Switch workspace to open track",
+    }),
+  );
+  state.workspace = { ...(state.workspace as object), busy: true };
+  view.rerender(<AcademicTracks />);
+  tracks.get(tid)!.workspaceId = other;
+  state.workspace = {
+    ...(state.workspace as object),
+    selected: { id: other, name: "Other workspace", type: "tenure" },
+    busy: false,
+  };
+  view.rerender(<AcademicTracks />);
+  await screen.findByRole("heading", { name: "PhD Plan", level: 2 });
+  expect(new URLSearchParams(location.search).get("track")).toBe(tid);
+  expect(screen.getByRole("table")).toBeVisible();
+});
+it("retains a draft read-only if the selected track becomes inaccessible", async () => {
+  render(<AcademicTracks />);
+  const editor = await openMilestone();
+  fireEvent.change(within(editor).getByLabelText("Description"), {
+    target: { value: "Retain this draft if access changes" },
+  });
+  fail = "gone";
+  fireEvent.click(within(editor).getByRole("button", { name: "Save Changes" }));
+  await within(editor).findByText("Track unavailable.");
+  expect(within(editor).getByLabelText("Description")).toHaveValue(
+    "Retain this draft if access changes",
+  );
+  expect(within(editor).getByLabelText("Title *")).toBeDisabled();
+  expect(
+    within(editor).queryByRole("button", { name: "Save Changes" }),
+  ).not.toBeInTheDocument();
 });

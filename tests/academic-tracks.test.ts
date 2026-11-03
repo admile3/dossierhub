@@ -200,7 +200,10 @@ import {
   GET,
   POST,
 } from "@/app/api/academic-workspaces/[workspaceId]/tracks/route";
-import { PATCH } from "@/app/api/academic-workspaces/[workspaceId]/tracks/[trackId]/route";
+import {
+  PATCH,
+  GET as readTrackGET,
+} from "@/app/api/academic-workspaces/[workspaceId]/tracks/[trackId]/route";
 import { RecordAccessError } from "@/lib/data/academic-records";
 
 const wid = "A".repeat(20),
@@ -297,7 +300,7 @@ it("instantiates all versioned templates and an explicitly blank track without o
   expect(() =>
     trackCreateSchema.parse({
       ...creation,
-      template: { id: "tenure", version: 2 },
+      template: { id: "tenure", version: 3 },
     }),
   ).toThrow();
 });
@@ -963,5 +966,114 @@ it("preserves unrelated preferences and atomically retains primary when workspac
   expect(await readPrimaryAcademicTrack()).toEqual({
     target: null,
     track: null,
+  });
+});
+
+it("creates expanded v2 templates while keeping v1 tracks and their customizations unchanged", async () => {
+  const legacy = await create();
+  const fields = editable(legacy);
+  fields.milestones[0].title = "My retained customization";
+  await changeAcademicTrack(wid, legacy.id, {
+    action: "edit",
+    revision: 1,
+    fields,
+  });
+  for (const [id, count] of [
+    ["phd_completion", 15],
+    ["tenure", 18],
+    ["academic_promotion", 14],
+    ["blank", 0],
+  ] as const) {
+    const created = await createAcademicTrack(wid, {
+      ...creation,
+      template: { id, version: 2 },
+    });
+    const track = await readAcademicTrack(wid, created.id);
+    expect(track.template.version).toBe(2);
+    expect(track.milestones).toHaveLength(count);
+    expect(
+      track.milestones.every(
+        (m) =>
+          m.completionStatus === "not_completed" &&
+          m.institutionalStatus === "not_submitted" &&
+          m.completionReportedAt === null &&
+          m.decisionDate === "",
+      ),
+    ).toBe(true);
+    expect(
+      track.milestones.every(
+        (m) =>
+          track.phases.some((p) => p.id === m.phaseId) &&
+          m.title !== track.phases.find((p) => p.id === m.phaseId)?.name,
+      ),
+    ).toBe(true);
+  }
+  const retained = await readAcademicTrack(wid, legacy.id);
+  expect(retained.template.version).toBe(1);
+  expect(retained.milestones).toHaveLength(5);
+  expect(retained.milestones[0].title).toBe("My retained customization");
+});
+it("persists complete milestone edits through real request handlers/repositories and independent reloads", async () => {
+  const created = await POST(
+    request({ ...creation, template: { id: "tenure", version: 2 } }),
+    context,
+  );
+  expect(created.status).toBe(201);
+  const { id } = await created.json(),
+    detailContext = {
+      params: Promise.resolve({ workspaceId: wid, trackId: id }),
+    };
+  const initial = await readTrackGET(
+    new Request("https://dossierhub.test/api/tracks"),
+    detailContext,
+  );
+  const before = await initial.json();
+  const milestone = before.milestones[0];
+  const fields = milestoneFieldsSchema.parse(
+    Object.fromEntries(
+      Object.keys(milestoneFieldsSchema.shape).map((key) => [
+        key,
+        milestone[key],
+      ]),
+    ),
+  );
+  Object.assign(fields, {
+    description: "Persisted through the authorized repository",
+    targetDate: "2027-05-01",
+    completionStatus: "completed",
+    institutionalStatus: "accepted",
+    decisionDate: "2026-11-03",
+    reviewingBody: "Graduate committee",
+    decisionNotes: "User-reported external decision",
+  });
+  const saved = await PATCH(
+    request({
+      action: "milestone-save",
+      revision: before.revision,
+      milestoneId: milestone.id,
+      fields,
+    }),
+    detailContext,
+  );
+  expect(saved.status).toBe(200);
+  // No React state or response object is reused for either reopened read.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const reloaded = await readTrackGET(
+        new Request("https://dossierhub.test/api/tracks"),
+        detailContext,
+      ),
+      value = await reloaded.json();
+    expect(value.revision).toBe(2);
+    expect(value.milestones[0]).toMatchObject({
+      ...fields,
+      id: milestone.id,
+      completionProvenance: "user_reported",
+      institutionalProvenance: "user_reported",
+    });
+    expect(value.milestones[0].completionReportedAt).toBeTruthy();
+  }
+  expect(state.store.get(trackPath(id) + "/history/2")).toMatchObject({
+    actorUid: "owner",
+    revision: 2,
   });
 });

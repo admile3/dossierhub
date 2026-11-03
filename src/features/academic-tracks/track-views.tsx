@@ -81,8 +81,13 @@ type Actions = {
 export function TrackOverview({
   tracks,
   primaryId,
+  selectedId,
   ...actions
-}: Actions & { tracks: TrackSummary[]; primaryId: string | null }) {
+}: Actions & {
+  tracks: TrackSummary[];
+  primaryId: string | null;
+  selectedId?: string | null;
+}) {
   return (
     <div className="surface-card track-directory">
       <table className="track-table">
@@ -110,11 +115,12 @@ export function TrackOverview({
             return (
               <tr
                 key={track.id}
-                className={track.id === primaryId ? "is-primary" : ""}
+                className={`${track.id === primaryId ? "is-primary" : ""} ${track.id === selectedId ? "is-selected" : ""}`}
               >
                 <th scope="row" data-label="Track">
                   <button
                     className="track-name"
+                    aria-current={track.id === selectedId ? "true" : undefined}
                     disabled={actions.busy}
                     onClick={() => actions.onOpen(track.id)}
                   >
@@ -230,11 +236,18 @@ export function TrackDetail({
   return (
     <>
       <div className="track-detail-identity surface-card">
-        <div className="track-badges">
-          <TrackType type={track.type} />
-          {primary && <PrimaryBadge />}
-          <TrackStatus track={track} />
-          <span className="muted-text text-sm">{workspaceName} workspace</span>
+        <div className="track-detail-heading">
+          <h2 id="selected-track-heading" tabIndex={-1}>
+            {track.name}
+          </h2>
+          <div className="track-badges">
+            <TrackType type={track.type} />
+            {primary && <PrimaryBadge />}
+            <TrackStatus track={track} />
+            <span className="muted-text text-sm">
+              {workspaceName} workspace
+            </span>
+          </div>
         </div>
         <div className="track-detail-actions">
           {!track.archived && (
@@ -247,7 +260,7 @@ export function TrackDetail({
               Edit Track
             </button>
           )}
-          <ActionMore title={track.name}>
+          <ActionMore title={`${track.name} details`}>
             {!track.archived && (
               <button
                 disabled={busy || primary}
@@ -390,11 +403,38 @@ export function TrackDetail({
                     description={`${milestones.length} milestone${milestones.length === 1 ? "" : "s"}`}
                     initialOpen={index === 0}
                   >
-                    <ul className="track-milestone-list">
+                    <ul
+                      className="track-milestone-list"
+                      onClickCapture={(event) => {
+                        const button = (
+                          event.target as Element
+                        ).closest<HTMLButtonElement>(
+                          ".attachment-more-actions button",
+                        );
+                        if (button && !button.disabled)
+                          button.closest("details")?.removeAttribute("open");
+                      }}
+                    >
                       {milestones.map((milestone, position) => (
                         <li
                           key={milestone.id}
                           className={milestone.archived ? "is-archived" : ""}
+                          onClick={(event) => {
+                            const target = event.target as Element;
+                            if (
+                              !busy &&
+                              !target.closest(
+                                "button,input,label,summary,.attachment-more,a,select,textarea",
+                              )
+                            ) {
+                              event.currentTarget
+                                .querySelector<HTMLButtonElement>(
+                                  ".track-milestone-title",
+                                )
+                                ?.focus();
+                              onMilestone(milestone.id);
+                            }
+                          }}
                         >
                           <label className="track-completion-toggle">
                             <input
@@ -450,7 +490,7 @@ export function TrackDetail({
                               ? readableDate(milestone.targetDate)
                               : "No target date"}
                           </span>
-                          <ActionMore title={milestone.title}>
+                          <ActionMore title={milestone.title} viewportAware>
                             <button
                               disabled={busy}
                               onClick={() => onMilestone(milestone.id)}

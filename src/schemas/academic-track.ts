@@ -36,7 +36,10 @@ export const templateIds = [
   "blank",
 ] as const;
 export const trackTemplateSchema = z
-  .object({ id: z.enum(templateIds), version: z.literal(1) })
+  .object({
+    id: z.enum(templateIds),
+    version: z.union([z.literal(1), z.literal(2)]),
+  })
   .strict();
 const requirementReference = z
   .object({ workspaceId: workspaceIdSchema, requirementId: recordIdSchema })

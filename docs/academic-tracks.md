@@ -1,6 +1,6 @@
 # Academic Track Builder — V2-K.2 data and security foundation
 
-**V2-K.2 backend foundation and V2-K.3 Track Builder interface are implemented.** This stage adds schemas, versioned local templates, transactional repositories and authenticated HTTP endpoints. The interface adds Academic Tracks to existing navigation; it does not replace the Dashboard placeholder or change Calendar, record/attachment lifecycle or institutional authorization. The [assessment](design/dossierhub-v2-academic-track-builder-assessment.md) is the architecture context; the latest K.2 request supersedes its earlier two-state/verification/phase recommendations as noted below.
+**V2-K.2 backend foundation and V2-K.3a unified Track Builder interface are implemented.** Current behavior is described in the K.3a section below; it supersedes the original K.3 split overview/detail layout. This stage adds schemas, versioned local templates, transactional repositories and authenticated HTTP endpoints. The interface adds Academic Tracks to existing navigation; it does not replace the Dashboard placeholder or change Calendar, record/attachment lifecycle or institutional authorization. The [assessment](design/dossierhub-v2-academic-track-builder-assessment.md) is the architecture context; the latest K.2 request supersedes its earlier two-state/verification/phase recommendations as noted below.
 
 ## Storage and validation contract
 
@@ -49,7 +49,7 @@ The initial configurable limits live in `TRACK_LIMITS`. Stored payloads have a c
 
 ## Starter templates
 
-Version 1 local code definitions:
+Version 1 definitions, retained unchanged for existing tracks and retries:
 
 | Stable template ID   | Name               | Initial phases/milestones                                                                                           |
 | -------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------- |
@@ -114,7 +114,7 @@ The two new rule tests exercise anonymous/owner/foreign direct track access, for
 
 K.3 now supplies track management and milestone editors as documented below. Subsequent approved stages can add real Dashboard adoption, advanced linking and controlled live validation. Calendar projections, formal verification/reviewers, weights/partial credit, notifications, automatic evidence fulfillment, direct attachment relationships and institutional templates remain deferred. Do not merge/deploy or change cloud configuration without separate authorization.
 
-## V2-K.3 interface and routes
+## V2-K.3 interface and routes (original layout; superseded by K.3a)
 
 The authenticated `/academic-tracks` page reuses session/active-account checks and the existing sidebar destination registry. `/academic-tracks?workspace=<id>&track=<id>` opens a specific owned track. Malformed/repeated parameters are rejected before a lookup; a different workspace requires explicit context switching through the existing provider. Sidebar workspace switching returns to the new workspace's overview and respects the shared draft guard. No additional workspace selector is introduced.
 
@@ -142,3 +142,42 @@ Focused component tests cover overview, default/blank creation, failed retries, 
 Dashboard integration, Calendar synchronization, advanced resource linking, authoritative verification, weights and dependencies remain deferred. No Production or Firebase configuration deployment is part of K.3; pause for functional and visual Preview review.
 
 K.3 delivery validation: 152 focused tests passed across nine track/workspace/requirements/reference/shell/design-system/frame/draft test files, including 17 new Track Builder UI cases. Node 22.23.3 typecheck, targeted ESLint/Prettier, 36 relative documentation links and whitespace checks passed. Chromium checked 16 width/theme/density combinations across overview, template selection and detail/editor, plus sidebar collapse/mobile drawer, guarded Back/Forward, focus restoration and panel minimum/expanded widths using local synthetic APIs. No full suite, Production build, live-data writes or Firebase deployment was performed. Owner Preview approval remains pending.
+
+## V2-K.3a unified workspace and corrections
+
+`/academic-tracks` now retains an upper **Track Overview** and a lower **Selected track** region on one page. Selection updates the existing `workspace`/`track` query parameters, not a separate detail page. The selected row has a blue boundary/background and an accessible current-item indicator. Create Track remains available in the page header while viewing a track. Existing deep links, sidebar routes and Back/Forward select the same lower region; there is no duplicated detail implementation. Explicit cross-workspace links preserve their track target through the provider's intermediate busy render, while ordinary sidebar workspace changes return to that workspace's overview.
+
+The list is expanded on first use. **Collapse Track List / Expand Track List** buttons have directional chevrons, `aria-expanded` and `aria-controls`. Collapsed mode retains the selected track name and leaves its details/milestones visible. The lightweight `dossierhub.tracks.overview-collapsed` browser preference survives selection, ordinary navigation and refresh without Firestore writes. No automatic track/primary designation is made when opening the module: absent a selection, the lower region prompts users to choose a track. Filtering does not silently replace a valid selection. An archived selected track remains explicitly read-only/restorable; missing/inaccessible targets show an unavailable state. A known access failure during editing retains the draft read-only rather than leaving stale Save controls available.
+
+### Confirmed interaction defects and correction
+
+The previous milestone title button did have a working editor callback, and active template milestones were not restricted by a template-specific permission check. Direct title opening was reproducible locally. Two other paths were defective: the row background/status/date had no opening handler, and the absolute overflow menu was inside a shared phase container with `overflow: hidden`. A real Chromium hit-test at the Edit action's position returned the following phase header rather than the menu button. Earlier title-based browser checks and CSS-free component tests did not prove that physical menu target worked.
+
+The Track Builder now permits visible overflow at that phase boundary, keeps the existing workspace scroller, and opens milestone menus upward when the lower scroller edge would obscure them. This is native disclosure positioning on the existing `ActionMore`, not a replacement menu or timed workaround. Choosing an action closes its disclosure. Row/status/date activation focuses the title control and opens the same full editor; title buttons remain keyboard-operable. Checkbox, menu trigger and menu actions are excluded from row activation, so they do not toggle completion, collapse a phase or open the editor twice. Completed, accepted, undated and manually created milestones share the same authorized editor path. Archived tracks retain the existing read-only lifecycle.
+
+The full existing editor preserves title, description, phase, target date, separate self-reported completion and **Institutional Status (User Reported)**, decision date/body/notes, criteria and prior resource references. Textarea accessible names are explicit. Save, Save & Exit, Discard and confirmed Delete reuse the shared lifecycle, expected revisions and immutable-history services. Conflicts retain drafts; new access failures disable mutations while retaining draft text. Completion is never inferred from institutional acceptance or linked resources.
+
+### Expanded templates: version 2
+
+New creation uses `CURRENT_TRACK_TEMPLATE_VERSION = 2`; both version 1 and version 2 identities are validated/readable. The immutable v1 registry and its one-per-phase instantiation remain available for old tracks/retries. No existing track, milestone ID, customization, completion report or decision is rewritten, upgraded or reset automatically.
+
+| Template ID          | v2 milestones | Groups                                                                                                                                  |
+| -------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `phd_completion`     | 15            | Coursework (2), Candidacy (3), Research (3), Dissertation (3), Defense and Completion (4)                                               |
+| `tenure`             | 18            | Research and Scholarship (4), Teaching (4), Service (3), Professional Development (3), Institutional Review (4)                         |
+| `academic_promotion` | 14            | Research Contributions (3), Teaching Accomplishments (3), Service and Leadership (3), Promotion Portfolio (3), Institutional Review (2) |
+| `blank`              | 0             | Empty, fully customizable                                                                                                               |
+
+The [versioned definitions](../src/schemas/academic-track-templates.ts) contain the approved concrete suggestions (coursework/examinations/proposal, dissertation/defense, publications/grants/teaching/service and dossier/review preparation). They are generic starting structures, not institutional requirements. The creation cards read actual counts from that registry. IDs are generated once during instantiation, default completion remains not completed, institutional status remains not submitted, and no decision/target dates are fabricated. All templates remain below the 50-milestone cap and editable through the same services. Existing five-milestone tracks remain five-milestone tracks; users may edit them or explicitly create a new v2 track.
+
+### Persistence verification: executed versus pending
+
+An executed request-handler/repository test creates a v2 track, reads it through GET, saves all milestone fields through PATCH and independently GETs it twice, asserting stored description, dates, completion, institutional decision details, trusted provenance, revision and history. It uses the real application HTTP handlers and repository implementation with the established transactional Firestore **test double**. UI tests additionally close/reopen the editor using fresh service responses. These checks establish application behavior without claiming a real Firebase database was exercised.
+
+A new [actual SDK persistence integration test](../integration/reconciliation/academic-track-persistence.test.ts) is included in the existing credential-free, socket-fenced `demo-…` emulator runner. It seeds an isolated active profile, creates a workspace/track through application services, saves through the real handler, reloads through GET, inspects the actual history document and rejects a stale revision. Only the test session identity is substituted; the profile check, repositories, SDK transactions and Firestore storage are real in that test. **It was not executed locally:** emulator binaries are unavailable and no download workaround was attempted. The two previously pending emulator rule tests also remain pending locally. No live Preview/Firebase persistence verification, IAM verification or real-user data access is claimed. Successful emulator CI or an authorized live Preview edit/save/reload remains the next persistence verification gate.
+
+Visual checks use actual components with isolated synthetic browser APIs at 1920/1280/768/375px across Light/Dark and Comfortable/Compact. They exercise physical menu hit targets (including viewport edges), row/title/menu opening, save/close/reopen values, independent completion/acceptance, collapse persistence, Back/Forward, focus restoration and panel minimum/expanded widths. This improves coverage beyond the original title-only check but does not substitute for live persistence or owner visual approval. The shared full-height, responsive `WorkspaceFrame`/`WorkingPanel` remains the only panel layout; collapsing the upper list gives the selected track more workspace. No advanced linking, Dashboard/Calendar integration, authoritative verification, new dependencies or cloud configuration is introduced.
+
+No Firestore rules/index deployment or stored-data migration is required. The only schema-contract extension is support for the explicitly versioned v2 template identity; stored track schema version remains 1. No Production deployment, Firebase deployment or PR merge is part of this stage. Pause after K.3a for functional and visual review, before K.4.
+
+K.3a delivery validation: 163 focused tests passed across nine track/workspace/requirements/reference/shell/design-system/frame/draft files. Node 22.23.3 typecheck, targeted ESLint/Prettier, relative documentation links and whitespace checks passed. Chromium passed all 16 width/theme/density combinations described above, including physical menu hit-testing after the opt-in shared positioning correction. No full suite or production build was run. Actual SDK persistence and the two emulator rule tests remain pending as described above.

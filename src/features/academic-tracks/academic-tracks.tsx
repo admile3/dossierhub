@@ -1,11 +1,7 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Plus, ArrowLeft, RefreshCw } from "lucide-react";
-import {
-  PageHeader,
-  PageBreadcrumbs,
-  ModuleToolbar,
-} from "@/components/shared/page-header";
+import { useCallback, useEffect, useRef, useState, useId } from "react";
+import { Plus, ChevronUp, ChevronDown, RefreshCw } from "lucide-react";
+import { PageHeader, ModuleToolbar } from "@/components/shared/page-header";
 import { WorkspaceFrame } from "@/components/shared/workspace-frame";
 import { PanelEmptyState } from "@/components/shared/panel-section";
 import { SegmentedControl } from "@/components/shared/visual";
@@ -23,13 +19,19 @@ import {
   milestoneFieldsSchema,
 } from "@/schemas/academic-track";
 import { recordIdSchema } from "@/schemas/record";
-import { trackRequest, trackURL, type TrackPage } from "./track-fields";
+import {
+  TrackRequestError,
+  trackRequest,
+  trackURL,
+  type TrackPage,
+} from "./track-fields";
 import { TrackOverview, TrackDetail } from "./track-views";
 import {
   CreateTrackEditor,
   TrackEditor,
   MilestoneEditor,
 } from "./track-editors";
+import { useTrackOverviewPreference } from "./overview-preference";
 import { useTrackNavigation, parseTrackLocation } from "./track-navigation";
 
 type PanelState = (
@@ -38,6 +40,9 @@ type PanelState = (
   | { kind: "milestone"; track: AcademicTrack; milestoneId?: string }
 ) & { epoch?: number };
 export function AcademicTracks() {
+  const [overviewCollapsed, setOverviewCollapsed] =
+    useTrackOverviewPreference();
+  const overviewId = useId();
   const context = useAcademicWorkspaces(),
     toast = useToast();
   const [panel, setPanel] = useState<PanelState | null>(null),
@@ -65,6 +70,7 @@ export function AcademicTracks() {
     listSequence = useRef(0),
     priorWorkspace = useRef<string | null>(null),
     switchingLink = useRef(false);
+  const [unavailableTrack, setUnavailableTrack] = useState("");
   const ownRevisions = useRef(new Map<string, number>());
   const panelSerial = useRef(0);
   function showPanel(next: PanelState) {
@@ -107,7 +113,9 @@ export function AcademicTracks() {
       focusInitialized.current = true;
       return;
     }
-    const heading = main.current?.querySelector<HTMLElement>("h1");
+    const heading = main.current?.querySelector<HTMLElement>(
+      focusTrackId ? "#selected-track-heading" : "h1",
+    );
     if (heading) {
       heading.tabIndex = -1;
       heading.focus({ preventScroll: true });
@@ -126,8 +134,8 @@ export function AcademicTracks() {
       !switchingLink.current
     )
       navigation.navigate(wid ? trackURL(wid) : "/academic-tracks", true);
+    if (wid !== priorWorkspace.current) switchingLink.current = false;
     priorWorkspace.current = wid;
-    switchingLink.current = false;
   });
   function captureFocus() {
     const element = document.activeElement as HTMLElement | null;
@@ -211,6 +219,7 @@ export function AcademicTracks() {
             !signal?.aborted &&
             mounted.current
           ) {
+            setUnavailableTrack("");
             currentTrack.current = track;
             setSelected(track);
           }
@@ -221,6 +230,11 @@ export function AcademicTracks() {
             !signal?.aborted &&
             mounted.current
           ) {
+            if (
+              error instanceof TrackRequestError &&
+              [401, 403, 404].includes(error.status)
+            )
+              setUnavailableTrack(`${wid}:${id}`);
             currentTrack.current = null;
             setSelected(null);
             setError(
@@ -259,10 +273,23 @@ export function AcademicTracks() {
     change: { revision: number; action: string; [key: string]: unknown },
   ) {
     if (!wid) throw Error("Choose an active workspace.");
-    const result = await trackRequest<{ id: string; milestoneId?: string }>(
-      `/api/academic-workspaces/${wid}/tracks/${id}`,
-      workspaceMutation(change),
-    );
+    let result: { id: string; milestoneId?: string };
+    try {
+      result = await trackRequest<{ id: string; milestoneId?: string }>(
+        `/api/academic-workspaces/${wid}/tracks/${id}`,
+        workspaceMutation(change),
+      );
+    } catch (error) {
+      if (
+        error instanceof TrackRequestError &&
+        [401, 403, 404].includes(error.status)
+      ) {
+        setUnavailableTrack(`${wid}:${id}`);
+        currentTrack.current = null;
+        setSelected(null);
+      }
+      throw error;
+    }
     ownRevisions.current.set(`${wid}:${id}`, change.revision + 1);
     setReload((v) => v + 1);
     if (trackId === id) await readSelected(id);
@@ -502,6 +529,10 @@ export function AcademicTracks() {
         refresh();
       }),
     externalBusy: busy || !!confirmation,
+    readOnly:
+      !!panel &&
+      panel.kind !== "create" &&
+      (panel.track.archived || unavailableTrack === `${wid}:${panel.track.id}`),
   };
   let editor = null;
   if (panel && wid) {
@@ -557,33 +588,13 @@ export function AcademicTracks() {
         />
       );
   }
-  const title = trackId
-    ? (selected?.name ?? "Academic Track")
-    : "Academic Tracks";
   const header = (
     <PageHeader
-      title={title}
+      title="Academic Tracks"
       eyebrow="ACADEMIC TRACKS"
-      description={
-        trackId
-          ? undefined
-          : "Define and track progress toward your academic and professional goals."
-      }
-      breadcrumbs={
-        trackId ? (
-          <PageBreadcrumbs
-            items={[
-              {
-                label: "Academic Tracks",
-                href: wid ? trackURL(wid) : "/academic-tracks",
-              },
-              { label: selected?.name ?? "Track" },
-            ]}
-          />
-        ) : undefined
-      }
+      description="Define and track progress toward your academic and professional goals."
     >
-      {!trackId && wid && !mismatch && !invalid && (
+      {wid && !mismatch && !invalid && (
         <button
           className="button"
           disabled={busy}
@@ -672,61 +683,46 @@ export function AcademicTracks() {
                   Primary preference unavailable: {primaryError}
                 </p>
               )}
-              {trackId ? (
-                <>
-                  {!selected && !error ? (
-                    <p role="status">Loading track…</p>
-                  ) : selected ? (
-                    <TrackDetail
-                      key={selected.id}
-                      track={selected}
-                      workspaceName={workspaceName}
-                      primary={
-                        primary?.workspaceId === wid &&
-                        primary.trackId === selected.id
-                      }
-                      busy={busy}
-                      onEdit={() => editTrack(selected.id)}
-                      onPrimary={makePrimary}
-                      onArchive={archive}
-                      onMilestone={(id) =>
-                        openPanel({
-                          kind: "milestone",
-                          track: selected,
-                          milestoneId: id,
-                        })
-                      }
-                      onAdd={() => {
-                        if (
-                          selected.milestones.length < TRACK_LIMITS.milestones
-                        )
-                          openPanel({ kind: "milestone", track: selected });
-                      }}
-                      onComplete={(id) => changeMilestone(id, "complete")}
-                      onMove={(id, direction) =>
-                        changeMilestone(id, "move", direction)
-                      }
-                      onDelete={(id) => guarded(() => deleteMilestone(id))}
-                    />
-                  ) : (
-                    !error && (
-                      <PanelEmptyState
-                        title="Track unavailable"
-                        description="Return to Academic Tracks or reload current data."
-                      />
-                    )
-                  )}
+
+              <section
+                className="track-overview-section ui-stack"
+                aria-label="Track Overview"
+              >
+                <header className="track-overview-heading">
+                  <h2>Track Overview</h2>
                   <button
+                    type="button"
                     className="button button-secondary"
-                    disabled={busy}
-                    onClick={() => go()}
+                    aria-expanded={!overviewCollapsed}
+                    aria-controls={overviewId}
+                    onClick={() => setOverviewCollapsed(!overviewCollapsed)}
                   >
-                    <ArrowLeft size={16} aria-hidden="true" />
-                    Academic Tracks
+                    {overviewCollapsed ? (
+                      <ChevronDown size={16} aria-hidden="true" />
+                    ) : (
+                      <ChevronUp size={16} aria-hidden="true" />
+                    )}
+                    {overviewCollapsed
+                      ? "Expand Track List"
+                      : "Collapse Track List"}
                   </button>
-                </>
-              ) : (
-                <>
+                </header>
+                {overviewCollapsed && (
+                  <p className="track-overview-summary muted-text text-sm">
+                    Selected track:{" "}
+                    <strong>
+                      {selected?.name ??
+                        (trackId
+                          ? "Selected track unavailable or loading"
+                          : "No track selected")}
+                    </strong>
+                  </p>
+                )}
+                <div
+                  id={overviewId}
+                  hidden={overviewCollapsed}
+                  className="track-overview-content ui-stack"
+                >
                   <ModuleToolbar label="Track controls">
                     <SegmentedControl
                       label="Show tracks"
@@ -748,6 +744,7 @@ export function AcademicTracks() {
                   ) : page?.tracks.length ? (
                     <TrackOverview
                       tracks={page.tracks}
+                      selectedId={trackId}
                       primaryId={
                         primary?.workspaceId === wid ? primary.trackId : null
                       }
@@ -785,8 +782,60 @@ export function AcademicTracks() {
                       {moreBusy ? "Loading…" : "Load More Tracks"}
                     </button>
                   )}
-                </>
-              )}
+                </div>
+              </section>
+              <section
+                className="track-selected-section ui-stack"
+                aria-label="Selected track"
+              >
+                {trackId ? (
+                  !selected && !error ? (
+                    <p role="status">Loading selected track…</p>
+                  ) : selected ? (
+                    <TrackDetail
+                      key={selected.id}
+                      track={selected}
+                      workspaceName={workspaceName}
+                      primary={
+                        primary?.workspaceId === wid &&
+                        primary.trackId === selected.id
+                      }
+                      busy={busy}
+                      onEdit={() => editTrack(selected.id)}
+                      onPrimary={makePrimary}
+                      onArchive={archive}
+                      onMilestone={(id) =>
+                        openPanel({
+                          kind: "milestone",
+                          track: selected,
+                          milestoneId: id,
+                        })
+                      }
+                      onAdd={() => {
+                        if (
+                          selected.milestones.length < TRACK_LIMITS.milestones
+                        )
+                          openPanel({ kind: "milestone", track: selected });
+                      }}
+                      onComplete={(id) => changeMilestone(id, "complete")}
+                      onMove={(id, direction) =>
+                        changeMilestone(id, "move", direction)
+                      }
+                      onDelete={(id) => guarded(() => deleteMilestone(id))}
+                    />
+                  ) : (
+                    <PanelEmptyState
+                      title="Selected track unavailable"
+                      description="Select another track above or reload current data. No stale editable details are shown."
+                    />
+                  )
+                ) : (
+                  <PanelEmptyState
+                    title="Select a track"
+                    description="Choose a track above to view its progress and edit milestones in this workspace."
+                  />
+                )}
+              </section>
             </>
           )}
         </div>

@@ -6,9 +6,12 @@ import { MoreHorizontal } from "lucide-react";
 export function ActionMore({
   title,
   children,
+  viewportAware = false,
 }: {
   title: string;
   children: ReactNode;
+  /** Opt in when actions can approach a contextual workspace's lower edge. */
+  viewportAware?: boolean;
 }) {
   const ref = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -35,7 +38,31 @@ export function ActionMore({
     };
   }, []);
   return (
-    <details ref={ref} className="attachment-more">
+    <details
+      ref={ref}
+      className="attachment-more"
+      onToggle={(event) => {
+        const details = event.currentTarget;
+        if (!viewportAware || !details.open) return;
+        const actions = details.querySelector<HTMLElement>(
+            ".attachment-more-actions",
+          ),
+          trigger = details.querySelector("summary");
+        if (!actions || !trigger) return;
+        const boundary = details
+            .closest(".workspace-frame-main")
+            ?.getBoundingClientRect(),
+          rect = trigger.getBoundingClientRect();
+        const bottom = Math.min(
+          window.innerHeight,
+          boundary?.bottom ?? window.innerHeight,
+        );
+        details.dataset.menuPlacement =
+          rect.bottom + actions.getBoundingClientRect().height + 8 > bottom
+            ? "up"
+            : "down";
+      }}
+    >
       <summary
         aria-label={`More actions for ${title}`}
         title={`More actions for ${title}`}

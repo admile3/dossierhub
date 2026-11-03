@@ -7214,3 +7214,77 @@ body:has(.appearance-dialog[open]) {
     transition: none;
   }
 }
+
+/* K.3a: unified selection and reliable in-phase actions. Keep clipping off the
+   action-menu ancestor; the existing workspace scroller still owns overflow. */
+.academic-shell .academic-tracks .ui-expandable-group {
+  overflow: visible;
+}
+.academic-shell .academic-tracks .ui-expandable-group > summary {
+  border-radius: var(--radius);
+}
+.academic-shell .academic-tracks .ui-expandable-group[open] > summary {
+  border-bottom: 1px solid var(--border);
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.academic-shell .track-milestone-list li {
+  cursor: pointer;
+}
+.academic-shell .track-milestone-list li:hover {
+  background: var(--secondary-surface);
+}
+.academic-shell .track-milestone-list .attachment-more[open] {
+  z-index: 30;
+}
+.academic-shell .track-milestone-list .attachment-more-actions button {
+  min-height: 44px;
+  text-align: left;
+  padding-inline: var(--space-tight);
+  border-radius: var(--control-radius);
+}
+.academic-shell .track-milestone-list .attachment-more-actions button:hover {
+  background: var(--navigation-active);
+}
+.academic-shell .track-overview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-inline);
+}
+.academic-shell .track-overview-heading h2 {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+}
+.academic-shell .track-overview-content[hidden] {
+  display: none;
+}
+.academic-shell .track-overview-summary {
+  padding: var(--space-inline);
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+}
+.academic-shell .track-table tr.is-primary:not(.is-selected) {
+  background: transparent;
+}
+.academic-shell .track-table tbody tr.is-selected {
+  background: var(--navigation-active);
+  box-shadow: inset 3px 0 var(--primary);
+}
+.academic-shell .track-detail-heading {
+  display: grid;
+  gap: var(--space-tight);
+  min-width: 0;
+}
+.academic-shell .track-detail-heading h2 {
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2vw, 1.75rem);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.attachment-more[data-menu-placement="up"] > .attachment-more-actions {
+  top: auto;
+  bottom: calc(100% + 0.3rem);
+}

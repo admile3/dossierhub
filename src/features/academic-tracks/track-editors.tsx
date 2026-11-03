@@ -24,7 +24,11 @@ import {
 } from "@/components/shared/use-panel-draft";
 import { RecordModal } from "@/features/library/record-modal";
 import { PanelSection } from "@/components/shared/panel-section";
-import { academicTrackTemplates } from "@/schemas/academic-track-templates";
+import {
+  academicTrackTemplates,
+  CURRENT_TRACK_TEMPLATE_VERSION,
+  templateMilestoneCount,
+} from "@/schemas/academic-track-templates";
 import {
   trackMetadataSchema,
   trackInputSchema,
@@ -61,6 +65,7 @@ type Shared = {
   onGuard: (guard: DraftGuard | null) => void;
   onReload: () => void;
   externalBusy?: boolean;
+  readOnly?: boolean;
 };
 function useTrackDraft<T>(
   options: Parameters<typeof usePanelDraft<T>>[0],
@@ -187,6 +192,7 @@ function MetadataFields({
       <label className="form-field">
         <span>Description</span>
         <textarea
+          aria-label="Description"
           rows={3}
           maxLength={5000}
           value={value.description}
@@ -264,7 +270,10 @@ export function CreateTrackEditor({
       save: async (value) => {
         const result = await onCreate({
           creationId,
-          template: { id: value.template, version: 1 },
+          template: {
+            id: value.template,
+            version: CURRENT_TRACK_TEMPLATE_VERSION,
+          },
           fields: value.fields,
         });
         created.current = result.id;
@@ -368,7 +377,11 @@ export function CreateTrackEditor({
                   {template.phases.length > 0 && (
                     <small>
                       Phases: {template.phases.join(", ")} ·{" "}
-                      {template.phases.length} initial milestones
+                      {templateMilestoneCount({
+                        id,
+                        version: CURRENT_TRACK_TEMPLATE_VERSION,
+                      })}{" "}
+                      initial milestones
                     </small>
                   )}
                 </span>
@@ -431,6 +444,7 @@ export function TrackEditor({
   workspaceName: string;
   onSave: (fields: TrackInput, revision: number) => Promise<void>;
 }) {
+  const readOnly = track.archived || !!shared.readOnly;
   const formId = useId(),
     revision = useRef(track.revision),
     [phaseName, setPhaseName] = useState("");
@@ -473,6 +487,7 @@ export function TrackEditor({
       onClose: shared.onClose,
       externalBusy: shared.externalBusy,
       externalDirty: !!phaseName.trim(),
+      saveAvailable: !readOnly,
     },
     shared.onGuard,
   );
@@ -502,21 +517,25 @@ export function TrackEditor({
           >
             Discard
           </button>
-          <button
-            className="button button-secondary"
-            disabled={session.busy}
-            onClick={() => session.saveAndLeave()}
-          >
-            Save & Exit
-          </button>
-          <button
-            form={formId}
-            type="submit"
-            className="button"
-            disabled={session.busy}
-          >
-            {session.busy ? "Saving…" : "Save Changes"}
-          </button>
+          {!readOnly && (
+            <>
+              <button
+                className="button button-secondary"
+                disabled={session.busy}
+                onClick={() => session.saveAndLeave()}
+              >
+                Save & Exit
+              </button>
+              <button
+                form={formId}
+                type="submit"
+                className="button"
+                disabled={session.busy}
+              >
+                {session.busy ? "Saving…" : "Save Changes"}
+              </button>
+            </>
+          )}
         </>
       }
     >
@@ -526,10 +545,10 @@ export function TrackEditor({
         className="ui-stack"
         onSubmit={(e) => {
           e.preventDefault();
-          void session.submit();
+          if (!readOnly) void session.submit();
         }}
       >
-        <fieldset className="ui-stack" disabled={session.busy}>
+        <fieldset className="ui-stack" disabled={session.busy || readOnly}>
           <legend className="sr-only">Track information</legend>
           <MetadataFields
             workspaceName={workspaceName}
@@ -649,7 +668,7 @@ export function MilestoneEditor({
   const milestone = track.milestones.find((m) => m.id === milestoneId),
     formId = useId(),
     revision = useRef(track.revision),
-    readOnly = track.archived;
+    readOnly = track.archived || !!shared.readOnly;
   const [persistedId, setPersistedId] = useState(milestoneId),
     savedId = useRef(milestoneId);
   const initial = milestoneFields(milestone);
@@ -681,7 +700,13 @@ export function MilestoneEditor({
     <Panel
       session={session}
       title={milestone?.title ?? "New Milestone"}
-      eyebrow={readOnly ? "ARCHIVED MILESTONE" : "EDIT MILESTONE"}
+      eyebrow={
+        readOnly
+          ? track.archived
+            ? "ARCHIVED MILESTONE"
+            : "READ-ONLY MILESTONE"
+          : "EDIT MILESTONE"
+      }
       formId={formId}
       onReload={shared.onReload}
       onAfterClose={shared.onAfterClose}
@@ -784,6 +809,7 @@ export function MilestoneEditor({
           <label className="form-field">
             <span>Description</span>
             <textarea
+              aria-label="Description"
               rows={3}
               maxLength={1000}
               value={session.draft.description}
@@ -852,6 +878,7 @@ export function MilestoneEditor({
               <label className="form-field">
                 <span>Decision notes</span>
                 <textarea
+                  aria-label="Decision notes"
                   rows={3}
                   maxLength={1000}
                   value={session.draft.decisionNotes}
