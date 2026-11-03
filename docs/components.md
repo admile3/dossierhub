@@ -73,3 +73,9 @@ Calendar now uses the same `WorkspaceFrame`, `WorkingPanel`, `usePanelDraft`, `L
 ## Compact working-panel sections (V2-G.2.2)
 
 `PanelSection` and `PanelEmptyState` in `src/components/shared/panel-section.tsx` supply consistent section headings, optional real counts, wrapping header actions, concise descriptions and quiet empty states. They own no models, fetching, authorization, drafts or navigation. Pass a stable `titleId` when another presentation region must reuse the one visible heading. Use existing surface cards and controls within sections; do not manufacture counts or add decorative containers around each field. `/dev/design-system` demonstrates these actual primitives in its local-only Library sample, including empty/populated tag states. `Attachments.headingId` lets the coordinated editor reuse its section title without repeating the standalone modal heading or upload guidance; upload and lifecycle behavior remain unchanged.
+
+## Experimental Base UI action-menu comparison
+
+The development/Preview-only design-system showcase now includes `MenuExample` at `#kit-menus`. Its minimal adapter lives in `src/components/ui/dropdown-menu.tsx`, uses pinned `@base-ui/react@1.6.0`, and is **not approved for production use**. See the [pilot results](design/dossierhub-base-ui-menu-pilot.md) and [source/license record](third-party/shadcn-ui.md).
+
+`DropdownMenuContent` requires an explicit shell-local portal container outside clipped scrollers. The sample uses a nonmodal root, primitive menu items, named triggers/items, token-based styles and explicit final-focus handoff into the existing WorkingPanel. This is not a drop-in replacement for arbitrary `ActionMore` button children, nor a supported native-dialog overlay. Production menus, draft guards, notifications and routing remain unchanged. Use an adequate existing component first; any production adoption needs a separate approved task.

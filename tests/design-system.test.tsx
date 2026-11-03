@@ -49,6 +49,19 @@ function setup() {
     </ToastProvider>,
   );
 }
+it("includes an explicitly experimental, local-only action menu comparison", () => {
+  setup();
+  expect(
+    screen.getByRole("heading", { name: "Action menu comparison" }),
+  ).toBeInTheDocument();
+  expect(screen.getByText("Experimental · Base UI")).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Candidate sample actions" }),
+  ).toBeEnabled();
+  expect(
+    screen.getByRole("button", { name: "Boundary sample actions" }),
+  ).toBeEnabled();
+});
 it("uses local button feedback, pending state and disabled controls", () => {
   setup();
   fireEvent.click(screen.getByRole("button", { name: "Primary action" }));

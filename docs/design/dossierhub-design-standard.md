@@ -2,6 +2,8 @@
 
 ## Authority and implementation status
 
+**Experimental menu pilot:** `/dev/design-system#kit-menus` compares the existing disclosure with a Base UI-backed action menu. See the [pilot report](dossierhub-base-ui-menu-pilot.md). This is showcase-only and establishes no production-wide component preference; existing approved components remain authoritative.
+
 **V2 authority:** The approved **V2 UI Kit** supplied with Stage V2-C governs components, typography, colors and styling. The approved **Requirements & Tasks mockup** governs layout and spatial hierarchy. See the [V2 visual foundation specification and implementation status](dossierhub-v2-visual-foundation.md).
 
 **Implemented through Stage V2-F:** Fluid authenticated workspace, refined existing shell/tokens/shared controls and an interactive development/Preview showcase at `/dev/design-system`. Shared selection, progress and contextual-panel primitives are available, with refined real statistic cards, a compact reusable directory toolbar and a default desktop context in the showcase; Requirements & Tasks now adopts the shared full-height, resizable working-panel composition. The showcase uses local samples and never loads Firebase data. The linked specification records actual exports, guard behavior and measurements; proposed module migration remains distinct from shipped primitives.

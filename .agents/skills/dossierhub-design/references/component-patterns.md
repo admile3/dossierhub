@@ -1,5 +1,7 @@
 # Component patterns
 
+An experimental Base UI menu is available only in `/dev/design-system#kit-menus`; see the [pilot report](../../../../docs/design/dossierhub-base-ui-menu-pilot.md). Its adapter at `src/components/ui/dropdown-menu.tsx` requires a shell-local portal host outside clipped scrollers. Production use, native-dialog hosting and replacing existing menus require separate approval; this pilot does not change the reuse priority below.
+
 Consult the actual exports and callers; do not invent similarly named APIs.
 
 | Source                                                                       | Reuse and boundary                                                                                                                                                                                                                                  |

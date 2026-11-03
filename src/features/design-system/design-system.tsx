@@ -26,6 +26,7 @@ import { ActionMore } from "@/components/shared/action-more";
 import { SampleTaskEditor, type SampleTask } from "./task-example";
 import { requestPanelNavigation } from "@/components/shared/use-panel-draft";
 import { LibraryExample } from "./library-example";
+import { MenuExample } from "./menu-example";
 import { DraftExample } from "./draft-example";
 import { AuthenticatedShell } from "@/components/shared/authenticated-shell";
 import { HeaderExamples } from "./header-examples";
@@ -667,6 +668,7 @@ export function DesignSystem() {
                   "Lists",
                   "Modals",
                   "Layouts",
+                  "Menus",
                 ].map((label) => (
                   <a key={label} href={`#kit-${label.toLowerCase()}`}>
                     {label}
@@ -1297,6 +1299,7 @@ export function DesignSystem() {
         </WorkspaceFrame>
       </div>
       <LibraryExample />
+      <MenuExample />
       {modal && (
         <RecordModal
           titleId="sample-modal-title"
