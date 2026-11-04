@@ -1,5 +1,7 @@
 # Visual and functional validation
 
+Follow the [quality workflow](../../../../docs/design/dossierhub-design-quality-workflow.md), including a separate critique pass after tests and screenshot inspection. Judge hierarchy, density, discoverability, keyboard/focus and actual workflows against the approved reference, not the implementation plan alone. Resolve significant findings before owner review; independently identify remaining gaps and report them. Independent means a distinct evaluation pass; delegation is not required or implicitly authorized.
+
 For frontend work, inspect approved references, write a concise plan, reuse components, run relevant functional checks, capture browser screenshots where tooling permits, inspect/compare them, correct material differences and report remaining discrepancies. Documentation-only work needs documentation validation, not browser runs. Follow task-specific testing limits; do not run the full suite or production build by default.
 
 ## Evidence and available tools

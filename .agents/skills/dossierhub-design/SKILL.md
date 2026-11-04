@@ -20,6 +20,8 @@ Before implementation, inspect the relevant approved reference, current code and
 
 Read the applicable references before changing UI:
 
+- [Reference system](../../../docs/design/dossierhub-design-reference-system.md) and [quality workflow](../../../docs/design/dossierhub-design-quality-workflow.md): approval scope, skill selection, independent critique and delivery evidence.
+
 - [Visual identity](references/visual-identity.md): tokens, typography, density and theme.
 - [Components](references/component-patterns.md): actual reuse map and action hierarchy.
 - [Interactions](references/interaction-patterns.md): editing, guards, menus and accessibility.
@@ -29,3 +31,5 @@ Read the applicable references before changing UI:
 Implement using shared primitives, run focused functional checks, capture and inspect browser screenshots where tooling permits, compare them against the approved reference, correct material differences and report unresolved discrepancies. Functional success is not visual approval. Report the persistence environment actually exercised. Keep tests proportionate; no full suite or production build by default.
 
 These references summarize existing contracts, not a replacement Design Standard. Recheck linked source before using exact APIs or measurements. Distinguish shipped behavior, proposed work and owner approval; never label a generated screenshot as an approved mockup.
+
+Use `$web-design-guidelines` for targeted accessibility/usability checks and `$vercel-composition-patterns` when designing reusable APIs. Their generic advice cannot override approved DossierHub patterns or justify unrelated refactors. shadcn/ui is an officially supported source for missing components under the [foundation procedure](../../../docs/design/dossierhub-design-intelligence-foundation.md), not a mandate to replace working components or promote the experimental menu.

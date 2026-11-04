@@ -1,5 +1,7 @@
 # Component patterns
 
+shadcn/ui is a supported source for justified missing components under [the foundation procedure](../../../../docs/design/dossierhub-design-intelligence-foundation.md). `components.json` selects Base UI/Lucide/TSX; registry defaults are not DossierHub styles. Prefer adequate approved components, preview proposed source/dependencies, and adapt to existing tokens. No production menu migration is authorized by this resource status.
+
 An experimental Base UI menu is available only in `/dev/design-system#kit-menus`; see the [pilot report](../../../../docs/design/dossierhub-base-ui-menu-pilot.md). Its adapter at `src/components/ui/dropdown-menu.tsx` requires a shell-local portal host outside clipped scrollers. Production use, native-dialog hosting and replacing existing menus require separate approval; this pilot does not change the reuse priority below.
 
 Consult the actual exports and callers; do not invent similarly named APIs.

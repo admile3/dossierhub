@@ -76,6 +76,8 @@ Calendar now uses the same `WorkspaceFrame`, `WorkingPanel`, `usePanelDraft`, `L
 
 ## Experimental Base UI action-menu comparison
 
+The [design intelligence foundation](design/dossierhub-design-intelligence-foundation.md) now registers shadcn/ui as a supported source for missing components through `components.json` and the unused `@/lib/utils` class helper. This is metadata/tooling support only: all existing styles, component contracts and appearance preferences remain authoritative. Preview source/dependency/style diffs before selective additions; never run a blanket initializer against the current stylesheet.
+
 The development/Preview-only design-system showcase now includes `MenuExample` at `#kit-menus`. Its minimal adapter lives in `src/components/ui/dropdown-menu.tsx`, uses pinned `@base-ui/react@1.6.0`, and is **not approved for production use**. See the [pilot results](design/dossierhub-base-ui-menu-pilot.md) and [source/license record](third-party/shadcn-ui.md).
 
 `DropdownMenuContent` requires an explicit shell-local portal container outside clipped scrollers. The sample uses a nonmodal root, primitive menu items, named triggers/items, token-based styles and explicit final-focus handoff into the existing WorkingPanel. This is not a drop-in replacement for arbitrary `ActionMore` button children, nor a supported native-dialog overlay. Production menus, draft guards, notifications and routing remain unchanged. Use an adequate existing component first; any production adoption needs a separate approved task.

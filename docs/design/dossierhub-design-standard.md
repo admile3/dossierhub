@@ -2,6 +2,8 @@
 
 ## Authority and implementation status
 
+**Design intelligence foundation:** shadcn/ui is an officially supported component resource for justified gaps, under the [safe foundation procedure](dossierhub-design-intelligence-foundation.md). The [reference ledger](dossierhub-design-reference-system.md) and [quality workflow](dossierhub-design-quality-workflow.md) govern reference selection and independent critique. Existing approved components/tokens remain preferred; configuration support does not promote the experimental menu or authorize global generated styles.
+
 **Experimental menu pilot:** `/dev/design-system#kit-menus` compares the existing disclosure with a Base UI-backed action menu. See the [pilot report](dossierhub-base-ui-menu-pilot.md). This is showcase-only and establishes no production-wide component preference; existing approved components remain authoritative.
 
 **V2 authority:** The approved **V2 UI Kit** supplied with Stage V2-C governs components, typography, colors and styling. The approved **Requirements & Tasks mockup** governs layout and spatial hierarchy. See the [V2 visual foundation specification and implementation status](dossierhub-v2-visual-foundation.md).
