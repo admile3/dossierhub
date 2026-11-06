@@ -30,6 +30,9 @@ vi.mock("@/features/dashboard/recent-summary", () => ({
 vi.mock("@/features/dashboard/record-summary", () => ({
   DashboardRecordSummary: () => <span>Record summary</span>,
 }));
+vi.mock("@/features/dashboard/track-summary", () => ({
+  DashboardTrackSummary: () => <span>Track summary</span>,
+}));
 import Dashboard from "@/app/(workspace)/dashboard/page";
 import Login from "@/app/login/page";
 import { AccountUnavailableError } from "@/lib/data/user-profile";

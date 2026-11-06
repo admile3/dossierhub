@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { DashboardRecordSummary } from "@/features/dashboard/record-summary";
 import { RecordStatistics } from "@/features/dashboard/record-statistics";
 import { Dashboard } from "@/features/dashboard/dashboard";
+import { DashboardTrackSummary } from "@/features/dashboard/track-summary";
+import { DashboardTrackProgress } from "@/features/dashboard/track-progress";
 import { AppShell } from "@/components/shared/app-shell";
 import { PageHeader } from "@/components/shared/page-header";
 import { requireSession } from "@/lib/auth/session";
@@ -33,6 +35,11 @@ export default async function DashboardPage() {
   return (
     <Dashboard
       displayName={profile.displayName}
+      track={
+        <Suspense fallback={<DashboardTrackProgress loading />}>
+          <DashboardTrackSummary />
+        </Suspense>
+      }
       recent={
         <Suspense fallback={<RecentRecords records={null} loading />}>
           <DashboardRecentSummary />
