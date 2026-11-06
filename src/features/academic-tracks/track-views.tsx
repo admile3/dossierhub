@@ -132,6 +132,16 @@ export function TrackOverview({
                       {track.description && <small>{track.description}</small>}
                     </span>
                   </button>
+                  {!track.archived && track.id !== primaryId && (
+                    <button
+                      className="button button-text track-primary-action"
+                      aria-label={`Set ${track.name} as primary`}
+                      disabled={actions.busy}
+                      onClick={() => actions.onPrimary(track)}
+                    >
+                      Set as Primary
+                    </button>
+                  )}
                 </th>
                 <td data-label="Type">
                   <TrackType type={track.type} />

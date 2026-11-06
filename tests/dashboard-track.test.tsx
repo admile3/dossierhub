@@ -18,6 +18,8 @@ const milestone = (completionStatus = "not_completed", archived = false) => ({
   institutionalStatus: "accepted",
 });
 const track = {
+  id: target.trackId,
+  workspaceId: target.workspaceId,
   name: "Doctoral Completion",
   type: "phd_completion",
   status: "active",
@@ -66,7 +68,7 @@ it.each(["no tracks", "no preference", "deleted", "archived", "inaccessible"])(
     primary.mockResolvedValue({ target: null, track: null });
     render(await DashboardTrackSummary());
     expect(
-      screen.getByRole("link", { name: "Choose or Create Track" }),
+      screen.getByRole("link", { name: "Create Academic Track" }),
     ).toHaveAttribute("href", "/academic-tracks");
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     expect(primary).toHaveBeenCalledTimes(1);

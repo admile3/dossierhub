@@ -1,16 +1,13 @@
 import "server-only";
 import { readPrimaryAcademicTrack } from "@/lib/data/academic-tracks";
-import { trackProgress } from "@/schemas/academic-track";
+import { dashboardTrackData, type DashboardTrackData } from "./track-data";
 import { RecordAccessError } from "@/lib/data/academic-records";
 import { AccountUnavailableError } from "@/lib/data/user-profile";
 import {
   dashboardReadFailure,
   dashboardFailureMessage,
 } from "@/lib/data/dashboard-error";
-import {
-  DashboardTrackProgress,
-  type DashboardTrackData,
-} from "./track-progress";
+import { DashboardTrackCard } from "./track-card";
 
 /** One existing authorized read; no list query, preference repair or duplicate API request. */
 export async function DashboardTrackSummary() {
@@ -19,18 +16,7 @@ export async function DashboardTrackSummary() {
   try {
     const { target, track } = await readPrimaryAcademicTrack();
     if (target?.workspaceId && target.trackId && track) {
-      const { percent, complete, total } = trackProgress(
-        track.milestones,
-        track.archived,
-      );
-      data = {
-        name: track.name,
-        type: track.type,
-        status: track.status,
-        targetDate: track.targetDate,
-        progress: { percent, complete, total },
-        href: `/academic-tracks?${new URLSearchParams({ workspace: target.workspaceId, track: target.trackId })}`,
-      };
+      data = dashboardTrackData(track);
     }
   } catch (error) {
     if (
@@ -41,6 +27,6 @@ export async function DashboardTrackSummary() {
     unavailableReason = dashboardFailureMessage(dashboardReadFailure(error));
   }
   return (
-    <DashboardTrackProgress data={data} unavailableReason={unavailableReason} />
+    <DashboardTrackCard data={data} unavailableReason={unavailableReason} />
   );
 }

@@ -913,3 +913,20 @@ it("retains a draft read-only if the selected track becomes inaccessible", async
     within(editor).queryByRole("button", { name: "Save Changes" }),
   ).not.toBeInTheDocument();
 });
+
+it("designates primary visibly from Track Overview while retaining the menu action", async () => {
+  render(<AcademicTracks />);
+  const action = await screen.findByRole("button", {
+    name: "Set PhD Plan as primary",
+  });
+  expect(action).toBeVisible();
+  const row = action.closest("tr")!;
+  expect(within(row).getByLabelText("More actions for PhD Plan")).toBeVisible();
+  fireEvent.click(action);
+  await within(row).findByText("Primary", { exact: true });
+  expect(primary).toEqual({ workspaceId: wid, trackId: tid });
+  expect(
+    screen.queryByRole("button", { name: "Set PhD Plan as primary" }),
+  ).not.toBeInTheDocument();
+  expect(state.toast).toHaveBeenCalledWith("Primary track selected.");
+});

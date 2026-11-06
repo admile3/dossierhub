@@ -7544,3 +7544,23 @@ body:has(.appearance-dialog[open]) {
   border-top: 1px solid var(--border);
   padding-top: var(--space-tight);
 }
+
+/* Primary designation stays discoverable without expanding action menus. */
+.academic-shell .dashboard-track-selector,
+.academic-shell .dashboard-track-selector > .ui-stack {
+  display: grid;
+  align-content: start;
+  gap: var(--space-inline);
+}
+.academic-shell .dashboard-track-selector {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-inline);
+}
+.academic-shell .dashboard-track-selector select {
+  width: 100%;
+  min-width: 0;
+}
+.academic-shell .track-primary-action {
+  margin-top: var(--field-gap);
+  white-space: nowrap;
+}

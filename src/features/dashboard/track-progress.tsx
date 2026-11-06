@@ -4,29 +4,23 @@ import { Badge, ProgressIndicator } from "@/components/shared/visual";
 import { PanelEmptyState } from "@/components/shared/panel-section";
 import { readableDate } from "@/features/library/record-detail";
 import { trackTypeLabels } from "@/features/academic-tracks/track-fields";
-import type { AcademicTrack, trackProgress } from "@/schemas/academic-track";
 
-/** Display-only projection; no milestone content, decisions, owner or history. */
-export type DashboardTrackData = {
-  name: string;
-  type: AcademicTrack["type"];
-  status: AcademicTrack["status"];
-  targetDate: string;
-  href: string;
-  progress: Pick<
-    ReturnType<typeof trackProgress>,
-    "percent" | "complete" | "total"
-  >;
-};
+export type { DashboardTrackData } from "./track-data";
+import type { DashboardTrackData } from "./track-data";
+import type { ReactNode } from "react";
 
 export function DashboardTrackProgress({
   data = null,
   loading = false,
   unavailableReason,
+  actions,
+  children,
 }: {
   data?: DashboardTrackData | null;
   loading?: boolean;
   unavailableReason?: string;
+  actions?: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <section
@@ -36,6 +30,7 @@ export function DashboardTrackProgress({
     >
       <header className="dashboard-widget-header">
         <h2 id="dashboard-track-title">Academic Track Progress</h2>
+        {actions}
         {!loading && data && !unavailableReason && (
           <Link
             href={data.href}
@@ -64,17 +59,8 @@ export function DashboardTrackProgress({
         <>
           <PanelEmptyState
             title="Choose a primary academic track"
-            description="Create a track or choose an existing one in Academic Tracks, then mark it as primary to see your progress here."
+            description="Select a track below to show its self-reported progress here."
           />
-          <div>
-            <Link
-              href="/academic-tracks"
-              prefetch={false}
-              className="button button-secondary"
-            >
-              Choose or Create Track
-            </Link>
-          </div>
         </>
       ) : (
         <div className="dashboard-track-primary">
@@ -117,6 +103,7 @@ export function DashboardTrackProgress({
           </div>
         </div>
       )}
+      {children}
     </section>
   );
 }
