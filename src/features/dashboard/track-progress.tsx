@@ -30,16 +30,22 @@ export function DashboardTrackProgress({
     >
       <header className="dashboard-widget-header">
         <h2 id="dashboard-track-title">Academic Track Progress</h2>
-        {actions}
-        {!loading && data && !unavailableReason && (
-          <Link
-            href={data.href}
-            prefetch={false}
-            className="button button-secondary"
-          >
-            Open Track
-          </Link>
-        )}
+        <div
+          className="dashboard-track-actions"
+          role="group"
+          aria-label="Track actions"
+        >
+          {actions}
+          {!loading && data && !unavailableReason && (
+            <Link
+              href={data.href}
+              prefetch={false}
+              className="button button-primary"
+            >
+              Open Track
+            </Link>
+          )}
+        </div>
       </header>
       {loading ? (
         <p role="status">Loading primary track…</p>
@@ -63,14 +69,19 @@ export function DashboardTrackProgress({
           />
         </>
       ) : (
-        <div className="dashboard-track-primary">
-          {data.progress.percent !== null && (
-            <ProgressIndicator
-              circular
-              value={data.progress.percent}
-              label="Self-reported track completion"
-            />
-          )}
+        <div
+          className={`dashboard-track-primary${data.progress.percent === null ? " has-no-progress" : ""}`}
+        >
+          <div className="dashboard-track-ring">
+            {data.progress.percent !== null && (
+              <ProgressIndicator
+                circular
+                value={data.progress.percent}
+                label="Self-reported track completion"
+              />
+            )}
+            <p className="muted-text text-sm">Self-reported progress</p>
+          </div>
           <div className="dashboard-track-copy">
             <h3>{data.name}</h3>
             <div className="dashboard-track-badges">
@@ -79,26 +90,51 @@ export function DashboardTrackProgress({
                 {data.status === "paused" ? "Paused" : "Active"}
               </Badge>
             </div>
-            <p className="muted-text text-sm">Completion (Self-Reported)</p>
-            <p className="dashboard-track-count">
-              {data.progress.complete} of {data.progress.total} milestones
-              completed
-            </p>
+            <dl className="dashboard-track-metrics">
+              <div>
+                <dt className="muted-text text-sm">Milestones completed</dt>
+                <dd>
+                  {data.progress.complete} of {data.progress.total}
+                </dd>
+              </div>
+              <div>
+                <dt className="muted-text text-sm">Target completion</dt>
+                <dd>
+                  {data.targetDate ? (
+                    <time dateTime={data.targetDate}>
+                      {readableDate(data.targetDate)}
+                    </time>
+                  ) : (
+                    "Not set"
+                  )}
+                </dd>
+              </div>
+            </dl>
             {data.progress.percent === null && (
               <p className="muted-text text-sm">
                 No active milestones yet. Add milestones in Academic Tracks to
                 calculate progress.
               </p>
             )}
-            {data.targetDate && (
-              <dl className="dashboard-track-date">
-                <dt className="muted-text text-sm">Target completion</dt>
-                <dd>
-                  <time dateTime={data.targetDate}>
-                    {readableDate(data.targetDate)}
-                  </time>
-                </dd>
-              </dl>
+            {data.nextMilestone && (
+              <div className="dashboard-track-next">
+                <p className="muted-text text-sm">Next incomplete milestone</p>
+                <p className="dashboard-track-next-title">
+                  {data.nextMilestone.title}
+                </p>
+                <p className="muted-text text-sm">
+                  {data.nextMilestone.targetDate ? (
+                    <>
+                      Target{" "}
+                      <time dateTime={data.nextMilestone.targetDate}>
+                        {readableDate(data.nextMilestone.targetDate)}
+                      </time>
+                    </>
+                  ) : (
+                    "No target date"
+                  )}
+                </p>
+              </div>
             )}
           </div>
         </div>

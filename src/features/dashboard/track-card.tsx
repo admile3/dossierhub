@@ -97,7 +97,7 @@ export function DashboardTrackCard({
         current && !choosing && !unavailableReason ? (
           <button
             ref={changeButton}
-            className="button button-text"
+            className="button button-secondary"
             onClick={() => {
               setChoosing(true);
               setFeedback("");
@@ -108,7 +108,15 @@ export function DashboardTrackCard({
         ) : undefined
       }
     >
-      <div role="status" className="text-sm" hidden={!feedback}>
+      <div
+        role="status"
+        className={
+          feedback === "Primary track selected."
+            ? "dashboard-track-announcement"
+            : "text-sm"
+        }
+        hidden={!feedback}
+      >
         {feedback}
       </div>
       {error && <p role="alert">{error}</p>}

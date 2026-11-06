@@ -145,7 +145,7 @@ it("provides a direct action for one track, confirms persistence then updates im
   expect(screen.getByRole("status")).toHaveTextContent(
     "Primary track selected.",
   );
-  expect(screen.getByText("0 of 0 milestones completed")).toBeVisible();
+  expect(screen.getByText("0 of 0")).toBeVisible();
   expect(screen.getByRole("button", { name: "Change Track" })).toHaveFocus();
   cleanup();
   render(<DashboardTrackCard data={dashboardTrackData(tracks[0])} />);
@@ -310,4 +310,23 @@ it("handles a track becoming unavailable between save and read-back without clai
     screen.queryByRole("link", { name: "Open Track" }),
   ).not.toBeInTheDocument();
   expect(screen.queryByText("Primary track selected.")).not.toBeInTheDocument();
+});
+
+it("groups secondary Change Track with primary Open Track and keeps routine success out of the visible layout", async () => {
+  render(<DashboardTrackCard data={dashboardTrackData(tracks[0])} />);
+  const group = screen.getByRole("group", { name: "Track actions" });
+  const change = screen.getByRole("button", { name: "Change Track" });
+  const open = screen.getByRole("link", { name: "Open Track" });
+  expect(group).toContainElement(change);
+  expect(group).toContainElement(open);
+  expect(change).toHaveClass("button-secondary");
+  expect(open).toHaveClass("button-primary");
+  fireEvent.click(change);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Set as Primary" }),
+  );
+  await screen.findByRole("link", { name: "Open Track" });
+  expect(screen.getByRole("status")).toHaveClass(
+    "dashboard-track-announcement",
+  );
 });
