@@ -1,0 +1,293 @@
+{
+  "reportVersion": 1,
+  "source": "synthetic",
+  "projectId": "synthetic-fixture",
+  "databaseId": "(default)",
+  "consistency": "fixed_fixture",
+  "readTime": null,
+  "identifiers": "pseudonymized",
+  "completeness": "enumerated",
+  "attachmentMetadata": "not_collected",
+  "attachmentContentsRead": false,
+  "totals": {
+    "documents": 12,
+    "pages": 7,
+    "references": 14
+  },
+  "collections": [
+    {
+      "scope": "collection:0b306f6d7cc5bd577467",
+      "collection": "academicWorkspaces",
+      "account": "account:ffb7e1d464dc13af17a0",
+      "workspace": null,
+      "documents": 2,
+      "pages": 1,
+      "complete": true
+    },
+    {
+      "scope": "collection:5bd15d9d98fd589bde42",
+      "collection": "academicRecords",
+      "account": "account:ffb7e1d464dc13af17a0",
+      "workspace": null,
+      "documents": 2,
+      "pages": 1,
+      "complete": true
+    },
+    {
+      "scope": "collection:0509e46c0311d54cf35d",
+      "collection": "calendarEvents",
+      "account": "account:ffb7e1d464dc13af17a0",
+      "workspace": null,
+      "documents": 1,
+      "pages": 1,
+      "complete": true
+    },
+    {
+      "scope": "collection:747f340474a0a209875d",
+      "collection": "academicTracks",
+      "account": "account:ffb7e1d464dc13af17a0",
+      "workspace": "workspace:71d201673adf19f32f3f",
+      "documents": 0,
+      "pages": 1,
+      "complete": true
+    },
+    {
+      "scope": "collection:b4fd7b0571f82b099fcc",
+      "collection": "requirements",
+      "account": "account:ffb7e1d464dc13af17a0",
+      "workspace": "workspace:71d201673adf19f32f3f",
+      "documents": 1,
+      "pages": 1,
+      "complete": true
+    },
+    {
+      "scope": "collection:0fde305c4e220e2b18d2",
+      "collection": "academicTracks",
+      "account": "account:ffb7e1d464dc13af17a0",
+      "workspace": "workspace:7a89f697d962b9ff2a94",
+      "documents": 3,
+      "pages": 1,
+      "complete": true
+    },
+    {
+      "scope": "collection:23c37a7fdf53f8ccc376",
+      "collection": "requirements",
+      "account": "account:ffb7e1d464dc13af17a0",
+      "workspace": "workspace:7a89f697d962b9ff2a94",
+      "documents": 1,
+      "pages": 1,
+      "complete": true
+    }
+  ],
+  "accounts": [
+    {
+      "account": "account:ffb7e1d464dc13af17a0",
+      "workspaces": [
+        {
+          "workspace": "workspace:71d201673adf19f32f3f",
+          "valid": true,
+          "ownerMatches": true,
+          "status": "active",
+          "type": "tenure",
+          "createdAt": "2026-11-01T12:00:00.000Z",
+          "updatedAt": "2026-11-01T12:00:00.000Z",
+          "cardinality": "no_tracks",
+          "tracks": []
+        },
+        {
+          "workspace": "workspace:7a89f697d962b9ff2a94",
+          "valid": true,
+          "ownerMatches": true,
+          "status": "active",
+          "type": "tenure",
+          "createdAt": "2026-11-01T12:00:00.000Z",
+          "updatedAt": "2026-11-01T12:00:00.000Z",
+          "cardinality": "conflict",
+          "tracks": [
+            {
+              "track": "track:7f54c9385a16e6c0e655",
+              "valid": true,
+              "status": "active",
+              "archived": true,
+              "revision": 1,
+              "milestones": 1
+            },
+            {
+              "track": "track:47c1f393259fe1f35f5e",
+              "valid": true,
+              "status": "paused",
+              "archived": false,
+              "revision": 1,
+              "milestones": 1
+            },
+            {
+              "track": "track:24b524cca11a7dea2cfc",
+              "valid": true,
+              "status": "active",
+              "archived": false,
+              "revision": 1,
+              "milestones": 1
+            }
+          ]
+        }
+      ],
+      "records": [
+        {
+          "record": "record:4cf57329f879598241fb",
+          "valid": true,
+          "ownerMatches": true,
+          "status": "archived",
+          "membership": "observed",
+          "observedWorkspaces": [
+            "workspace:71d201673adf19f32f3f",
+            "workspace:7a89f697d962b9ff2a94"
+          ],
+          "candidateWorkspaces": []
+        },
+        {
+          "record": "record:ddf381303be91c5b802d",
+          "valid": true,
+          "ownerMatches": true,
+          "status": "active",
+          "membership": "legacy_missing",
+          "observedWorkspaces": [],
+          "candidateWorkspaces": [
+            "workspace:71d201673adf19f32f3f",
+            "workspace:7a89f697d962b9ff2a94"
+          ]
+        }
+      ],
+      "references": [
+        {
+          "source": "milestone:555400208edf2a7a74fb",
+          "kind": "record",
+          "target": "record:8fcc23ac108bcbc971f9",
+          "availability": "missing"
+        },
+        {
+          "source": "milestone:555400208edf2a7a74fb",
+          "kind": "record",
+          "target": "record:ddf381303be91c5b802d",
+          "availability": "available"
+        },
+        {
+          "source": "milestone:555400208edf2a7a74fb",
+          "kind": "requirement",
+          "target": "requirement:583f4cef54f1d65c50ae",
+          "availability": "available"
+        },
+        {
+          "source": "milestone:555400208edf2a7a74fb",
+          "kind": "task",
+          "target": "task:b25fb67ba650a3858e2c",
+          "availability": "available"
+        },
+        {
+          "source": "milestone:d4a8b5df46c2824dc8b0",
+          "kind": "record",
+          "target": "record:8fcc23ac108bcbc971f9",
+          "availability": "missing"
+        },
+        {
+          "source": "milestone:d4a8b5df46c2824dc8b0",
+          "kind": "record",
+          "target": "record:ddf381303be91c5b802d",
+          "availability": "available"
+        },
+        {
+          "source": "milestone:d4a8b5df46c2824dc8b0",
+          "kind": "requirement",
+          "target": "requirement:583f4cef54f1d65c50ae",
+          "availability": "available"
+        },
+        {
+          "source": "milestone:d4a8b5df46c2824dc8b0",
+          "kind": "task",
+          "target": "task:b25fb67ba650a3858e2c",
+          "availability": "available"
+        },
+        {
+          "source": "milestone:df96c14e415545c9fa2e",
+          "kind": "record",
+          "target": "record:8fcc23ac108bcbc971f9",
+          "availability": "missing"
+        },
+        {
+          "source": "milestone:df96c14e415545c9fa2e",
+          "kind": "record",
+          "target": "record:ddf381303be91c5b802d",
+          "availability": "available"
+        },
+        {
+          "source": "milestone:df96c14e415545c9fa2e",
+          "kind": "requirement",
+          "target": "requirement:583f4cef54f1d65c50ae",
+          "availability": "available"
+        },
+        {
+          "source": "milestone:df96c14e415545c9fa2e",
+          "kind": "task",
+          "target": "task:b25fb67ba650a3858e2c",
+          "availability": "available"
+        },
+        {
+          "source": "requirement:3c4a8018a50d9f2ddf3a",
+          "kind": "record",
+          "target": "record:ddf381303be91c5b802d",
+          "availability": "available"
+        },
+        {
+          "source": "requirement:583f4cef54f1d65c50ae",
+          "kind": "record",
+          "target": "record:ddf381303be91c5b802d",
+          "availability": "available"
+        }
+      ],
+      "primaryPreference": "missing_track",
+      "primaryTarget": {
+        "workspace": "workspace:7a89f697d962b9ff2a94",
+        "track": "track:6fc2781a4f66300826bb"
+      },
+      "workspaceSelection": "valid"
+    }
+  ],
+  "issues": [
+    {
+      "code": "multiple_nonarchived_tracks",
+      "source": "workspace:7a89f697d962b9ff2a94"
+    },
+    {
+      "code": "reference_missing",
+      "source": "milestone:555400208edf2a7a74fb",
+      "target": "record:8fcc23ac108bcbc971f9"
+    },
+    {
+      "code": "reference_missing",
+      "source": "milestone:d4a8b5df46c2824dc8b0",
+      "target": "record:8fcc23ac108bcbc971f9"
+    },
+    {
+      "code": "reference_missing",
+      "source": "milestone:df96c14e415545c9fa2e",
+      "target": "record:8fcc23ac108bcbc971f9"
+    },
+    {
+      "code": "shared_record_candidate",
+      "source": "record:ddf381303be91c5b802d"
+    },
+    {
+      "code": "stale_or_invalid_primary",
+      "source": "account:ffb7e1d464dc13af17a0"
+    },
+    {
+      "code": "unassigned_event",
+      "source": "event:38396a1b6695d788fbcb"
+    }
+  ],
+  "limitations": [
+    "Not a migration manifest or approval.",
+    "Unlisted orphan subcollections and unknown resource kinds are not discovered. Children of invalid workspaces are skipped.",
+    "Nested milestone/task arrays are inspected in memory; narrative fields are never included in this report.",
+    "Owner-provided nonproduction classification and effective IAM require independent review."
+  ]
+}
