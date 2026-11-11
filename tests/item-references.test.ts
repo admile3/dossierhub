@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/data/workspace-scope", () => ({
+  selectedWorkspaceId: async () => "W".repeat(20),
+}));
 const state = vi.hoisted(() => ({
   session: vi.fn(),
   profile: vi.fn(),
@@ -82,6 +85,7 @@ beforeEach(() => {
   state.store.set(recordPath, {
     id: recordId,
     ownerUid: "owner",
+    workspaceIds: ["W".repeat(20)],
     schemaVersion: 1,
     status: "active",
     title: "Research paper",

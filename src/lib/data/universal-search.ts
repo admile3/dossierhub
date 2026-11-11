@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { selectedWorkspaceId } from "./workspace-scope";
 import { listAcademicRecords } from "./academic-records";
 import { resolveSearchTagNames } from "./tags";
 import { referenceHref } from "@/schemas/reference";
@@ -34,10 +35,12 @@ export async function universalSearch(input: unknown): Promise<SearchPage> {
   // Authorizes even empty/unknown-tag queries; no search state is public.
   const resolved = await resolveSearchTagNames(parsed.names);
   const ids = resolved.tags.map((tag) => tag.id).sort();
+  const workspaceId = await selectedWorkspaceId({ uid: resolved.uid });
   const scope = createHash("sha256")
     .update(
       JSON.stringify([
         resolved.uid,
+        workspaceId,
         query.q,
         query.category ?? "",
         query.status,

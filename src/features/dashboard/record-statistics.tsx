@@ -9,7 +9,7 @@ export function RecordStatistics({
 }) {
   return (
     <section
-      aria-label="Account-wide record summary"
+      aria-label="Workspace record summary"
       className="dashboard-record-metrics"
     >
       {(
@@ -18,13 +18,13 @@ export function RecordStatistics({
             id: "total",
             title: "Total Records",
             icon: BookOpen,
-            supportingText: "Account-wide, including archived records.",
+            supportingText: "Workspace, including archived records.",
           },
           {
             id: "active",
             title: "Active Records",
             icon: Layers,
-            supportingText: "Account-wide records that are not archived.",
+            supportingText: "Workspace records that are not archived.",
           },
         ] as const
       ).map((item) => (

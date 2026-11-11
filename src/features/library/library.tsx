@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { RecordAssociations } from "./record-associations";
 import { LayoutGrid, List, Pencil } from "lucide-react";
 import { TagPicker } from "@/features/tags/tag-picker";
 import type { TagLabel } from "@/schemas/tag";
@@ -599,6 +600,23 @@ export function Library({
       {!previewOnly && (
         <>
           <LibraryHeader
+            actions={
+              <RecordAssociations
+                disabled={busy || !!editor || !!detail}
+                onChanged={() => {
+                  void load(status, null, applied);
+                  void fetch("/api/academic-records/summary", {
+                    cache: "no-store",
+                  })
+                    .then((r) => {
+                      if (!r.ok) throw new Error();
+                      return r.json();
+                    })
+                    .then(setSummary)
+                    .catch(() => setSummary(null));
+                }}
+              />
+            }
             disabled={busy}
             onCreate={() => {
               leaveThen(() => {

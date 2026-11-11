@@ -10,6 +10,10 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/auth/session", () => ({ currentSession: state.session }));
 vi.mock("@/lib/data/user-profile", () => ({ ownProfile: state.profile }));
+vi.mock("@/lib/data/workspace-scope", async (original) => ({
+  ...(await original<object>()),
+  selectedWorkspaceId: async () => "W".repeat(20),
+}));
 vi.mock("@/lib/firebase/admin", () => ({
   adminServices: () => ({
     db: {
@@ -71,11 +75,14 @@ vi.mock("@/lib/firebase/admin", () => ({
               (row) =>
                 row.path === path &&
                 filters.every(([field, op, value]) =>
-                  op === "=="
-                    ? row[field as string] === value
-                    : op === ">="
-                      ? row[field as string]! >= value!
-                      : row[field as string]! < value!,
+                  op === "array-contains"
+                    ? Array.isArray(row[field as string]) &&
+                      (row[field as string] as unknown[]).includes(value)
+                    : op === "=="
+                      ? row[field as string] === value
+                      : op === ">="
+                        ? row[field as string]! >= value!
+                        : row[field as string]! < value!,
                 ),
             );
           }
@@ -103,28 +110,53 @@ beforeEach(() => {
   state.fail = false;
   state.failureCode = 9;
 });
-it("counts native starting events once using exclusive window boundaries and no workspace subset", async () => {
+it("counts native starting events once using exclusive window boundaries and selected workspace isolation", async () => {
   const window = eventCountWindow("America/New_York", now),
     path = "users/owner/calendarEvents";
+  const stamp = { toDate: () => now };
+  const timed = (
+    id: string,
+    day: string,
+    startTime: string,
+    workspaceId = "W".repeat(20),
+  ) => ({
+    id: id.repeat(20),
+    path,
+    ownerUid: "owner",
+    schemaVersion: 1,
+    title: "Meeting",
+    allDay: false,
+    startDate: day,
+    endDate: "",
+    startTime,
+    endTime: "23:59",
+    timeZone: "UTC",
+    workspaceId,
+    createdAt: stamp,
+    updatedAt: stamp,
+  });
+  const allDay = (id: string, startDate: string) => ({
+    id: id.repeat(20),
+    path,
+    ownerUid: "owner",
+    schemaVersion: 1,
+    title: "All day",
+    allDay: true,
+    startDate,
+    workspaceId: "W".repeat(20),
+    createdAt: stamp,
+    updatedAt: stamp,
+  });
   state.rows = [
-    { path, ownerUid: "owner", allDay: false, startsAt: window.now },
-    { path, ownerUid: "owner", allDay: false, startsAt: window.end },
-    {
-      path,
-      ownerUid: "owner",
-      allDay: false,
-      startsAt: "2026-10-30T15:59:59.000Z",
-    },
-    { path, ownerUid: "owner", allDay: true, startDate: window.today },
-    { path, ownerUid: "owner", allDay: true, startDate: window.endDate },
-    {
-      path: "users/other/calendarEvents",
-      allDay: true,
-      startDate: window.today,
-    },
+    timed("A", "2026-10-30", "16:00"),
+    timed("B", "2026-11-29", "05:00"),
+    timed("C", "2026-10-30", "15:59"),
+    allDay("D", window.today),
+    allDay("E", window.endDate),
+    timed("F", "2026-10-30", "17:00", "X".repeat(20)),
   ];
   expect((await countUpcomingEvents("America/New_York", now)).count).toBe(2);
-  expect(state.calls).toHaveLength(2);
+  expect(state.calls).toHaveLength(1);
   expect(state.calls.every((call) => call[0] === path)).toBe(true);
   state.fail = true;
   expect((await countUpcomingEvents("America/New_York", now)).count).toBeNull();
@@ -142,6 +174,7 @@ it("queries only the active owner's latest five, with deterministic descending I
     path,
     id: String.fromCharCode(65 + i).repeat(20),
     ownerUid: "owner",
+    workspaceIds: ["W".repeat(20)],
     schemaVersion: 1,
     title: "Record " + i,
     category: "publication",
@@ -164,12 +197,9 @@ it("queries only the active owner's latest five, with deterministic descending I
   );
   expect(state.calls[0]).toEqual([
     path,
-    [["status", "==", "active"]],
-    [
-      ["updatedAt", "desc"],
-      ["__name__", "desc"],
-    ],
-    5,
+    [["workspaceIds", "array-contains", "W".repeat(20)]],
+    [],
+    201,
   ]);
   state.rows[6].ownerUid = "other";
   await expect(readRecentAcademicRecords()).rejects.toThrow("Record not found");

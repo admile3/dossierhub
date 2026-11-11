@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/data/workspace-scope", () => ({
+  selectedWorkspaceId: async () => null,
+}));
+vi.mock("@/features/workspaces/workspace-content", () => ({
+  WorkspaceContent: ({ children }: { children: React.ReactNode }) => children,
+}));
 const mocks = vi.hoisted(() => ({ guard: vi.fn(), profile: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({ requireSession: mocks.guard }));
 vi.mock("@/lib/data/user-profile", () => ({

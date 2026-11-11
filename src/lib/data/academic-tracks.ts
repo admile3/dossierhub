@@ -228,7 +228,9 @@ async function validateReferences(
       data.ownerUid === context.uid &&
       data.schemaVersion === 1 &&
       (ref.kind === "record"
-        ? ["active", "archived"].includes(data.status)
+        ? ["active", "archived"].includes(data.status) &&
+          Array.isArray(data.workspaceIds) &&
+          data.workspaceIds.includes(context.id)
         : data.workspaceId === context.id &&
           typeof data.archived === "boolean" &&
           (prior.has(ref.key) || !data.archived) &&
@@ -331,6 +333,14 @@ export async function createAcademicTrack(
         "This creation ID already exists with different data. Reload before retrying.",
       );
     }
+    const occupied = await tx.get(
+      context.collection.where("archived", "==", false).limit(2),
+    );
+    if (occupied.docs.length)
+      throw new RecordAccessError(
+        409,
+        "This workspace already has a nonarchived track. Archive it before creating a replacement.",
+      );
     await validateReferences(context, tx, fields);
     const data = {
       ...fields,
@@ -348,6 +358,9 @@ export async function createAcademicTrack(
       updatedAt: FieldValue.serverTimestamp(),
     };
     enforceSize(data);
+    tx.update(context.workspace, {
+      trackCoordinationUpdatedAt: FieldValue.serverTimestamp(),
+    });
     tx.create(ref, data);
     tx.create(ref.collection("history").doc("1"), {
       ...data,
@@ -422,6 +435,16 @@ export async function changeAcademicTrack(
       );
     if (previous.archived && !(change.action === "archive" && !change.archived))
       throw new RecordAccessError(409, "Restore this track before editing.");
+    if (change.action === "archive" && !change.archived) {
+      const occupied = await tx.get(
+        context.collection.where("archived", "==", false).limit(2),
+      );
+      if (occupied.docs.some((doc) => doc.id !== ref.id))
+        throw new RecordAccessError(
+          409,
+          "Archive the current workspace track before restoring another.",
+        );
+    }
     let fields = fieldsOf(previous);
     if (change.action === "edit") fields = change.fields;
     if (change.action === "milestone-save") {
@@ -484,6 +507,10 @@ export async function changeAcademicTrack(
       updatedAt: FieldValue.serverTimestamp(),
     };
     enforceSize({ ...previous, ...data });
+    if (change.action === "archive")
+      tx.update(context.workspace, {
+        trackCoordinationUpdatedAt: FieldValue.serverTimestamp(),
+      });
     tx.update(ref, data);
     tx.create(ref.collection("history").doc(String(data.revision)), {
       ...previous,
@@ -689,5 +716,22 @@ export async function listAcademicTrackHistory(
       revisions: rows,
       nextCursor: snapshot.docs.length > 25 ? rows.at(-1)!.revision : null,
     };
+  });
+}
+
+/** No preference writes or arbitrary winner for legacy multi-track conflicts. */
+export async function readWorkspaceAcademicTrack(workspaceId: unknown) {
+  const context = await owned(workspaceId);
+  return context.db.runTransaction(async (tx) => {
+    await workspace(context, tx);
+    const page = await tx.get(
+      context.collection.where("archived", "==", false).limit(2),
+    );
+    const tracks = page.docs.map((doc) => serialize(doc, context));
+    return tracks.length > 1
+      ? { state: "conflict" as const, track: null }
+      : tracks.length
+        ? { state: "current" as const, track: tracks[0] }
+        : { state: "none" as const, track: null };
   });
 }

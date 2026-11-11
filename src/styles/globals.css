@@ -6938,6 +6938,7 @@ body:has(.appearance-dialog[open]) {
   overflow: visible;
 }
 .academic-shell .track-table {
+  color: var(--foreground);
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
@@ -7606,4 +7607,9 @@ body:has(.appearance-dialog[open]) {
 .academic-shell .track-primary-action {
   margin-top: var(--field-gap);
   white-space: nowrap;
+}
+
+/* Explicit canonical-record membership picker; retains the shared dialog behavior. */
+.record-modal.record-association-modal {
+  width: min(44rem, calc(100% - 2rem));
 }

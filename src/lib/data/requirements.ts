@@ -109,7 +109,12 @@ async function associations(
       data.id !== snapshot.id ||
       data.ownerUid !== context.uid ||
       data.schemaVersion !== 1 ||
-      !["active", "archived"].includes(data.status)
+      !["active", "archived"].includes(data.status) ||
+      (!(
+        Array.isArray(data.workspaceIds) &&
+        data.workspaceIds.includes(context.id)
+      ) &&
+        !previous?.relatedRecords.some((r) => r.id === snapshot.id))
     )
       throw new RecordAccessError(
         404,

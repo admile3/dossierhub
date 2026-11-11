@@ -318,6 +318,7 @@ it("authorizes stable record IDs in the owner path and rejects foreign, malforme
     createRequirement(wid, { ...input, relatedRecords: [ref] }),
   ).rejects.toMatchObject({ status: 404 });
   state.store.get(`users/owner/academicRecords/${rid}`)!.ownerUid = "owner";
+  state.store.get(`users/owner/academicRecords/${rid}`)!.workspaceIds = [wid];
   const { id } = await createRequirement(wid, {
     ...input,
     relatedRecords: [ref],

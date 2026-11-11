@@ -97,6 +97,8 @@ export type AcademicRecordInput = z.infer<typeof academicRecordInputSchema>;
 export type AcademicRecord = AcademicRecordInput & {
   id: string;
   ownerUid: string;
+  workspaceIds?: string[];
+  workspaceAssociationRevision?: number;
   schemaVersion: 1;
   resolvedTags?: TagLabel[];
   legacyTags?: string[];

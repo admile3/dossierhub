@@ -186,6 +186,7 @@ import {
   listAcademicTracks,
   selectPrimaryAcademicTrack,
   readPrimaryAcademicTrack,
+  readWorkspaceAcademicTrack,
 } from "@/lib/data/academic-tracks";
 import { changeAcademicWorkspace } from "@/lib/data/academic-workspaces";
 import {
@@ -579,6 +580,7 @@ it("validates same-workspace references and owner metadata while preserving unav
     changeAcademicTrack(wid, track.id, { action: "edit", revision: 1, fields }),
   ).rejects.toMatchObject({ status: 404 });
   state.store.get(`users/owner/academicRecords/${rid}`)!.ownerUid = "owner";
+  state.store.get(`users/owner/academicRecords/${rid}`)!.workspaceIds = [wid];
   await changeAcademicTrack(wid, track.id, {
     action: "edit",
     revision: 1,
@@ -756,6 +758,12 @@ it("enforces HTTP origin, strict queries, immutable fields and no-store without 
     { params: Promise.resolve({ workspaceId: wid, trackId: id }) },
   );
   expect(invalid.status).toBe(400);
+  for (const [path, value] of state.store)
+    if (
+      path.startsWith(workspacePath + "/academicTracks/") &&
+      !path.includes("/history/")
+    )
+      value.archived = true;
   state.failWrite = true;
   const failed = await POST(request(creation), context);
   expect(failed.status).toBe(503);
@@ -880,6 +888,7 @@ it("delegates detail links to canonical authorized resolvers and preserves unava
     ownerUid: "owner",
     schemaVersion: 1,
     status: "active",
+    workspaceIds: [wid],
   });
   fields.milestones[0].requirements = [
     { workspaceId: wid, requirementId: rid },
@@ -978,6 +987,11 @@ it("creates expanded v2 templates while keeping v1 tracks and their customizatio
     revision: 1,
     fields,
   });
+  await changeAcademicTrack(wid, legacy.id, {
+    action: "archive",
+    revision: 2,
+    archived: true,
+  });
   for (const [id, count] of [
     ["phd_completion", 15],
     ["tenure", 18],
@@ -1007,6 +1021,11 @@ it("creates expanded v2 templates while keeping v1 tracks and their customizatio
           m.title !== track.phases.find((p) => p.id === m.phaseId)?.name,
       ),
     ).toBe(true);
+    await changeAcademicTrack(wid, track.id, {
+      action: "archive",
+      revision: 1,
+      archived: true,
+    });
   }
   const retained = await readAcademicTrack(wid, legacy.id);
   expect(retained.template.version).toBe(1);
@@ -1076,4 +1095,64 @@ it("persists complete milestone edits through real request handlers/repositories
     actorUid: "owner",
     revision: 2,
   });
+});
+
+it("enforces the workspace slot under concurrent creation, paused occupancy and restoration", async () => {
+  const outcomes = await Promise.allSettled([
+    createAcademicTrack(wid, { ...creation, creationId: "J".repeat(20) }),
+    createAcademicTrack(wid, { ...creation, creationId: "K".repeat(20) }),
+  ]);
+  expect(outcomes.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+  const current = await readWorkspaceAcademicTrack(wid);
+  expect(current.state).toBe("current");
+  const track = current.track!;
+  await changeAcademicTrack(wid, track.id, {
+    action: "edit",
+    revision: 1,
+    fields: { ...editable(track), status: "paused" },
+  });
+  await expect(createAcademicTrack(wid, creation)).rejects.toMatchObject({
+    status: 409,
+  });
+  await changeAcademicTrack(wid, track.id, {
+    action: "archive",
+    revision: 2,
+    archived: true,
+  });
+  expect((await readWorkspaceAcademicTrack(wid)).state).toBe("none");
+  await createAcademicTrack(wid, creation);
+  await expect(
+    changeAcademicTrack(wid, track.id, {
+      action: "archive",
+      revision: 3,
+      archived: false,
+    }),
+  ).rejects.toMatchObject({ status: 409 });
+  expect((await readAcademicTrack(wid, track.id)).archived).toBe(true);
+});
+it("reports legacy multi-track conflicts without choosing or changing tracks or preferences", async () => {
+  const track = await create();
+  state.store.set(trackPath(other), {
+    ...state.store.get(trackPath(track.id)),
+    id: other,
+  });
+  state.store.set(preference, { workspaceId: wid, trackId: track.id });
+  const before = JSON.stringify([...state.store]);
+  expect(await readWorkspaceAcademicTrack(wid)).toEqual({
+    state: "conflict",
+    track: null,
+  });
+  expect(JSON.stringify([...state.store])).toBe(before);
+  await expect(createAcademicTrack(wid, creation)).rejects.toMatchObject({
+    status: 409,
+  });
+  await changeAcademicTrack(wid, other, {
+    action: "archive",
+    revision: 1,
+    archived: true,
+  });
+  expect((await readWorkspaceAcademicTrack(wid)).track?.id).toBe(track.id);
+  await expect(
+    readWorkspaceAcademicTrack("X".repeat(20)),
+  ).rejects.toMatchObject({ status: 404 });
 });

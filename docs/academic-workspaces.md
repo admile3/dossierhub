@@ -1,8 +1,20 @@
 # Academic Workspace Management — Stage 3D
 
+## Workspace-scoped academic content
+
+The sidebar selection is context, never authorization. Server helpers independently check the verified account and active owned workspace. The authenticated layout withholds old server-rendered academic content during selection, refreshes it, and remounts academic views only after server and client workspace IDs agree. Existing shared draft navigation guards remain the sole guard before switching. Account/workspace management and the global tag vocabulary remain account-wide; tag-filtered record/search results are workspace-scoped.
+
+Dashboard record counts/recent records, Record Library, Universal Search and record-date Calendar projections query canonical `workspaceIds` membership. Native Calendar appointments query their existing singular `workspaceId`; new appointments inherit the selected workspace, and cross-workspace direct reads/edits/deletes are rejected. Calendar no longer presents a redundant account/workspace filter or editor reassignment selector. Requirements & Tasks retain their existing authorized workspace paths. New record references in requirements/events/milestones require membership; saved references are preserved and can resolve as unavailable.
+
+No legacy memberships, tracks or appointments are automatically reassigned. Legacy records have the explicit Library **Existing records** workflow described in [the record contract](academic-record-library.md). Native appointments with no workspace remain stored, but are excluded from selected-workspace Calendar; a dedicated legacy appointment-assignment workflow is not included. Restore an archived workspace before editing its content.
+
+For reliable ordering/filtering/counts without deploying unapproved composite indexes, record and native-event services hydrate complete scoped sets of at most **200** documents, using membership-only single-field queries with a 201-document sentinel. Larger sets fail visibly with an actionable error, never partial counts/months/search results. Global sort/filter/pagination occurs only after the complete bounded scope is available. Catalog assignment remains independently paginated at 25 metadata rows. Larger workspace support requires separately approved indexed queries/index deployment; no Firebase changes were made here.
+
+Old Admin deployments can still perform their previous unscoped reads/writes. This branch's server checks do not retrofit older deployments; coordinated rollout or a backend fence needs separate approval. No migrations or data cleanup were run.
+
 ## Implemented model
 
-Each account can own multiple independent PhD Defense (`phd_defense`) or Tenure (`tenure`) workspaces, including multiple instances of the same type. Workspaces are stored at `users/{uid}/academicWorkspaces/{workspaceId}`. They provide context for future modules; they do not currently filter or own academic records.
+Each account can own multiple independent PhD Defense (`phd_defense`) or Tenure (`tenure`) workspaces, including multiple instances of the same type. Workspaces are stored at `users/{uid}/academicWorkspaces/{workspaceId}`. They now scope academic content while canonical records remain account-owned and can be shared across authorized workspaces.
 
 | Field                    | Stored representation                                                   |
 | ------------------------ | ----------------------------------------------------------------------- |

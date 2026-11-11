@@ -48,7 +48,7 @@ export function DashboardTrackProgress({
         </div>
       </header>
       {loading ? (
-        <p role="status">Loading primary track…</p>
+        <p role="status">Loading workspace track…</p>
       ) : unavailableReason ? (
         <>
           <PanelEmptyState
@@ -64,8 +64,8 @@ export function DashboardTrackProgress({
       ) : !data ? (
         <>
           <PanelEmptyState
-            title="Choose a primary academic track"
-            description="Select a track below to show its self-reported progress here."
+            title="No workspace track"
+            description="Create a track in this workspace to show its self-reported progress here."
           />
         </>
       ) : (

@@ -98,7 +98,7 @@ export function EventEditor({
     endTime: event?.endTime || "10:00",
     timeZone:
       event?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone,
-    workspaceId: event?.workspaceId ?? null,
+    workspaceId: event?.workspaceId ?? workspaces?.selected?.id ?? null,
     tags: event?.tags ?? [],
     relatedRecords: event?.relatedRecords ?? [],
   };
@@ -378,40 +378,9 @@ export function EventEditor({
               />
             </div>
             <div className="form-field calendar-field-wide">
-              <label htmlFor="event-workspace">Academic workspace</label>
-              <select
-                id="event-workspace"
-                value={draft.workspaceId ?? ""}
-                onChange={(e) => set("workspaceId", e.target.value || null)}
-              >
-                <option value="">Account-wide / no workspace</option>
-                {workspaces?.workspaces
-                  .filter((item) => item.status === "active")
-                  .map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                    </option>
-                  ))}
-                {event?.workspaceId &&
-                  !workspaces?.workspaces.some(
-                    (item) =>
-                      item.id === event.workspaceId && item.status === "active",
-                  ) && (
-                    <option value={event.workspaceId}>
-                      {event.workspace?.name ?? "Existing workspace"} (retained)
-                    </option>
-                  )}
-              </select>
+              <span className="form-label">Academic workspace</span>
+              <p>{workspaces?.selected?.name ?? "Choose a workspace first"}</p>
             </div>
-            {workspaces?.nextCursor && (
-              <button
-                type="button"
-                className="button button-secondary"
-                onClick={() => void workspaces.loadMore()}
-              >
-                More workspace choices
-              </button>
-            )}
             {workspaces?.error && <p role="alert">{workspaces.error}</p>}
             <div className="calendar-field-wide">
               <TagPicker

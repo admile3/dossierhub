@@ -139,7 +139,7 @@ export function Calendar() {
   for (const key of ["category", "status", "dateType"])
     if (params.has(key)) recordParams.set(key, params.get(key)!);
   const nativeParams = new URLSearchParams({ month });
-  for (const key of ["workspace", "tag"])
+  for (const key of ["tag"])
     if (params.has(key)) nativeParams.set(key, params.get(key)!);
   const valid =
     !!today &&
@@ -197,12 +197,8 @@ export function Calendar() {
         ? []
         : [...eventMap.values()].filter(
             (event) =>
-              (!nativeFilters.get("workspace") ||
-                (nativeFilters.get("workspace") === "none"
-                  ? !event.workspaceId
-                  : event.workspaceId === nativeFilters.get("workspace"))) &&
-              (!nativeFilters.get("tag") ||
-                event.tags.includes(nativeFilters.get("tag")!)),
+              !nativeFilters.get("tag") ||
+              event.tags.includes(nativeFilters.get("tag")!),
           );
     for (const event of events) {
       const end = dateOnlyUTC(event.endDate || event.startDate);
@@ -339,10 +335,6 @@ export function Calendar() {
           day >= fields.startDate &&
           day <= (fields.endDate || fields.startDate),
       ) &&
-      (!params.get("workspace") ||
-        (params.get("workspace") === "none"
-          ? !fields.workspaceId
-          : fields.workspaceId === params.get("workspace"))) &&
       (!params.get("tag") || fields.tags.includes(params.get("tag")!));
     natives.updateNative(visible ? event : null, id);
     setNativeOverrides((previous) => new Map(previous).set(id, event));
@@ -573,38 +565,10 @@ export function Calendar() {
                     {source !== "records" && (
                       <fieldset className="calendar-filter-group">
                         <legend>Native appointments only</legend>
-                        <div className="form-field">
-                          <label htmlFor="calendar-workspace">
-                            Workspace association
-                          </label>
-                          <select
-                            id="calendar-workspace"
-                            value={params.get("workspace") ?? ""}
-                            onChange={(event) =>
-                              filter({ workspace: event.target.value })
-                            }
-                          >
-                            <option value="">
-                              All workspaces / account-wide
-                            </option>
-                            <option value="none">
-                              No workspace association
-                            </option>
-                            {workspace?.workspaces.map((item) => (
-                              <option key={item.id} value={item.id}>
-                                {item.name}
-                              </option>
-                            ))}
-                          </select>
-                          {workspace?.nextCursor && (
-                            <button
-                              className="text-link"
-                              onClick={() => void workspace.loadMore()}
-                            >
-                              More workspaces
-                            </button>
-                          )}
-                        </div>
+                        <p className="muted-text text-sm">
+                          Workspace:{" "}
+                          {workspace?.selected?.name ?? "None selected"}
+                        </p>
                         <TagPicker
                           label="# Appointment tag"
                           allowCreate={false}

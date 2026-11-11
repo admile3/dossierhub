@@ -61,18 +61,17 @@ export function TrackStatus({
     </Badge>
   );
 }
-export function PrimaryBadge() {
+export function CurrentTrackBadge() {
   return (
     <Badge tone="info">
       <Star size={12} aria-hidden="true" />
-      Primary
+      Current
     </Badge>
   );
 }
 type Actions = {
   onOpen: (id: string) => void;
   onEdit: (id: string) => void;
-  onPrimary: (track: Pick<AcademicTrack, "id" | "workspaceId">) => void;
   onArchive: (
     track: Pick<AcademicTrack, "id" | "revision" | "archived" | "name">,
   ) => void;
@@ -80,12 +79,12 @@ type Actions = {
 };
 export function TrackOverview({
   tracks,
-  primaryId,
+  currentId,
   selectedId,
   ...actions
 }: Actions & {
   tracks: TrackSummary[];
-  primaryId: string | null;
+  currentId: string | null;
   selectedId?: string | null;
 }) {
   return (
@@ -115,7 +114,7 @@ export function TrackOverview({
             return (
               <tr
                 key={track.id}
-                className={`${track.id === primaryId ? "is-primary" : ""} ${track.id === selectedId ? "is-selected" : ""}`}
+                className={`${track.id === currentId ? "is-primary" : ""} ${track.id === selectedId ? "is-selected" : ""}`}
               >
                 <th scope="row" data-label="Track">
                   <button
@@ -132,16 +131,6 @@ export function TrackOverview({
                       {track.description && <small>{track.description}</small>}
                     </span>
                   </button>
-                  {!track.archived && track.id !== primaryId && (
-                    <button
-                      className="button button-text track-primary-action"
-                      aria-label={`Set ${track.name} as primary`}
-                      disabled={actions.busy}
-                      onClick={() => actions.onPrimary(track)}
-                    >
-                      Set as Primary
-                    </button>
-                  )}
                 </th>
                 <td data-label="Type">
                   <TrackType type={track.type} />
@@ -170,7 +159,7 @@ export function TrackOverview({
                 </td>
                 <td data-label="Status">
                   <div className="track-badges">
-                    {track.id === primaryId && <PrimaryBadge />}
+                    {track.id === currentId && <CurrentTrackBadge />}
                     <TrackStatus track={track} />
                   </div>
                 </td>
@@ -189,12 +178,6 @@ export function TrackOverview({
                           onClick={() => actions.onEdit(track.id)}
                         >
                           Edit Track
-                        </button>
-                        <button
-                          disabled={actions.busy || track.id === primaryId}
-                          onClick={() => actions.onPrimary(track)}
-                        >
-                          Set as Primary
                         </button>
                       </>
                     )}
@@ -217,9 +200,8 @@ export function TrackOverview({
 export function TrackDetail({
   track,
   workspaceName,
-  primary,
+  current,
   onEdit,
-  onPrimary,
   onArchive,
   busy,
   onMilestone,
@@ -230,7 +212,7 @@ export function TrackDetail({
 }: {
   track: AcademicTrack;
   workspaceName: string;
-  primary: boolean;
+  current: boolean;
   onMilestone: (id: string) => void;
   onAdd: () => void;
   onComplete: (id: string) => void;
@@ -252,7 +234,7 @@ export function TrackDetail({
           </h2>
           <div className="track-badges">
             <TrackType type={track.type} />
-            {primary && <PrimaryBadge />}
+            {current && <CurrentTrackBadge />}
             <TrackStatus track={track} />
             <span className="muted-text text-sm">
               {workspaceName} workspace
@@ -271,14 +253,6 @@ export function TrackDetail({
             </button>
           )}
           <ActionMore title={`${track.name} details`}>
-            {!track.archived && (
-              <button
-                disabled={busy || primary}
-                onClick={() => onPrimary(track)}
-              >
-                Set as Primary
-              </button>
-            )}
             <button disabled={busy} onClick={() => onArchive(track)}>
               {track.archived ? "Restore Track" : "Archive Track"}
             </button>

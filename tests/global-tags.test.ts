@@ -166,6 +166,18 @@ const input = {
 };
 beforeEach(() => {
   state.store.clear();
+  for (const owner of ["owner", "other"]) {
+    const id = "W".repeat(20);
+    state.store.set(`users/${owner}/preferences/academicWorkspace`, {
+      workspaceId: id,
+    });
+    state.store.set(`users/${owner}/academicWorkspaces/${id}`, {
+      id,
+      ownerUid: owner,
+      schemaVersion: 1,
+      status: "active",
+    });
+  }
   state.uid = "owner";
   state.inactive = false;
   state.sequence = 0;
@@ -312,7 +324,11 @@ it("filters before pagination, resolves names in batches, searches renamed label
   const first = await listAcademicRecords({ tag: a.id });
   expect(first.records).toHaveLength(25);
   expect(state.getAll).toBe(1);
-  expect(state.queries).toContainEqual(["tags", "array-contains", a.id]);
+  expect(state.queries).toContainEqual([
+    "workspaceIds",
+    "array-contains",
+    "W".repeat(20),
+  ]);
   expect(
     (await listAcademicRecords({ tag: a.id, cursor: first.nextCursor }))
       .records,
@@ -434,12 +450,12 @@ it("Universal Search resolves stable renamed/archived tags with AND semantics an
   ]);
   expect((await universalSearch({ q: "#Renamed" })).results).toHaveLength(2);
 });
-it("Universal Search traverses bounded empty segments, scans active before archived and protects continuation scope", async () => {
+it("Universal Search scans active before archived, binds workspace continuations and refuses partial oversized searches", async () => {
   const { universalSearch } = await import("@/lib/data/universal-search");
-  for (let i = 0; i < 201; i++)
+  for (let i = 0; i < 100; i++)
     await createAcademicRecord({
       ...input,
-      title: i === 200 ? "Rare match" : "Other",
+      title: i === 99 ? "Rare match" : "Other",
     });
   const archive = await createAcademicRecord({
     ...input,
@@ -448,40 +464,49 @@ it("Universal Search traverses bounded empty segments, scans active before archi
   state.store.get(`users/owner/academicRecords/${archive.id}`)!.status =
     "archived";
   const first = await universalSearch({ q: "Rare", status: "all" });
-  expect(first.scanned).toBe(200);
-  expect(first.results).toHaveLength(0);
+  expect(first.results).toHaveLength(1);
+  expect(first.phase).toBe("active");
   expect(first.nextCursor).toBeTruthy();
   const second = await universalSearch({
     q: "Rare",
     status: "all",
     cursor: first.nextCursor,
   });
-  expect(second.results).toHaveLength(1);
-  expect(second.phase).toBe("active");
-  expect(second.nextCursor).toBeTruthy();
-  const third = await universalSearch({
-    q: "Rare",
-    status: "all",
-    cursor: second.nextCursor,
-  });
-  expect(third.phase).toBe("archived");
-  expect(third.results[0].id).toBe(archive.id);
-  expect(third.nextCursor).toBeNull();
+  expect(second.phase).toBe("archived");
+  expect(second.results[0].id).toBe(archive.id);
+  expect(second.nextCursor).toBeNull();
   await expect(
     universalSearch({ q: "Changed", status: "all", cursor: first.nextCursor }),
   ).rejects.toMatchObject({ status: 400 });
-  state.uid = "other";
+  const otherWorkspace = "B".repeat(20);
+  state.store.set(`users/owner/academicWorkspaces/${otherWorkspace}`, {
+    id: otherWorkspace,
+    ownerUid: "owner",
+    schemaVersion: 1,
+    status: "active",
+  });
+  state.store.set("users/owner/preferences/academicWorkspace", {
+    workspaceId: otherWorkspace,
+  });
   await expect(
-    universalSearch({ q: "Rare", status: "all", cursor: second.nextCursor }),
+    universalSearch({ q: "Rare", status: "all", cursor: first.nextCursor }),
   ).rejects.toMatchObject({ status: 400 });
   expect((await universalSearch({ q: "Rare", status: "all" })).results).toEqual(
     [],
   );
+  state.store.set("users/owner/preferences/academicWorkspace", {
+    workspaceId: "W".repeat(20),
+  });
+  for (let i = 0; i < 100; i++) await createAcademicRecord(input);
+  await expect(universalSearch({ q: "Rare" })).rejects.toMatchObject({
+    status: 409,
+  });
   state.uid = null;
   await expect(universalSearch({ q: "#Unknown" })).rejects.toMatchObject({
     status: 401,
   });
 });
+
 it("Universal Search does not resolve legacy labels as tags, ranks titles deterministically and never depends on attachment lookup", async () => {
   const { universalSearch } = await import("@/lib/data/universal-search");
   await createAcademicRecord({

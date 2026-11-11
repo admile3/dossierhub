@@ -113,20 +113,22 @@ beforeEach(() => {
     [tid, model()],
     [other, model(other, "Blank Plan", "blank")],
   ]);
+  tracks.get(other)!.archived = true;
   fetcher = vi.fn(async (url: string, options?: RequestInit) => {
     const parsed = new URL(url, "https://local.invalid"),
       body = options?.body ? JSON.parse(String(options.body)) : null;
-    if (parsed.pathname === "/api/academic-tracks/primary") {
-      if (options?.method === "PATCH") {
-        if (fail === "primary")
-          return response({ error: "Primary preference unavailable" }, 503);
-        primary = body;
-        return response(body);
-      }
-      return response({
-        target: primary,
-        track: primary ? tracks.get(primary.trackId) : null,
-      });
+    if (parsed.pathname.endsWith("/tracks/current")) {
+      if (fail === "current")
+        return response({ error: "Workspace track unavailable." }, 503);
+      const active = [...tracks.values()].filter((t) => !t.archived);
+      return response(
+        active.length > 1
+          ? { state: "conflict", track: null }
+          : {
+              state: active.length ? "current" : "none",
+              track: active[0] ?? null,
+            },
+      );
     }
     if (parsed.pathname.endsWith("/tracks") && options?.method === "POST") {
       if (fail === "create")
@@ -266,12 +268,15 @@ const patchCalls = () =>
   fetcher.mock.calls.filter(([, options]) => options?.method === "PATCH");
 
 it("renders real overview progress, no-milestone states and the three separate creation/detail experiences", async () => {
+  for (const track of tracks.values()) track.archived = true;
   render(<AcademicTracks />);
   await screen.findByRole("table", {
     name: "Academic tracks in this workspace",
   });
   expect(screen.getByText("Progress (Self-Reported)")).toBeVisible();
-  expect(screen.getByText("No milestones")).toBeVisible();
+  expect(
+    screen.getAllByText("Archived", { exact: true }).length,
+  ).toBeGreaterThan(0);
   expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
   const panel = await createPanel();
   expect(
@@ -298,6 +303,7 @@ it("renders real overview progress, no-milestone states and the three separate c
   expect(tracks.size).toBe(3);
 });
 it("supports Start Blank, retains failed creation fields and reuses the stable creation identity", async () => {
+  tracks.clear();
   render(<AcademicTracks />);
   const panel = await createPanel();
   fireEvent.click(within(panel).getByRole("radio", { name: /Start Blank/ }));
@@ -504,16 +510,10 @@ it("edits track metadata and custom phases without losing canonical milestone re
     before.milestones[0].relatedRecords,
   );
 });
-it("sets a primary, archives with confirmation, filters and restores without restoring the primary", async () => {
+it("archives explicitly, filters history and restores the workspace current track", async () => {
   render(<AcademicTracks />);
   await screen.findByRole("button", { name: /PhD Plan My academic goals/ });
   fireEvent.click(screen.getByLabelText("More actions for PhD Plan"));
-  fireEvent.click(
-    within(
-      screen.getByLabelText("More actions for PhD Plan").closest("details")!,
-    ).getByRole("button", { name: "Set as Primary" }),
-  );
-  await screen.findByText("Primary");
   fireEvent.click(
     within(
       screen.getByLabelText("More actions for PhD Plan").closest("details")!,
@@ -604,7 +604,7 @@ it("disables milestone creation at the configured limit and shows archived track
     <TrackDetail
       track={track}
       workspaceName="Tenure"
-      primary={false}
+      current={false}
       busy={false}
       {...callbacks}
     />,
@@ -614,7 +614,7 @@ it("disables milestone creation at the configured limit and shows archived track
     <TrackDetail
       track={{ ...track, archived: true }}
       workspaceName="Tenure"
-      primary={false}
+      current={false}
       busy={false}
       {...callbacks}
     />,
@@ -707,19 +707,14 @@ it("preserves the draft when Save & Exit fails and completes the pending selecti
   await screen.findByRole("complementary", { name: "Candidacy" });
   expect(tracks.get(tid)!.milestones[0].title).toBe("Retry safely");
 });
-it("reports primary-preference failure without inventing a Primary badge", async () => {
+it("reports current-track read failure without permitting duplicate creation", async () => {
+  fail = "current";
   render(<AcademicTracks />);
-  await screen.findByRole("button", { name: /PhD Plan My academic goals/ });
-  fail = "primary";
-  const menu = screen
-    .getByLabelText("More actions for PhD Plan")
-    .closest("details")!;
-  fireEvent.click(screen.getByLabelText("More actions for PhD Plan"));
-  fireEvent.click(within(menu).getByRole("button", { name: "Set as Primary" }));
-  await screen.findByText("Primary preference unavailable");
-  expect(
-    screen.queryByText("Primary", { exact: true }),
-  ).not.toBeInTheDocument();
+  await screen.findByText("Workspace track unavailable.");
+  expect(screen.getByRole("button", { name: "Create Track" })).toBeDisabled();
+  expect(fetcher.mock.calls.some(([url]) => url.includes("/primary"))).toBe(
+    false,
+  );
 });
 
 it("preserves a pending archive after Save & Exit without using the pre-save revision", async () => {
@@ -914,19 +909,23 @@ it("retains a draft read-only if the selected track becomes inaccessible", async
   ).not.toBeInTheDocument();
 });
 
-it("designates primary visibly from Track Overview while retaining the menu action", async () => {
+it("automatically opens the workspace track and retains history without a primary selector", async () => {
   render(<AcademicTracks />);
-  const action = await screen.findByRole("button", {
-    name: "Set PhD Plan as primary",
-  });
-  expect(action).toBeVisible();
-  const row = action.closest("tr")!;
-  expect(within(row).getByLabelText("More actions for PhD Plan")).toBeVisible();
-  fireEvent.click(action);
-  await within(row).findByText("Primary", { exact: true });
-  expect(primary).toEqual({ workspaceId: wid, trackId: tid });
+  await screen.findByRole("heading", { name: "PhD Plan", level: 2 });
   expect(
-    screen.queryByRole("button", { name: "Set PhD Plan as primary" }),
-  ).not.toBeInTheDocument();
-  expect(state.toast).toHaveBeenCalledWith("Primary track selected.");
+    screen.getAllByText("Current", { exact: true }).length,
+  ).toBeGreaterThan(0);
+  expect(screen.queryByText("Set as Primary")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Create Track" })).toBeDisabled();
+  expect(fetcher.mock.calls.some(([url]) => url.includes("/primary"))).toBe(
+    false,
+  );
+});
+it("makes legacy conflicts explicit while preserving all tracks for review", async () => {
+  tracks.get(other)!.archived = false;
+  render(<AcademicTracks />);
+  await screen.findByText(/multiple nonarchived tracks/);
+  expect(screen.getByRole("button", { name: "Create Track" })).toBeDisabled();
+  expect(tracks.size).toBe(2);
+  expect(patchCalls()).toHaveLength(0);
 });

@@ -1,10 +1,14 @@
 import { dashboardReadFailure } from "./dashboard-error";
 import "server-only";
+import {
+  selectedWorkspaceId,
+  checkWorkspaceReadSize,
+  WORKSPACE_READ_LIMIT,
+} from "./workspace-scope";
 import { eventCountWindow } from "@/schemas/dashboard";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
-  FieldPath,
   FieldValue,
   type DocumentSnapshot,
   type Transaction,
@@ -112,6 +116,11 @@ async function validateAssociations(
       const data = ref.data();
       if (
         !data ||
+        (!(
+          Array.isArray(data.workspaceIds) &&
+          data.workspaceIds.includes(fields.workspaceId)
+        ) &&
+          !previous?.relatedRecords.some((r) => r.id === ref.id)) ||
         data.ownerUid !== uid ||
         data.id !== ref.id ||
         data.schemaVersion !== 1 ||
@@ -145,15 +154,31 @@ async function labels(uid: string, event: CalendarEvent) {
 }
 export async function readCalendarEvent(id: unknown) {
   const { uid, collection } = await owned();
-  return labels(
+  const event = serialize(
+    await collection.doc(calendarEventIdSchema.parse(id)).get(),
     uid,
-    serialize(await collection.doc(calendarEventIdSchema.parse(id)).get(), uid),
   );
+  const workspaceId = await selectedWorkspaceId({ uid });
+  if (!workspaceId || event.workspaceId !== workspaceId)
+    throw new RecordAccessError(404, "Event unavailable in this workspace.");
+  return labels(uid, event);
 }
 export async function createCalendarEvent(input: unknown) {
   const { uid, db, collection } = await owned();
+  const workspaceId = await selectedWorkspaceId({ uid });
+  if (!workspaceId)
+    throw new RecordAccessError(
+      409,
+      "Choose an active workspace before changing Calendar.",
+    );
   const fields = calendarEventInputSchema.parse(input),
     ref = collection.doc();
+  if (fields.workspaceId && fields.workspaceId !== workspaceId)
+    throw new RecordAccessError(
+      404,
+      "Choose the selected workspace for this event.",
+    );
+  fields.workspaceId = workspaceId;
   await db.runTransaction(async (tx) => {
     await validateAssociations(tx, uid, fields);
     tx.create(ref, {
@@ -170,10 +195,22 @@ export async function createCalendarEvent(input: unknown) {
 }
 export async function updateCalendarEvent(id: unknown, input: unknown) {
   const { uid, db, collection } = await owned();
+  const workspaceId = await selectedWorkspaceId({ uid });
+  if (!workspaceId)
+    throw new RecordAccessError(
+      409,
+      "Choose an active workspace before changing Calendar.",
+    );
   const fields = calendarEventInputSchema.parse(input),
     ref = collection.doc(calendarEventIdSchema.parse(id));
   await db.runTransaction(async (tx) => {
     const previous = serialize(await tx.get(ref), uid);
+    if (
+      previous.workspaceId !== workspaceId ||
+      (fields.workspaceId && fields.workspaceId !== workspaceId)
+    )
+      throw new RecordAccessError(404, "Event unavailable in this workspace.");
+    fields.workspaceId = workspaceId;
     await validateAssociations(tx, uid, fields, previous);
     tx.update(ref, {
       ...fields,
@@ -186,125 +223,117 @@ export async function updateCalendarEvent(id: unknown, input: unknown) {
 export async function deleteCalendarEvent(id: unknown) {
   const { uid, db, collection } = await owned(),
     ref = collection.doc(calendarEventIdSchema.parse(id));
+  const workspaceId = await selectedWorkspaceId({ uid });
   await db.runTransaction(async (tx) => {
-    serialize(await tx.get(ref), uid);
+    const event = serialize(await tx.get(ref), uid);
+    if (!workspaceId || event.workspaceId !== workspaceId)
+      throw new RecordAccessError(404, "Event unavailable in this workspace.");
     tx.delete(ref);
   });
   return { deleted: true };
 }
-const cursorSchema = z
-  .object({
-    version: z.literal(1),
-    scope: z.string(),
-    after: calendarEventIdSchema,
-    issuedAt: z.number().int().nonnegative(),
-  })
-  .strict();
-/** Two disjoint <=21-day membership queries use automatic array indexes, then merge stable ID order. */
+async function scopedEvents(context?: Awaited<ReturnType<typeof owned>>) {
+  const { uid, collection } = context ?? (await owned());
+  const workspaceId = await selectedWorkspaceId({ uid });
+  if (!workspaceId) return { uid, workspaceId, events: [] as CalendarEvent[] };
+  const docs = (
+    await collection
+      .where("workspaceId", "==", workspaceId)
+      .limit(WORKSPACE_READ_LIMIT + 1)
+      .get()
+  ).docs;
+  checkWorkspaceReadSize(docs.length);
+  return {
+    uid,
+    workspaceId,
+    events: docs
+      .map((doc) => serialize(doc, uid))
+      .filter((e) => e.workspaceId === workspaceId),
+  };
+}
 export async function listNativeCalendarEvents(
   input: unknown,
 ): Promise<NativeEventPage> {
-  const query = nativeCalendarQuerySchema.parse(input),
-    { uid, collection } = await owned();
+  const query = nativeCalendarQuerySchema.parse(input);
+  const { uid, workspaceId, events } = await scopedEvents();
+
   const scope = createHash("sha256")
     .update(
       JSON.stringify([
         uid,
+        workspaceId,
         query.month,
-        query.workspace ?? "",
-        query.tag ?? "",
+        query.tag,
+        query.workspace,
       ]),
     )
     .digest("hex");
-  let after: string | undefined;
+  let offset = 0;
   if (query.cursor) {
     try {
-      const cursor = cursorSchema.parse(
-        JSON.parse(Buffer.from(query.cursor, "base64url").toString()),
-      );
+      const c = z
+        .object({
+          scope: z.string(),
+          issuedAt: z.number().int().nonnegative(),
+          offset: z.number().int().nonnegative().max(WORKSPACE_READ_LIMIT),
+        })
+        .strict()
+        .parse(JSON.parse(Buffer.from(query.cursor, "base64url").toString()));
       if (
-        cursor.scope !== scope ||
-        cursor.issuedAt > Date.now() ||
-        Date.now() - cursor.issuedAt > 3600000
+        c.scope !== scope ||
+        c.issuedAt > Date.now() ||
+        Date.now() - c.issuedAt > 3600000
       )
         throw Error();
-      after = cursor.after;
+      offset = c.offset;
     } catch {
       throw new RecordRequestError(
         400,
-        "Invalid event continuation. Refresh calendar events.",
+        "Invalid workspace event continuation.",
       );
     }
   }
-  const days = monthDays(query.month),
-    chunks = [days.slice(0, 21), days.slice(21)];
-  const snapshots = await Promise.all(
-    chunks
-      .filter((chunk) => chunk.length)
-      .map((chunk) => {
-        let selection = collection
-          .where("calendarDays", "array-contains-any", chunk)
-          .orderBy(FieldPath.documentId(), "asc");
-        if (after) selection = selection.startAfter(after);
-        return selection.limit(51).get();
-      }),
-  );
-  const docs = [
-    ...new Map(
-      snapshots
-        .flatMap((snapshot) => snapshot.docs)
-        .map((doc) => [doc.id, doc]),
-    ).values(),
-  ].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  const candidates = docs.slice(0, 50).map((doc) => serialize(doc, uid));
-  const events = candidates.filter(
-    (event) =>
-      (!query.workspace ||
-        (query.workspace === "none"
-          ? !event.workspaceId
-          : event.workspaceId === query.workspace)) &&
-      (!query.tag || event.tags.includes(query.tag)),
-  );
+  if (query.workspace && query.workspace !== workspaceId)
+    return { events: [], nextCursor: null, inspected: 0 };
+  const days = new Set(monthDays(query.month));
+  const all = events
+    .filter(
+      (e) =>
+        eventTemporal(e).calendarDays.some((d) => days.has(d)) &&
+        (!query.tag || e.tags.includes(query.tag)),
+    )
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const page = all.slice(offset, offset + 50);
   return {
-    events: await resolveRecordTags(uid, events),
-    inspected: candidates.length,
+    events: await resolveRecordTags(uid, page),
+    inspected: events.length,
     nextCursor:
-      docs.length > 50
+      offset + page.length < all.length
         ? Buffer.from(
             JSON.stringify({
-              version: 1,
               scope,
-              after: candidates.at(-1)!.id,
               issuedAt: Date.now(),
+              offset: offset + page.length,
             }),
           ).toString("base64url")
         : null,
   };
 }
-
-/** Account-wide native events starting in the viewer's next 30 calendar days. */
 export async function countUpcomingEvents(zone: unknown, now = new Date()) {
-  const { uid, collection } = await owned();
   const window = eventCountWindow(zone, now);
+  const context = await owned();
   try {
-    const [timed, allDay] = await Promise.all([
-      collection
-        .where("ownerUid", "==", uid)
-        .where("allDay", "==", false)
-        .where("startsAt", ">=", window.now)
-        .where("startsAt", "<", window.end)
-        .count()
-        .get(),
-      collection
-        .where("ownerUid", "==", uid)
-        .where("allDay", "==", true)
-        .where("startDate", ">=", window.today)
-        .where("startDate", "<", window.endDate)
-        .count()
-        .get(),
-    ]);
-    return { count: timed.data().count + allDay.data().count, ...window };
+    const { events } = await scopedEvents(context);
+    return {
+      count: events.filter((e) =>
+        e.allDay
+          ? e.startDate >= window.today && e.startDate < window.endDate
+          : !!e.startsAt && e.startsAt >= window.now && e.startsAt < window.end,
+      ).length,
+      ...window,
+    };
   } catch (error) {
+    if (error instanceof RecordAccessError) throw error;
     return { count: null, failure: dashboardReadFailure(error), ...window };
   }
 }

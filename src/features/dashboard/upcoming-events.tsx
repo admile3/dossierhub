@@ -45,7 +45,7 @@ export function UpcomingEvents() {
             : "ready",
         unavailableReason: `Event summary unavailable. ${data?.failure ? dashboardFailureMessage(data.failure) : "Revisit Dashboard to retry."}`,
         supportingText:
-          "Account-wide native events starting in the next 30 days; all-day includes today.",
+          "Workspace native events starting in the next 30 days; all-day includes today.",
       }}
     />
   );

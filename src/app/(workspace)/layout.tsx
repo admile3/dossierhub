@@ -1,3 +1,5 @@
+import { WorkspaceContent } from "@/features/workspaces/workspace-content";
+import { selectedWorkspaceId } from "@/lib/data/workspace-scope";
 import { AcademicWorkspaceProvider } from "@/features/workspaces/workspace-context";
 import { appearanceBootstrapScript } from "@/features/appearance/preferences";
 import { AuthenticatedShell } from "@/components/shared/authenticated-shell";
@@ -32,11 +34,14 @@ export default async function WorkspaceLayout({
       </AppShell>
     );
   }
+  const scope = await selectedWorkspaceId(identity);
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: appearanceBootstrapScript }} />
       <AcademicWorkspaceProvider>
-        <AuthenticatedShell>{children}</AuthenticatedShell>
+        <AuthenticatedShell>
+          <WorkspaceContent serverScope={scope}>{children}</WorkspaceContent>
+        </AuthenticatedShell>
       </AcademicWorkspaceProvider>
     </>
   );

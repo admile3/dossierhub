@@ -39,7 +39,7 @@ describe("dashboard information architecture", () => {
     expect(
       screen.getByRole("link", { name: "View All Records" }),
     ).toHaveAttribute("href", "/library");
-    expect(screen.getByText("Loading primary track…")).toBeVisible();
+    expect(screen.getByText("Loading workspace track…")).toBeVisible();
     expect(screen.getByText("Recent records unavailable")).toBeVisible();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     expect(screen.queryByText(/^\d+%?$/)).not.toBeInTheDocument();

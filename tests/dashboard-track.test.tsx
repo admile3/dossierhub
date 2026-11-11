@@ -1,17 +1,19 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
-vi.mock("server-only", () => ({}));
-const primary = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/data/academic-tracks", () => ({
-  readPrimaryAcademicTrack: primary,
+const state = vi.hoisted(() => ({
+  workspace: "W".repeat(20) as string | null,
+}));
+vi.mock("@/features/workspaces/workspace-context", () => ({
+  useAcademicWorkspaces: () => ({
+    selected: state.workspace ? { id: state.workspace } : null,
+  }),
 }));
 import { DashboardTrackSummary } from "@/features/dashboard/track-summary";
 import { DashboardTrackProgress } from "@/features/dashboard/track-progress";
-import { RecordAccessError } from "@/lib/data/academic-records";
-import { AccountUnavailableError } from "@/lib/data/user-profile";
-const target = { workspaceId: "W".repeat(20), trackId: "T".repeat(20) };
+import { dashboardTrackData } from "@/features/dashboard/track-data";
+import type { AcademicTrack } from "@/schemas/academic-track";
 const milestone = (completionStatus = "not_completed", archived = false) => ({
   completionStatus,
   archived,
@@ -20,8 +22,8 @@ const milestone = (completionStatus = "not_completed", archived = false) => ({
   institutionalStatus: "accepted",
 });
 const track = {
-  id: target.trackId,
-  workspaceId: target.workspaceId,
+  id: "T".repeat(20),
+  workspaceId: "W".repeat(20),
   name: "Doctoral Completion",
   type: "phd_completion",
   status: "active",
@@ -33,141 +35,135 @@ const track = {
     milestone(),
     milestone("completed", true),
   ],
-};
+} as AcademicTrack;
+let fetcher: ReturnType<typeof vi.fn>;
+function result(value: unknown) {
+  return { ok: true, json: async () => value };
+}
 beforeEach(() => {
-  primary.mockReset();
-  primary.mockResolvedValue({ target, track });
+  state.workspace = track.workspaceId;
+  fetcher = vi.fn().mockResolvedValue(result({ state: "current", track }));
+  vi.stubGlobal("fetch", fetcher);
 });
-afterEach(cleanup);
-it("uses the account primary, existing self-reported calculation and canonical cross-workspace URL", async () => {
-  const element = await DashboardTrackSummary();
-  expect(primary).toHaveBeenCalledExactlyOnceWith();
-  expect(element.props.data).toEqual({
-    name: track.name,
-    type: track.type,
-    status: track.status,
-    targetDate: track.targetDate,
-    href: `/academic-tracks?workspace=${target.workspaceId}&track=${target.trackId}`,
-    progress: { percent: 33, complete: 1, total: 3 },
-    nextMilestone: {
-      title: "Next research milestone",
-      targetDate: "2027-01-15",
-    },
-  });
-  render(element);
-  expect(screen.getByText(track.name)).toBeVisible();
-  expect(screen.getByText("PhD", { exact: true })).toBeVisible();
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+it("automatically uses the selected workspace and existing self-reported progress without primary preferences", async () => {
+  render(<DashboardTrackSummary />);
+  await screen.findByText(track.name);
+  expect(fetcher).toHaveBeenCalledExactlyOnceWith(
+    `/api/academic-workspaces/${track.workspaceId}/tracks/current`,
+    expect.objectContaining({ cache: "no-store" }),
+  );
   expect(screen.getByText("1 of 3")).toBeVisible();
-  expect(
-    screen.getByRole("progressbar", { name: "Self-reported track completion" }),
-  ).toHaveAttribute("aria-valuenow", "33");
+  expect(screen.getByRole("progressbar")).toHaveAttribute(
+    "aria-valuenow",
+    "33",
+  );
   expect(screen.getByRole("link", { name: "Open Track" })).toHaveAttribute(
     "href",
-    element.props.data!.href,
+    `/academic-tracks?workspace=${track.workspaceId}&track=${track.id}`,
   );
   expect(screen.getByText("Self-reported progress")).toBeVisible();
-  expect(screen.getByText(/2028/)).toHaveAttribute("datetime", "2028-05-15");
+  expect(screen.queryByText("Change Track")).not.toBeInTheDocument();
 });
-it.each(["no tracks", "no preference", "deleted", "archived", "inaccessible"])(
-  "offers safe guidance for normalized %s without listing tracks or changing preferences",
-  async () => {
-    primary.mockResolvedValue({ target: null, track: null });
-    render(await DashboardTrackSummary());
-    expect(
-      screen.getByRole("link", { name: "Create Academic Track" }),
-    ).toHaveAttribute("href", "/academic-tracks");
-    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
-    expect(primary).toHaveBeenCalledTimes(1);
-  },
-);
-it("shows zero milestones without fabricating percentage and preserves paused status", async () => {
-  primary.mockResolvedValue({
-    target,
-    track: { ...track, status: "paused", targetDate: "", milestones: [] },
-  });
-  render(await DashboardTrackSummary());
-  expect(screen.getByText("0 of 0")).toBeVisible();
-  expect(screen.getByText("Paused")).toBeVisible();
+it("discards stale reads during workspace switching", async () => {
+  let finish!: (value: unknown) => void;
+  fetcher.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  const view = render(<DashboardTrackSummary />);
+  state.workspace = "B".repeat(20);
+  fetcher.mockResolvedValue(
+    result({
+      state: "current",
+      track: {
+        ...track,
+        workspaceId: state.workspace,
+        name: "Tenure workspace",
+      },
+    }),
+  );
+  view.rerender(<DashboardTrackSummary />);
+  await screen.findByText("Tenure workspace");
+  finish(result({ state: "current", track }));
+  await waitFor(() =>
+    expect(screen.queryByText(track.name)).not.toBeInTheDocument(),
+  );
+});
+it("offers a workspace-specific create action for no track, without silently choosing another workspace", async () => {
+  fetcher.mockResolvedValue(result({ state: "none", track: null }));
+  render(<DashboardTrackSummary />);
+  expect(
+    await screen.findByRole("link", { name: "Create Academic Track" }),
+  ).toHaveAttribute("href", `/academic-tracks?workspace=${track.workspaceId}`);
   expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+});
+it("shows legacy conflicts without fabricating progress or changing data", async () => {
+  fetcher.mockResolvedValue(result({ state: "conflict", track: null }));
+  render(<DashboardTrackSummary />);
+  await screen.findByText(/multiple nonarchived tracks/);
+  expect(
+    screen.getByRole("link", { name: "Review workspace tracks" }),
+  ).toBeVisible();
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+it("preserves paused and zero-milestone states without invented percentages", async () => {
+  fetcher.mockResolvedValue(
+    result({
+      state: "current",
+      track: { ...track, status: "paused", milestones: [], targetDate: "" },
+    }),
+  );
+  render(<DashboardTrackSummary />);
+  await screen.findByText("0 of 0");
+  expect(screen.getByText("Paused")).toBeVisible();
   expect(screen.getByText("Not set")).toBeVisible();
+  expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
 });
-it("shows genuine zero percent for an incomplete nonempty track", async () => {
-  primary.mockResolvedValue({
-    target,
-    track: { ...track, milestones: [milestone()] },
-  });
-  render(await DashboardTrackSummary());
-  expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
-});
-it("streams an accessible loading state without stale actions", () => {
-  render(<DashboardTrackProgress loading />);
-  expect(screen.getByRole("status")).toHaveTextContent("Loading primary track");
-  expect(screen.queryByRole("link")).not.toBeInTheDocument();
-});
-it.each([
-  new Error("secret provider details"),
-  { code: 7, message: "secret owner" },
-])("offers retry and safe feedback on read failure", async (error) => {
-  primary.mockRejectedValue(error);
-  render(await DashboardTrackSummary());
-  expect(screen.getByText("Track progress unavailable")).toBeVisible();
+it("shows a safe recoverable error rather than treating inaccessible data as an empty track", async () => {
+  fetcher.mockRejectedValue(Error("private provider details"));
+  render(<DashboardTrackSummary />);
+  await screen.findByText("Track progress unavailable");
   expect(
     screen.getByRole("link", { name: "Retry track progress" }),
   ).toHaveAttribute("href", "/dashboard");
-  expect(screen.queryByText(/secret/)).not.toBeInTheDocument();
-  expect(
-    screen.queryByText("Choose a primary academic track"),
-  ).not.toBeInTheDocument();
+  expect(screen.queryByText(/private provider/)).not.toBeInTheDocument();
 });
-it("preserves account authorization failures", async () => {
-  const error = new AccountUnavailableError();
-  primary.mockRejectedValue(error);
-  await expect(DashboardTrackSummary()).rejects.toBe(error);
+it("does not read tracks before a workspace is selected", () => {
+  state.workspace = null;
+  render(<DashboardTrackSummary />);
+  expect(screen.getByText(/Choose a workspace/)).toBeVisible();
+  expect(fetcher).not.toHaveBeenCalled();
 });
-it("does not mask typed access failures as empty tracks", async () => {
-  const error = new RecordAccessError(401, "Access denied");
-  primary.mockRejectedValue(error);
-  await expect(DashboardTrackSummary()).rejects.toBe(error);
+it("retains loading announcements and avoids stale actions", () => {
+  render(<DashboardTrackProgress loading />);
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "Loading workspace track",
+  );
+  expect(screen.queryByRole("link")).not.toBeInTheDocument();
 });
-
-it("projects only the first eligible incomplete milestone in saved plan order without an extra read", async () => {
-  primary.mockResolvedValue({
-    target,
-    track: {
-      ...track,
-      milestones: [
-        { ...milestone("completed"), title: "Done" },
-        { ...milestone("not_completed", true), title: "Archived" },
-        { ...milestone(), title: "Plan order first", targetDate: "" },
-        { ...milestone(), title: "Earlier deadline", targetDate: "2026-01-01" },
-      ],
-    },
+it("uses saved plan order for next milestone and ignores archived/completed milestones", () => {
+  const data = dashboardTrackData({
+    ...track,
+    milestones: [
+      { ...track.milestones[0], title: "Done" },
+      { ...track.milestones[1], archived: true },
+      { ...track.milestones[2], title: "Plan order first", targetDate: "" },
+      {
+        ...track.milestones[2],
+        title: "Earlier date",
+        targetDate: "2020-01-01",
+      },
+    ],
   });
-  const element = await DashboardTrackSummary();
-  expect(element.props.data?.nextMilestone).toEqual({
+  expect(data.nextMilestone).toEqual({
     title: "Plan order first",
     targetDate: "",
   });
-  expect(primary).toHaveBeenCalledExactlyOnceWith();
-  render(element);
-  expect(screen.getByText("Next incomplete milestone")).toBeVisible();
-  expect(screen.getByText("Plan order first")).toBeVisible();
+  render(<DashboardTrackProgress data={data} />);
   expect(screen.getByText("No target date")).toBeVisible();
-  expect(screen.queryByText("Earlier deadline")).not.toBeInTheDocument();
-});
-it("omits next milestone when all eligible milestones are complete", async () => {
-  primary.mockResolvedValue({
-    target,
-    track: {
-      ...track,
-      milestones: [milestone("completed"), milestone("not_completed", true)],
-    },
-  });
-  const element = await DashboardTrackSummary();
-  expect(element.props.data?.nextMilestone).toBeNull();
-  render(element);
-  expect(
-    screen.queryByText("Next incomplete milestone"),
-  ).not.toBeInTheDocument();
-  expect(screen.getByText("1 of 1")).toBeVisible();
 });
