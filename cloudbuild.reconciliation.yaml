@@ -1,0 +1,77 @@
+# Build/publish only. Run later from an approved connected GitHub manual trigger.
+# Trigger settings must select this same service account; see docs/worker-cloud-build.md.
+serviceAccount: projects/dossierhub-6a2e3/serviceAccounts/dossierhub-worker-builder@dossierhub-6a2e3.iam.gserviceaccount.com
+
+timeout: 1200s
+options:
+  logging: CLOUD_LOGGING_ONLY
+  sourceProvenanceHash: [SHA256]
+
+tags: [dossierhub, attachment-reconciliation]
+
+steps:
+  - id: verify-build-context
+    # Reviewed public Cloud Build Docker builder, pinned by registry digest.
+    name: gcr.io/cloud-builders/docker@sha256:f772ab459889c67835bd959c2b9e9351f2c0752c4f989710ecda20c229f0733e
+    entrypoint: bash
+    env:
+      - BUILD_PROJECT=$PROJECT_ID
+      - SOURCE_COMMIT=$COMMIT_SHA
+      - BUILD_IDENTITY=$SERVICE_ACCOUNT_EMAIL
+    args:
+      - -euc
+      - |
+        test "$$BUILD_PROJECT" = "dossierhub-6a2e3"
+        test "$$BUILD_IDENTITY" = "dossierhub-worker-builder@dossierhub-6a2e3.iam.gserviceaccount.com"
+        if ! [[ "$$SOURCE_COMMIT" =~ ^[a-f0-9]{40}$ ]]; then
+          echo "A resolved GitHub source commit is required; do not fabricate COMMIT_SHA." >&2
+          exit 1
+        fi
+        test -f Dockerfile.reconciliation
+        test -f package-lock.json
+        echo "Build context verified. This build will not deploy or run reconciliation."
+
+  - id: build-worker
+    name: gcr.io/cloud-builders/docker@sha256:f772ab459889c67835bd959c2b9e9351f2c0752c4f989710ecda20c229f0733e
+    env: [DOCKER_BUILDKIT=1]
+    args:
+      - build
+      - --platform=linux/amd64
+      - --target=worker
+      - --file=Dockerfile.reconciliation
+      - --tag=us-central1-docker.pkg.dev/dossierhub-6a2e3/dossierhub-workers/attachment-reconciler:$COMMIT_SHA-$BUILD_ID
+      - .
+
+  - id: smoke-test-worker
+    name: gcr.io/cloud-builders/docker@sha256:f772ab459889c67835bd959c2b9e9351f2c0752c4f989710ecda20c229f0733e
+    args:
+      - run
+      - --rm
+      - --network=none
+      - --entrypoint=node
+      - us-central1-docker.pkg.dev/dossierhub-6a2e3/dossierhub-workers/attachment-reconciler:$COMMIT_SHA-$BUILD_ID
+      - -e
+      - |
+        const assert = require('node:assert/strict');
+        const fs = require('node:fs');
+        const { spawnSync } = require('node:child_process');
+        assert.equal(Number(process.versions.node.split('.')[0]), 22);
+        assert.equal(process.getuid(), 1000);
+        assert.ok(fs.existsSync('.worker/reconcile-attachments.mjs'));
+        for (const path of ['src', 'node_modules/tsx', 'node_modules/vitest',
+                            'node_modules/firebase-tools', 'node_modules/esbuild',
+                            '/run/secrets/npm_ca']) assert.equal(fs.existsSync(path), false, path);
+        for (const flag of ['--adc', '--unsupported']) {
+          const result = spawnSync(process.execPath,
+            ['--conditions=react-server', '.worker/reconcile-attachments.mjs', flag],
+            { env: { NODE_ENV: 'production' }, encoding: 'utf8', timeout: 15000 });
+          assert.equal(result.error, undefined);
+          assert.equal(result.status, 1);
+          assert.match(result.stderr, /"event":"reconciliation_command_failed"/);
+        }
+        console.log('Worker contract and fail-closed startup checks passed; no Firebase access attempted.');
+
+# Cloud Build publishes only after every step succeeds and records the image digest.
+# Never deploy this tag: select the resulting @sha256:... digest after review.
+images:
+  - us-central1-docker.pkg.dev/dossierhub-6a2e3/dossierhub-workers/attachment-reconciler:$COMMIT_SHA-$BUILD_ID

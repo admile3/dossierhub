@@ -1,5 +1,19 @@
 # Academic Record Library, schema version 1
 
+## Workspace membership (additive, schema version unchanged)
+
+Canonical paths, record IDs, attachment identities and Storage paths are unchanged. Records add `workspaceIds` (unique authorized workspace IDs, maximum 100), `workspaceAssociationRevision` (nonnegative integer), and a server association-update timestamp. Missing legacy fields deserialize as `[]` / `0`; they are never implicitly backfilled. New records belong to the active selected workspace. Normal record mutations cannot submit membership fields and preserve unknown metadata through updates.
+
+Library **Existing records** opens an owner-only, paginated metadata catalog (title/category/status/membership/revision; no record bodies or attachment contents). Add to workspace assigns a legacy record or shares an existing canonical record. Remove from workspace changes visibility only; it never deletes a record, evidence link or attachment. Editing or archiving a shared canonical record affects all associated workspaces. These consequences are stated in the picker. Removing membership makes existing evidence links unavailable in that workspace until re-added.
+
+- `GET /api/academic-records/associations?cursor=...`: owner-only metadata catalog, 25 results; strict query validation, no-store.
+- `PATCH /api/academic-records/{recordId}/workspaces`: same-origin JSON `{workspaceId, action: "add" | "remove", revision}`. A transaction verifies record ownership, active workspace ownership/schema, expected membership revision and the 100-workspace bound. Idempotent retries succeed without a duplicate write; stale conflicting operations return 409 and require catalog reload. Only membership metadata changes; the record-content update timestamp is preserved.
+- Normal list, detail, update, archival and attachment access now require selected-workspace membership. Account/profile checks precede access; missing/foreign/unassociated direct records are unavailable. Universal Search inherits the same membership query and binds continuation to the workspace. The global tag vocabulary is still shared, without fabricated workspace usage counts.
+
+Complete scoped reads currently have a 200-document ceiling; see [workspace query limitations](academic-workspaces.md#workspace-scoped-academic-content). No composite indexes were added or deployed. Older deployed application versions still have their former access semantics and can create unassociated records; the explicit catalog keeps these records assignable. No destructive migration, automatic assignment, preference migration or live Firebase validation was performed.
+
+The historical querying descriptions below refer to the pre-workspace implementation where they conflict with this section.
+
 ## Canonical records
 
 Each accomplishment is an independent document at `users/{uid}/academicRecords/{recordId}`. IDs are Firestore-generated, immutable 20-character alphanumeric identifiers. Records are not owned by a dossier, portfolio, or academic role. This implemented user-scoped path supersedes the conceptual root `records/{recordId}` path in the original architecture proposal.
@@ -82,9 +96,9 @@ Wait for all six indexes to finish building and become ready in Cloud Firestore.
 
 ## Versioning and future dossiers
 
-Future schema additions should be optional or defaulted for version-1 readers, with category-specific metadata validated by a versioned schema. Changes that alter field meaning require an explicit version bump and a reviewed, owner-preserving migration. This release writes version 1 and refuses to update unknown versions rather than rewriting them. There are no deployed academic records to migrate from the old scaffold; no data migration runs automatically.
+The current implementation writes version 1 and refuses to update unknown versions rather than rewriting them. Stage 3D leaves this record schema and its validation unchanged. The user has confirmed that all existing content is disposable development/test data: future separately approved schema transitions may use a clean versioned model without backward compatibility or migrations solely to preserve test content. This does not authorize deleting/resetting data in Stage 3D, removing working features, or weakening ownership and attachment lifecycle safeguards. No migration runs automatically.
 
-Future dossiers can reference the canonical owner's record ID (or the full owner-scoped document reference) without duplicating source documents. A record can be referenced by multiple dossiers. All future linking must verify ownership of both the dossier and record; this phase adds no sharing or linking endpoints. Editing a source record changes future live views, while archiving retains its ID and data. Future dossier views must handle archived sources explicitly rather than silently removing references. Submitted dossiers must use immutable snapshots of resolved values and exact evidence versions so later edits/archives cannot change a prior submission. References and snapshots are not implemented in this phase.
+Future dossiers can reference the canonical owner's record ID (or the full owner-scoped document reference) without duplicating source documents. A record can be referenced by multiple dossiers. All future linking must verify ownership of both the dossier and record; this phase adds no sharing or linking endpoints. Editing a source record changes future live views, while archiving retains its ID and data. Future dossier views must handle archived sources explicitly rather than silently removing references. Submitted dossiers must use immutable snapshots of resolved values and exact evidence versions so later edits/archives cannot change a prior submission. Stage 3E now provides read-only typed references and item-specific deep links through the existing Library detail UI; see [Shared References](references.md). Persistent dossier relationships and immutable snapshots remain future work.
 
 ## Validation and deployment limitations
 

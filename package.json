@@ -11,34 +11,46 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "format:check": "prettier --check .",
-    "rules:test": "firebase emulators:exec --only firestore,storage \"vitest run tests/rules\""
+    "rules:test": "firebase emulators:exec --only firestore,storage \"vitest run tests/rules\"",
+    "attachments:reconcile": "node --conditions=react-server --import tsx scripts/reconcile-attachments.ts",
+    "attachments:worker:build": "esbuild scripts/reconcile-attachments.ts --bundle --platform=node --format=esm --packages=external --outfile=.worker/reconcile-attachments.mjs",
+    "test:emulators": "node --import tsx scripts/test-reconciliation-emulators.ts"
   },
   "dependencies": {
-    "next": "^15.5.0",
+    "@base-ui/react": "1.6.0",
+    "cn": "0.2.2",
+    "file-type": "^21.3.4",
+    "firebase": "^12.3.0",
+    "firebase-admin": "14.5.0",
+    "lucide-react": "^0.468.0",
+    "next": "16.4.2",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "firebase": "^12.3.0",
-    "firebase-admin": "^13.5.0",
-    "zod": "^4.1.0",
-    "lucide-react": "^0.468.0",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "zod": "^4.1.0"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "^3.3.0",
+    "@firebase/rules-unit-testing": "^5.0.0",
+    "@tailwindcss/postcss": "^4.1.0",
+    "@testing-library/jest-dom": "^6.8.0",
+    "@testing-library/react": "^16.3.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "typescript": "^5.9.0",
-    "tailwindcss": "^4.1.0",
-    "@tailwindcss/postcss": "^4.1.0",
+    "esbuild": "0.28.2",
     "eslint": "^9.0.0",
-    "eslint-config-next": "^15.5.0",
-    "prettier": "^3.6.0",
-    "vitest": "^3.2.0",
-    "@testing-library/react": "^16.3.0",
-    "@testing-library/jest-dom": "^6.8.0",
+    "eslint-config-next": "16.4.2",
+    "firebase-tools": "15.34.0",
     "jsdom": "^26.0.0",
-    "@firebase/rules-unit-testing": "^5.0.0",
-    "firebase-tools": "^14.0.0",
-    "@eslint/eslintrc": "^3.3.0"
+    "prettier": "^3.6.0",
+    "tailwindcss": "^4.1.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.0",
+    "vite": "7.3.7",
+    "vitest": "4.1.12"
+  },
+  "engines": {
+    "node": ">=22.23.3 <23"
   }
 }
