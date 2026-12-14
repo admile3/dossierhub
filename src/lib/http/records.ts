@@ -1,4 +1,5 @@
 import "server-only";
+import { TagAccessError } from "@/lib/data/tags";
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { isSameOrigin } from "@/lib/auth/origin";
@@ -55,6 +56,7 @@ export async function handleRecordRequest(
     return recordResponse(await operation(), status);
   } catch (error) {
     if (
+      error instanceof TagAccessError ||
       error instanceof RecordAccessError ||
       error instanceof RecordRequestError
     )

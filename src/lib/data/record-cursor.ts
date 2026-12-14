@@ -24,6 +24,7 @@ function scope(uid: string, query: RecordListQuery) {
         query.status,
         query.category ?? "",
         query.sort,
+        query.tag ?? "",
         query.keyword.toLocaleLowerCase("en"),
       ]),
     )

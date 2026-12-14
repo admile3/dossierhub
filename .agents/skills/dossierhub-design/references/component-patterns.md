@@ -1,0 +1,25 @@
+# Component patterns
+
+shadcn/ui is a supported source for justified missing components under [the foundation procedure](../../../../docs/design/dossierhub-design-intelligence-foundation.md). `components.json` selects Base UI/Lucide/TSX; registry defaults are not DossierHub styles. Prefer adequate approved components, preview proposed source/dependencies, and adapt to existing tokens. No production menu migration is authorized by this resource status.
+
+An experimental Base UI menu is available only in `/dev/design-system#kit-menus`; see the [pilot report](../../../../docs/design/dossierhub-base-ui-menu-pilot.md). Its adapter at `src/components/ui/dropdown-menu.tsx` requires a shell-local portal host outside clipped scrollers. Production use, native-dialog hosting and replacing existing menus require separate approval; this pilot does not change the reuse priority below.
+
+Consult the actual exports and callers; do not invent similarly named APIs.
+
+| Source                                                                       | Reuse and boundary                                                                                                                                                                                                                                  |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [page-header.tsx](../../../../src/components/shared/page-header.tsx)         | `PageHeader` defaults to the approved identity card; title, optional eyebrow/description/breadcrumbs, action children, navigation/utilities slots. `ModuleToolbar` is a labeled grouping/alignment primitive, not a custom keyboard toolbar widget. |
+| [workspace-frame.tsx](../../../../src/components/shared/workspace-frame.tsx) | `WorkspaceFrame` owns main/panel layout and optional resizing; `WorkingPanel` owns the shared panel surface. Modules own contents, permissions and actions.                                                                                         |
+| [panel-section.tsx](../../../../src/components/shared/panel-section.tsx)     | `PanelSection` supports title/titleId, description, real count and wrapping action. `PanelEmptyState` provides concise empty guidance. Avoid duplicate section/upload headings.                                                                     |
+| [visual.tsx](../../../../src/components/shared/visual.tsx)                   | `Badge`, `Tabs`, `SegmentedControl`, `ProgressIndicator`, `SearchField`, `SelectableRow`, `ExpandableGroup`, `DirectoryToolbar`. Preserve real semantics and accessible labels.                                                                     |
+| [action-more.tsx](../../../../src/components/shared/action-more.tsx)         | `ActionMore` is native disclosure plus focusable buttons, not an ARIA menu. Existing `viewportAware` is an opt-in used by milestone menus.                                                                                                          |
+| [record-detail.tsx](../../../../src/features/library/record-detail.tsx)      | Reuse actual record category/status badges and date helpers; do not infer absent categories or apply record enums to other domains.                                                                                                                 |
+| [record-modal.tsx](../../../../src/features/library/record-modal.tsx)        | Shared contextual record viewing retains authorized lookup, scrolling, naming and caller dismissal guards.                                                                                                                                          |
+
+Use `.button`, `.button-secondary`, `.workspace-icon-button`, `.form-field` and existing token-based surfaces. Editable fields require real labels and recognizable borders/background/focus; placeholders are supplementary.
+
+Tables keep title first, secondary organization/context below, then tags where applicable. Use compact inline attachment indicators, not oversized row buttons. Keep dedicated action columns and intentional mobile reflow. Selected rows are distinct from primary designation. A whole-row target must not swallow checkbox, link or menu actions.
+
+Status badges include text; priority, completion, institutional acceptance and record category are different meanings. Progress uses actual counts and the existing indicator, including empty/unavailable states; task completion does not automatically fulfill requirements, and milestone completion does not imply institutional verification.
+
+Keep primary save/navigation actions grouped and distinguishable; destructive actions use restrained danger styling and remain separated. Never put red text on a primary blue button. Use actual available actions, not mockup-only controls. Reuse components rather than creating aesthetic alternatives.

@@ -31,3 +31,5 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - name: Authentication runtime compatibility
+        run: node --test tests/runtime/next-auth-smoke.mjs

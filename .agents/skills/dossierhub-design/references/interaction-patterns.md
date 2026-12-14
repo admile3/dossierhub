@@ -1,0 +1,14 @@
+# Interaction patterns
+
+Sources: [draft lifecycle](../../../../src/components/shared/use-panel-draft.ts), [history owner](../../../../src/components/shared/guarded-history.ts), [confirmation](../../../../src/components/shared/confirmation.tsx), [dialog focus](../../../../src/components/shared/dialog-focus.ts), [shared conventions](../../../../docs/components.md).
+
+- Contextual substantive editors reuse `usePanelDraft`; retain one existing history owner and delegate pending navigation. Do not introduce a second guard system. Modules supply validation and authorized persistence, while panel infrastructure remains domain-independent.
+- Save validates/persists and may retain the editor; Save & Exit executes the original pending intent only after confirmed success. Disable duplicate submissions. On validation/persistence failure or revision conflict, retain draft and useful feedback; do not overwrite concurrent data. Discard abandons the draft only after the appropriate confirmation. Show Save & Exit only when a compatible save handler exists.
+- Non-JSON resources participate through `externalDirty`/`externalBusy`; parent saves coordinate required follow-up work and retain confirmed identities for safe retries. Selection alone is not upload. Preserve attachment authorization, progress, recovery and lifecycle.
+- Close/X, Back, selection changes and supported navigation share dirty/in-flight guards. Preserve deep links, browser Back/Forward and focus return. Known access loss must not leave stale mutation controls; archived/read-only behavior follows the module's authorization contract.
+- Keep modal isolation, one active focus trap, accessible name/description, Escape/backdrop behavior and focus restoration. Working panels are nonmodal contextual surfaces; do not silently give them competing modal semantics.
+- Native expandable sections retain drafts and useful collapsed summaries. Reveal sections containing errors. Icons do not replace labels. Completion controls remain independent of editor activation.
+- Test menus with actual pointer hit targets. A phase with `overflow: hidden` previously clipped milestone actions despite passing CSS-free tests. Inspect ancestors, stacking and scroller edges; use existing positioning support where applicable rather than arbitrary widths or timers. Menu trigger/actions must not open the row editor or toggle completion accidentally.
+- Preserve visible focus, keyboard title activation, labeled icon controls, 44px control targets, native form semantics and reduced motion. Toasts use the existing provider only after confirmed actions; inline validation and recovery remain necessary.
+
+For the concrete corrected milestone paths and persistence limitations, see [Academic Tracks](../../../../docs/academic-tracks.md). Do not generalize a module-specific workaround into new shared behavior without demonstrated reuse.

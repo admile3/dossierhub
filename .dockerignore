@@ -1,0 +1,18 @@
+# Allowlist worker build inputs; never send credentials, Git history, or local outputs.
+**
+!Dockerfile.reconciliation
+!.dockerignore
+!package.json
+!package-lock.json
+!tsconfig.json
+!scripts/
+!scripts/reconcile-attachments.ts
+!src/
+!src/**
+**/.env*
+**/*service-account*.json
+**/*serviceAccount*.json
+**/*firebase-adminsdk*.json
+**/*credentials*.json
+**/*.pem
+**/*.key

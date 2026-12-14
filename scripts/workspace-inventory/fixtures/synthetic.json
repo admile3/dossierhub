@@ -1,0 +1,213 @@
+{
+  "accountUids": ["synthetic-owner"],
+  "documents": {
+    "users/synthetic-owner/academicWorkspaces/WWWWWWWWWWWWWWWWWWWW": {
+      "id": "WWWWWWWWWWWWWWWWWWWW",
+      "ownerUid": "synthetic-owner",
+      "schemaVersion": 1,
+      "type": "tenure",
+      "status": "active",
+      "name": "SYNTHETIC_PRIVATE_NAME",
+      "createdAt": "2026-11-01T12:00:00Z",
+      "updatedAt": "2026-11-01T12:00:00Z"
+    },
+    "users/synthetic-owner/academicWorkspaces/VVVVVVVVVVVVVVVVVVVV": {
+      "id": "VVVVVVVVVVVVVVVVVVVV",
+      "ownerUid": "synthetic-owner",
+      "schemaVersion": 1,
+      "type": "tenure",
+      "status": "active",
+      "name": "SYNTHETIC_PRIVATE_NAME",
+      "createdAt": "2026-11-01T12:00:00Z",
+      "updatedAt": "2026-11-01T12:00:00Z"
+    },
+    "users/synthetic-owner/academicRecords/RRRRRRRRRRRRRRRRRRRR": {
+      "id": "RRRRRRRRRRRRRRRRRRRR",
+      "ownerUid": "synthetic-owner",
+      "schemaVersion": 1,
+      "status": "active",
+      "title": "SYNTHETIC_OMIT_RECORD_TITLE",
+      "description": "SYNTHETIC_OMIT_CONTENT"
+    },
+    "users/synthetic-owner/academicRecords/AAAAAAAAAAAAAAAAAAAA": {
+      "id": "AAAAAAAAAAAAAAAAAAAA",
+      "ownerUid": "synthetic-owner",
+      "schemaVersion": 1,
+      "status": "archived",
+      "workspaceIds": ["WWWWWWWWWWWWWWWWWWWW", "VVVVVVVVVVVVVVVVVVVV"]
+    },
+    "users/synthetic-owner/academicWorkspaces/WWWWWWWWWWWWWWWWWWWW/requirements/QQQQQQQQQQQQQQQQQQQQ": {
+      "id": "QQQQQQQQQQQQQQQQQQQQ",
+      "ownerUid": "synthetic-owner",
+      "schemaVersion": 1,
+      "workspaceId": "WWWWWWWWWWWWWWWWWWWW",
+      "archived": false,
+      "tasks": [
+        {
+          "id": "KKKKKKKKKKKKKKKKKKKK",
+          "title": "SYNTHETIC_OMIT_TASK"
+        }
+      ],
+      "relatedRecords": [
+        {
+          "type": "academicRecord",
+          "id": "RRRRRRRRRRRRRRRRRRRR"
+        }
+      ]
+    },
+    "users/synthetic-owner/academicWorkspaces/VVVVVVVVVVVVVVVVVVVV/requirements/QQQQQQQQQQQQQQQQQQQQ": {
+      "id": "QQQQQQQQQQQQQQQQQQQQ",
+      "ownerUid": "synthetic-owner",
+      "schemaVersion": 1,
+      "workspaceId": "VVVVVVVVVVVVVVVVVVVV",
+      "archived": false,
+      "tasks": [
+        {
+          "id": "KKKKKKKKKKKKKKKKKKKK",
+          "title": "SYNTHETIC_OMIT_TASK"
+        }
+      ],
+      "relatedRecords": [
+        {
+          "type": "academicRecord",
+          "id": "RRRRRRRRRRRRRRRRRRRR"
+        }
+      ]
+    },
+    "users/synthetic-owner/academicWorkspaces/WWWWWWWWWWWWWWWWWWWW/academicTracks/TTTTTTTTTTTTTTTTTTTT": {
+      "id": "TTTTTTTTTTTTTTTTTTTT",
+      "ownerUid": "synthetic-owner",
+      "schemaVersion": 1,
+      "workspaceId": "WWWWWWWWWWWWWWWWWWWW",
+      "status": "active",
+      "archived": false,
+      "revision": 1,
+      "milestones": [
+        {
+          "id": "MMMMMMMMMMMMMMMMMMMM",
+          "archived": false,
+          "completionStatus": "not_completed",
+          "description": "SYNTHETIC_OMIT_NOTES",
+          "relatedRecords": [
+            {
+              "type": "academicRecord",
+              "id": "RRRRRRRRRRRRRRRRRRRR"
+            },
+            {
+              "type": "academicRecord",
+              "id": "ZZZZZZZZZZZZZZZZZZZZ"
+            }
+          ],
+          "requirements": [
+            {
+              "workspaceId": "WWWWWWWWWWWWWWWWWWWW",
+              "requirementId": "QQQQQQQQQQQQQQQQQQQQ"
+            }
+          ],
+          "tasks": [
+            {
+              "workspaceId": "WWWWWWWWWWWWWWWWWWWW",
+              "requirementId": "QQQQQQQQQQQQQQQQQQQQ",
+              "taskId": "KKKKKKKKKKKKKKKKKKKK"
+            }
+          ]
+        }
+      ]
+    },
+    "users/synthetic-owner/academicWorkspaces/WWWWWWWWWWWWWWWWWWWW/academicTracks/PPPPPPPPPPPPPPPPPPPP": {
+      "id": "PPPPPPPPPPPPPPPPPPPP",
+      "ownerUid": "synthetic-owner",
+      "schemaVersion": 1,
+      "workspaceId": "WWWWWWWWWWWWWWWWWWWW",
+      "status": "paused",
+      "archived": false,
+      "revision": 1,
+      "milestones": [
+        {
+          "id": "MMMMMMMMMMMMMMMMMMMM",
+          "archived": false,
+          "completionStatus": "not_completed",
+          "description": "SYNTHETIC_OMIT_NOTES",
+          "relatedRecords": [
+            {
+              "type": "academicRecord",
+              "id": "RRRRRRRRRRRRRRRRRRRR"
+            },
+            {
+              "type": "academicRecord",
+              "id": "ZZZZZZZZZZZZZZZZZZZZ"
+            }
+          ],
+          "requirements": [
+            {
+              "workspaceId": "WWWWWWWWWWWWWWWWWWWW",
+              "requirementId": "QQQQQQQQQQQQQQQQQQQQ"
+            }
+          ],
+          "tasks": [
+            {
+              "workspaceId": "WWWWWWWWWWWWWWWWWWWW",
+              "requirementId": "QQQQQQQQQQQQQQQQQQQQ",
+              "taskId": "KKKKKKKKKKKKKKKKKKKK"
+            }
+          ]
+        }
+      ]
+    },
+    "users/synthetic-owner/academicWorkspaces/WWWWWWWWWWWWWWWWWWWW/academicTracks/HHHHHHHHHHHHHHHHHHHH": {
+      "id": "HHHHHHHHHHHHHHHHHHHH",
+      "ownerUid": "synthetic-owner",
+      "schemaVersion": 1,
+      "workspaceId": "WWWWWWWWWWWWWWWWWWWW",
+      "status": "active",
+      "archived": true,
+      "revision": 1,
+      "milestones": [
+        {
+          "id": "MMMMMMMMMMMMMMMMMMMM",
+          "archived": false,
+          "completionStatus": "not_completed",
+          "description": "SYNTHETIC_OMIT_NOTES",
+          "relatedRecords": [
+            {
+              "type": "academicRecord",
+              "id": "RRRRRRRRRRRRRRRRRRRR"
+            },
+            {
+              "type": "academicRecord",
+              "id": "ZZZZZZZZZZZZZZZZZZZZ"
+            }
+          ],
+          "requirements": [
+            {
+              "workspaceId": "WWWWWWWWWWWWWWWWWWWW",
+              "requirementId": "QQQQQQQQQQQQQQQQQQQQ"
+            }
+          ],
+          "tasks": [
+            {
+              "workspaceId": "WWWWWWWWWWWWWWWWWWWW",
+              "requirementId": "QQQQQQQQQQQQQQQQQQQQ",
+              "taskId": "KKKKKKKKKKKKKKKKKKKK"
+            }
+          ]
+        }
+      ]
+    },
+    "users/synthetic-owner/preferences/academicTrack": {
+      "workspaceId": "WWWWWWWWWWWWWWWWWWWW",
+      "trackId": "XXXXXXXXXXXXXXXXXXXX"
+    },
+    "users/synthetic-owner/preferences/academicWorkspace": {
+      "workspaceId": "WWWWWWWWWWWWWWWWWWWW"
+    },
+    "users/synthetic-owner/calendarEvents/EEEEEEEEEEEEEEEEEEEE": {
+      "id": "EEEEEEEEEEEEEEEEEEEE",
+      "ownerUid": "synthetic-owner",
+      "schemaVersion": 1,
+      "workspaceId": null,
+      "relatedRecords": [],
+      "description": "SYNTHETIC_OMIT_EVENT"
+    }
+  }
+}

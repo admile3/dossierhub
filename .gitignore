@@ -3,6 +3,7 @@
 /.next/
 /out/
 /coverage/
+/.worker/
 *.tsbuildinfo
 next-env.d.ts
 

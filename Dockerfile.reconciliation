@@ -1,0 +1,25 @@
+# Pin both the Node patch and the verified upstream multi-platform image digest.
+FROM node:22.23.3-bookworm-slim@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392 AS dependencies
+WORKDIR /app
+COPY package.json package-lock.json ./
+# Build tooling stays in this stage; only production dependencies enter the runtime.
+# Optional trusted corporate/proxy CA, mounted only during build (never baked into the image).
+RUN --mount=type=secret,id=npm_ca \
+    if [ -f /run/secrets/npm_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/npm_ca; fi; \
+    npm ci --include=dev --ignore-scripts --no-audit --no-fund
+
+COPY tsconfig.json ./
+COPY scripts/reconcile-attachments.ts ./scripts/reconcile-attachments.ts
+COPY src ./src
+RUN npm run attachments:worker:build && npm prune --omit=dev --ignore-scripts --no-audit --no-fund
+
+FROM node:22.23.3-bookworm-slim@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392 AS worker
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=dependencies --chown=node:node /app/node_modules ./node_modules
+COPY --chown=node:node package.json package-lock.json ./
+COPY --from=dependencies --chown=node:node /app/.worker ./.worker
+USER node
+# Direct exec ensures SIGTERM reaches Node. Override arguments for a dry-run.
+ENTRYPOINT ["node", "--conditions=react-server", ".worker/reconcile-attachments.mjs"]
+CMD ["--apply", "--adc"]

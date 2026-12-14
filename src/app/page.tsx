@@ -21,6 +21,7 @@ export default function Home() {
   return (
     <AppShell>
       <PageHeader
+        appearance="plain"
         title="Your academic work, organized"
         description="A foundation preview for graduate defense preparation and faculty promotion and tenure. Sign in to begin your private workspace."
       >

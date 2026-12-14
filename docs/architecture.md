@@ -46,6 +46,12 @@
 
 **Open technical choice:** Firestore remains the preferred default. Before implementation, validate complex dossier queries, transactional updates, search needs, export job workloads, and projected cost with representative test data.
 
+## Stage 3D implementation and development-data decision
+
+[Academic Workspace Management](academic-workspaces.md) now implements owner-scoped PhD Defense/Tenure workspaces with create/list/select/rename/archive/restore and persistent selection. Canonical records remain account-owned; requirements, workspace-to-record associations, and workspace progress are not implemented. See the [shared data contract](architecture/shared-data-contract.md) and [module dependencies](architecture/module-dependencies.md) for current versus proposed behavior.
+
+The user has confirmed that all current user-created content is disposable development/test data. Future approved schema transitions may use clean models without compatibility migrations solely to retain that content, including a separately approved tag-ID replacement. This does not authorize a reset/deletion in Stage 3D, unrelated schema changes, removal of working functionality or weakened security/lifecycle safeguards.
+
 ## 4. Data model: proposed Firestore collections
 
 The following are conceptual collections except for user profiles and the implemented Academic Record Library. See [academic-record-library.md](academic-record-library.md) for the version-1 schema, user-scoped collection paths, bounded queries, authorization, and future dossier-reference strategy. Academic records use the owner-scoped path below rather than the original proposed root records collection.
@@ -84,6 +90,10 @@ A single publication record links to the final article PDF and optionally a draf
 6. Soft-delete or mark for cleanup when no longer referenced; do not delete files still referenced by retained submission snapshots.
 7. Export/download requires authorization and short-lived access; do not expose permanently public tokens for private documents.
 8. Add antivirus/content scanning and PDF safety handling before public release; test failure and cleanup paths.
+
+### Implemented supporting documents
+
+Phase 6 attachment metadata is stored separately from objects at `users/{uid}/academicRecords/{recordId}/attachments/{attachmentId}`, with immutable version-1 storage objects, checksums/generations, private temporary transfer grants, and recoverable operation journals. See [supporting-documents.md](supporting-documents.md) for authorization, failure recovery, required configuration, and how this record-bound model can evolve toward a reusable file registry and immutable dossier references. No dossier snapshot or cross-record reuse is implemented yet.
 
 ## 5. Dossier Builder architecture
 

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import "./helpers/native-dialog";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   cleanup,
@@ -8,6 +9,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
+import { ToastProvider } from "@/components/shared/toast-provider";
 import { Library } from "@/features/library/library";
 import { RecordForm } from "@/features/library/record-form";
 import type { AcademicRecord } from "@/schemas/record";
@@ -40,9 +42,7 @@ describe("academic library UI", () => {
     expect(screen.getByText("No active records yet")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add Record" })).toBeEnabled();
     expect(screen.getByLabelText("Search your library")).toBeInTheDocument();
-    expect(
-      screen.getByText(/Applied to your entire active library/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Page 1 · 0 records/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
   });
   it("submits a library-wide search explicitly, with no reads on keystrokes", async () => {
@@ -58,14 +58,12 @@ describe("academic library UI", () => {
     });
     expect(fetcher).not.toHaveBeenCalled();
     expect(
-      screen.getByRole("heading", { name: "Ocean paper" }),
+      screen.getByRole("button", { name: "Ocean paper" }),
     ).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Category"), {
       target: { value: "teaching" },
     });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Search / Apply filters" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
     expect(await screen.findByText("No matching records")).toBeInTheDocument();
     expect(screen.queryByText("No active records yet")).not.toBeInTheDocument();
     expect(fetcher.mock.calls[0][0]).toContain("keyword=missing");
@@ -77,9 +75,7 @@ describe("academic library UI", () => {
     expect(
       screen.getByRole("heading", { name: "Add academic record" }),
     ).toBeInTheDocument();
-    fireEvent.submit(
-      screen.getByRole("button", { name: "Save record" }).closest("form")!,
-    );
+    fireEvent.submit(document.querySelector("form[aria-busy]")!);
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "highlighted fields",
     );
@@ -111,18 +107,16 @@ describe("academic library UI", () => {
         onCancel={() => undefined}
       />,
     );
-    fireEvent.change(screen.getByLabelText("Tags (comma-separated)"), {
-      target: { value: "science, teaching" },
-    });
-    fireEvent.submit(
-      screen.getByRole("button", { name: "Save record" }).closest("form")!,
-    );
+    fireEvent.click(screen.getByRole("tab", { name: "Tags" }));
+    expect(screen.getByRole("combobox", { name: "Tags" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Details" }));
+    fireEvent.submit(document.querySelector("form[aria-busy]")!);
     expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Check your record.",
     );
     const input = JSON.parse(fetcher.mock.calls[0][1].body);
-    expect(input.tags).toEqual(["science", "teaching"]);
+    expect(input.tags).toEqual([]);
     expect(input).not.toHaveProperty("ownerUid");
     expect(input).not.toHaveProperty("id");
     expect(input).not.toHaveProperty("createdAt");
@@ -138,9 +132,7 @@ describe("academic library UI", () => {
         onCancel={() => undefined}
       />,
     );
-    fireEvent.submit(
-      screen.getByRole("button", { name: "Save record" }).closest("form")!,
-    );
+    fireEvent.submit(document.querySelector("form[aria-busy]")!);
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Check your connection",
     );
@@ -159,9 +151,7 @@ describe("academic library UI", () => {
     fireEvent.change(screen.getByLabelText("Accomplishment date (required)"), {
       target: { value: "2026-10-19" },
     });
-    fireEvent.submit(
-      screen.getByRole("button", { name: "Save record" }).closest("form")!,
-    );
+    fireEvent.submit(document.querySelector("form[aria-busy]")!);
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(record.id));
   });
   it("paginates with the returned cursor and supports going back", async () => {
@@ -182,12 +172,12 @@ describe("academic library UI", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     expect(
-      await screen.findByRole("heading", { name: "Next record" }),
+      await screen.findByRole("button", { name: "Next record" }),
     ).toBeInTheDocument();
     expect(fetcher.mock.calls[0][0]).toContain(`cursor=${record.id}`);
     fireEvent.click(screen.getByRole("button", { name: "Previous page" }));
     expect(
-      await screen.findByRole("heading", { name: "Ocean paper" }),
+      await screen.findByRole("button", { name: "Ocean paper" }),
     ).toBeInTheDocument();
     expect(fetcher.mock.calls[1][0]).not.toContain("cursor");
   });
@@ -205,13 +195,21 @@ describe("academic library UI", () => {
       .mockResolvedValueOnce(response({ id: record.id }))
       .mockResolvedValueOnce(response({ records: [], nextCursor: null }));
     vi.stubGlobal("fetch", fetcher);
-    render(<Library initialPage={{ records: [record], nextCursor: null }} />);
+    render(
+      <ToastProvider>
+        <Library initialPage={{ records: [record], nextCursor: null }} />
+      </ToastProvider>,
+    );
     fireEvent.click(
       screen.getByRole("button", { name: "Archive Ocean paper" }),
     );
     await screen.findByText(
       "Record archived. You can restore it in the archived view.",
     );
+    expect(
+      screen.getByRole("region", { name: "success notification" }),
+    ).toHaveTextContent("Record archived");
+    expect(screen.getByRole("heading", { name: "Your records" })).toHaveFocus();
     expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({
       status: "archived",
     });
@@ -222,6 +220,9 @@ describe("academic library UI", () => {
       await screen.findByRole("button", { name: "Restore Ocean paper" }),
     );
     await screen.findByText("Record restored to the active library.");
+    expect(
+      screen.getByRole("region", { name: "success notification" }),
+    ).toHaveTextContent("Record restored");
     expect(JSON.parse(fetcher.mock.calls[3][1].body)).toEqual({
       status: "active",
     });
@@ -230,9 +231,9 @@ describe("academic library UI", () => {
     const fetcher = vi.fn().mockResolvedValue(response(record));
     vi.stubGlobal("fetch", fetcher);
     render(<Library initialPage={{ records: [record], nextCursor: null }} />);
-    fireEvent.click(screen.getByRole("button", { name: "View Ocean paper" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ocean paper" }));
     expect(await screen.findByText("A study")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Close record" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     fireEvent.click(screen.getByRole("button", { name: "Edit Ocean paper" }));
     expect(
       await screen.findByRole("heading", { name: "Edit record" }),
@@ -258,7 +259,7 @@ describe("academic library UI", () => {
       "Please sign in",
     );
     expect(
-      screen.getByRole("heading", { name: "Ocean paper" }),
+      screen.getByRole("button", { name: "Ocean paper" }),
     ).toBeInTheDocument();
   });
   it("does not claim an empty search segment is a complete no-results response", async () => {
@@ -275,18 +276,16 @@ describe("academic library UI", () => {
     fireEvent.change(screen.getByLabelText("Search your library"), {
       target: { value: "ocean" },
     });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Search / Apply filters" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
     expect(
       await screen.findByText("No matches in this search segment"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/these are not complete results/),
+      screen.getByText(/More records remain to search/),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Continue search" }));
     expect(
-      await screen.findByRole("heading", { name: "Ocean paper" }),
+      await screen.findByRole("button", { name: "Ocean paper" }),
     ).toBeInTheDocument();
     expect(fetcher.mock.calls[1][0]).toContain("cursor=continuation");
     expect(fetcher.mock.calls[1][0]).toContain("keyword=ocean");
@@ -310,15 +309,19 @@ describe("academic library UI", () => {
     fireEvent.change(screen.getByLabelText("Sort records"), {
       target: { value: "title" },
     });
+    await waitFor(() =>
+      expect(screen.getByLabelText("Sort records")).toBeEnabled(),
+    );
     fireEvent.change(screen.getByLabelText("Category"), {
       target: { value: "publication" },
     });
+    await waitFor(() =>
+      expect(screen.getByLabelText("Category")).toBeEnabled(),
+    );
     fireEvent.change(screen.getByLabelText("Search your library"), {
       target: { value: "ocean" },
     });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Search / Apply filters" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
     await waitFor(() =>
       expect(
         screen.getByRole("button", { name: "Previous search segment" }),
@@ -354,13 +357,9 @@ describe("academic library UI", () => {
     fireEvent.change(screen.getByLabelText("Search your library"), {
       target: { value: "ocean" },
     });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Search / Apply filters" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
     await screen.findByRole("button", { name: "Continue search" });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Clear search and filters" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     await screen.findByRole("button", { name: "Next page" });
     expect(fetcher.mock.calls[3][0]).not.toContain("keyword=");
     expect(fetcher.mock.calls[3][0]).not.toContain("cursor=");
@@ -379,19 +378,59 @@ describe("academic library UI", () => {
     fireEvent.change(screen.getByLabelText("Search your library"), {
       target: { value: "ocean" },
     });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Search / Apply filters" }),
-    );
-    await screen.findByRole("heading", { name: "Ocean paper" });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    await screen.findByRole("button", { name: "Ocean paper" });
     fireEvent.click(screen.getByRole("button", { name: "Continue search" }));
     expect(
       await screen.findByText("No matches in this search segment"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Previous segments may contain other matches/),
+      screen.getByText(/earlier segments may contain other matches/),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Previous search segment" }),
     ).toBeEnabled();
+  });
+  it("opens a Dashboard create intent using the existing editor without posting on navigation", () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    render(
+      <Library initialPage={{ records: [], nextCursor: null }} initialCreate />,
+    );
+    expect(
+      screen.getByRole("heading", { name: "Add academic record" }),
+    ).toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(
+      screen.queryByRole("heading", {
+        name: "Add academic record",
+      }),
+    ).not.toBeInTheDocument();
+  });
+  it("retains the server-selected category in applied pagination filters", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(response({ records: [], nextCursor: null }));
+    vi.stubGlobal("fetch", fetch);
+    render(
+      <Library
+        initialPage={{
+          records: [{ ...record, category: "research" }],
+          nextCursor: "next",
+        }}
+        initialCategory="research"
+      />,
+    );
+    expect(screen.getByLabelText("Category", { exact: true })).toHaveValue(
+      "research",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+    const query = new URL(fetch.mock.calls[0][0], "http://localhost")
+      .searchParams;
+    expect(query.get("category")).toBe("research");
+    expect(query.get("cursor")).toBe("next");
+    expect(query.get("status")).toBe("active");
   });
 });

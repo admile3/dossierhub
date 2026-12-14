@@ -11,7 +11,10 @@ export function matchesKeyword(record: AcademicRecord, keyword: string) {
       record.description,
       record.organization,
       ...record.collaborators,
-      ...record.tags,
+      ...(record.resolvedTags ?? [])
+        .filter((tag) => tag.status !== "unavailable")
+        .map((tag) => tag.name),
+      ...(record.legacyTags ?? []),
     ].some((value) => value.toLocaleLowerCase("en").includes(text))
   );
 }
