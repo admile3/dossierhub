@@ -34,9 +34,7 @@ export function RecentRecords({
           View All Records
         </Link>
       </header>
-      <p className="muted-text text-sm">
-        Your most recently updated academic records.
-      </p>
+
       {loading ? (
         <p role="status">Loading recent records…</p>
       ) : records === null ? (

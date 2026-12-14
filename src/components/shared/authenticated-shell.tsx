@@ -254,9 +254,6 @@ export function AuthenticatedShell({
         <main id="workspace" tabIndex={-1} className="workspace-content">
           {children}
         </main>
-        <footer className="workspace-footer">
-          DossierHub — Built for Academics
-        </footer>
       </div>
     </div>
   );

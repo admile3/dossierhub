@@ -412,7 +412,6 @@ export function Calendar() {
                 ]}
               />
             }
-            description="Plan appointments alongside dates from your account-wide Record Library."
             navigation={
               <ModuleToolbar
                 label="Calendar navigation"

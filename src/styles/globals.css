@@ -7613,3 +7613,299 @@ body:has(.appearance-dialog[open]) {
 .record-modal.record-association-modal {
   width: min(44rem, calc(100% - 2rem));
 }
+/* Concept D. Retain the user-selected dark palette. */
+html:not([data-theme="dark"]) .academic-shell {
+  --background: #faf9f6;
+  --foreground: #172e43;
+  --muted: #576875;
+  --primary: #793c34;
+  --primary-hover: #602d27;
+  --border: #dcdedc;
+  --secondary-surface: #faf9f6;
+  --navigation-active: #eeeae4;
+  --control-hover-surface: #efede9;
+  --input-border: #88949b;
+  --secondary-border: #adb5b9;
+  --hover-border: #773d36;
+}
+.academic-shell {
+  --campus-navy: #142c41;
+  --campus-gold: #efd7ab;
+  --campus-text: #f8f5ed;
+  --card-shadow: none;
+  --card-hover-shadow: none;
+  --card-hover-lift: 0px;
+  --radius: 4px;
+}
+.academic-shell :is(.workspace-sidebar, .workspace-drawer) {
+  --sidebar-surface: var(--campus-navy);
+  --sidebar-border: #354b5f;
+  --navigation-active: #29445b;
+  background: var(--campus-navy);
+  color: var(--campus-text);
+}
+.academic-shell
+  :is(.workspace-sidebar, .workspace-drawer)
+  :is(
+    .workspace-brand,
+    .workspace-nav-item,
+    .academic-workspace-trigger,
+    .workspace-account > button,
+    .workspace-account > .button,
+    .workspace-drawer-close
+  ) {
+  background: transparent;
+  color: var(--campus-text);
+  border-color: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+.academic-shell
+  :is(.workspace-sidebar, .workspace-drawer)
+  :is(
+    .workspace-brand,
+    .workspace-nav-item,
+    .academic-workspace-trigger,
+    .workspace-account > button
+  )
+  svg {
+  color: inherit;
+}
+.academic-shell
+  :is(.workspace-sidebar, .workspace-drawer)
+  :is(
+    .workspace-nav-item[aria-current="page"],
+    .workspace-nav-item:hover,
+    .academic-workspace-trigger:hover,
+    .workspace-account > button:hover
+  ) {
+  background: #29445b;
+  color: white;
+  box-shadow: inset 3px 0 var(--campus-gold);
+}
+.academic-shell :is(.workspace-sidebar, .workspace-drawer) :focus-visible {
+  outline-color: var(--campus-gold);
+}
+.academic-shell .workspace-dropdown {
+  color: var(--foreground);
+}
+.academic-shell .button,
+.academic-shell .surface-card {
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+.academic-shell .page-header .page-header-card {
+  background: none;
+  padding: 0 0 1rem;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  box-shadow: none;
+}
+.academic-shell .page-header-eyebrow {
+  display: none;
+}
+.academic-shell .page-header-copy h1 {
+  font:
+    normal clamp(1.9rem, 3vw, 2.5rem) Georgia,
+    serif;
+}
+.academic-shell span.record-badge {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding-inline: 0;
+  color: var(--foreground);
+}
+.academic-shell .campus-heading,
+.academic-shell .campus-settings {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.campus-heading {
+  margin-bottom: 1rem;
+}
+.academic-shell .campus-settings {
+  margin-top: 0.5rem;
+  justify-content: flex-end;
+  font-size: 0.8125rem;
+}
+.campus-settings select {
+  padding: 0.4rem;
+  background: var(--background);
+  color: var(--foreground);
+  max-width: 100%;
+}
+.academic-shell .campus-cover {
+  background: var(--campus-navy);
+  color: var(--campus-text);
+  padding: clamp(1.3rem, 3vw, 2.5rem);
+  overflow-wrap: anywhere;
+}
+.academic-shell .campus-cover[data-photo="true"] {
+  background:
+    linear-gradient(
+      90deg,
+      #142c41 22%,
+      #142c41ed 35%,
+      #142c4199 65%,
+      #142c410d
+    ),
+    url("/uk-main.jpg") right 34% / 78% auto no-repeat,
+    var(--campus-navy);
+}
+.campus-cover p {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--campus-gold);
+}
+.academic-shell .campus-cover h1 {
+  font:
+    normal clamp(2rem, 3.2vw, 3rem)/1.12 Georgia,
+    serif;
+  margin: 0.5rem 0 1rem;
+  color: inherit;
+  max-width: 60%;
+}
+.academic-shell .campus-cover a {
+  color: inherit;
+  font-size: 0.9rem;
+  text-decoration: underline;
+  text-underline-offset: 0.3rem;
+  outline-color: white;
+}
+.campus-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: clamp(1rem, 3vw, 3rem);
+}
+.campus-column {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+.academic-shell .campus-column .surface-card {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  min-height: 0;
+  padding: 0;
+}
+.academic-shell .campus-column .dashboard-widget-header {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.65rem;
+  align-items: center;
+}
+.academic-shell .campus-column .dashboard-widget-header h2 {
+  font:
+    normal 1.55rem Georgia,
+    serif;
+}
+.academic-shell .campus-column .dashboard-widget-header a {
+  font-size: 0.875rem;
+  color: var(--primary);
+  background: none;
+  min-height: 2rem;
+  padding: 0.25rem 0;
+  border: 0;
+}
+.academic-shell .campus-column .dashboard-record-metrics {
+  display: flex;
+  gap: 2rem;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border);
+  padding-top: 0.8rem;
+}
+.academic-shell .campus-column .statistic-icon,
+.academic-shell .dashboard-record-metrics .statistic-support {
+  display: none;
+}
+.academic-shell .campus-column .statistic-copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+.academic-shell .campus-column .statistic-value {
+  font-size: 1.25rem;
+}
+.academic-shell .campus-column .dashboard-track-primary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.academic-shell .campus-column .dashboard-track-ring {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.academic-shell .campus-column .dashboard-track-ring > .ui-progress-ring {
+  width: 5rem;
+  height: 5rem;
+}
+.academic-shell .campus-column .dashboard-task-link {
+  grid-template-columns: minmax(0, 1fr) 7rem 1rem;
+}
+.campus-column .dashboard-task-link > .record-badge {
+  grid-row: 2;
+  justify-self: start;
+}
+.campus-column .dashboard-task-link > svg {
+  grid-column: 3;
+  grid-row: 1;
+}
+@media (max-width: 1150px) {
+  .campus-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 680px) {
+  .academic-shell .campus-cover[data-photo="true"] {
+    background:
+      linear-gradient(90deg, #142c41ed, #142c4177),
+      url("/uk-main.jpg") center / cover;
+  }
+  .academic-shell .campus-cover h1 {
+    max-width: 100%;
+  }
+  .academic-shell .campus-column .dashboard-task-link {
+    grid-template-columns: minmax(0, 1fr) 6rem 1rem;
+  }
+}
+.academic-shell .campus-column .statistic-main {
+  display: block;
+  padding-block: 0.8rem;
+}
+.academic-shell .campus-column .dashboard-track-ring,
+.academic-shell .campus-column .dashboard-track-ring .ui-progress {
+  width: 100%;
+}
+.academic-shell .campus-column .dashboard-track-ring {
+  flex-direction: column;
+  align-items: start;
+  gap: 0.25rem;
+}
+.academic-shell .campus-column .dashboard-track-ring progress::-webkit-progress-value {
+  background: var(--primary);
+}
+.academic-shell .campus-column .dashboard-track-ring progress::-moz-progress-bar {
+  background: var(--primary);
+}
+@media (min-width: 701px) {
+  .academic-shell .campus-column :is(.dashboard-recent-link, .dashboard-recent-columns) {
+    grid-template-columns: minmax(0, 1fr) minmax(5rem, 30%) 7rem;
+  }
+}
+.academic-shell .ui-working-panel .record-workspace-host label {
+  line-height: 1.55;
+}
+.academic-shell .ui-working-panel :is(input, textarea, select) {
+  border-radius: var(--radius);
+}

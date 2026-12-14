@@ -13,7 +13,6 @@ export function LibraryHeader({
     <PageHeader
       title="Record Library"
       eyebrow="Academic records"
-      description="Your teaching, research, service, and professional accomplishments—organized for the selected workspace."
       breadcrumbs={
         <PageBreadcrumbs
           items={[

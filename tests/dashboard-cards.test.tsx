@@ -22,14 +22,17 @@ describe("dashboard information architecture", () => {
       screen.getByRole("heading", { name: "Your Academic Workspace" }),
     ).toBeInTheDocument();
     expect(screen.getByText(/Welcome, Scholar/)).toBeVisible();
-    for (const [name, href] of [
-      ["Record Library", "/library"],
-      ["Requirements & Tasks", "/requirements"],
-      ["Calendar", "/calendar"],
-      ["Universal Search", "/search"],
-    ])
-      expect(screen.getByRole("link", { name })).toHaveAttribute("href", href);
-    expect(screen.getByRole("heading", { name: "Quick Access" })).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Open Record Library" }),
+    ).toHaveAttribute("href", "/library");
+    expect(screen.getByRole("link", { name: "Calendar" })).toHaveAttribute(
+      "href",
+      "/calendar",
+    );
+    expect(screen.getByRole("heading", { name: "Open Tasks" })).toBeVisible();
+    expect(
+      screen.queryByRole("heading", { name: "Quick Access" }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("heading", { name: "Workspaces" }),
     ).not.toBeInTheDocument();

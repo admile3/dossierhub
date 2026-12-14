@@ -75,7 +75,6 @@ export function DashboardTrackProgress({
           <div className="dashboard-track-ring">
             {data.progress.percent !== null && (
               <ProgressIndicator
-                circular
                 value={data.progress.percent}
                 label="Self-reported track completion"
               />

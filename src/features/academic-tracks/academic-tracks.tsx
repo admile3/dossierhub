@@ -586,7 +586,6 @@ export function AcademicTracks() {
     <PageHeader
       title="Academic Tracks"
       eyebrow="ACADEMIC TRACKS"
-      description="Define and track progress toward your academic and professional goals."
     >
       {wid && !mismatch && !invalid && (
         <button

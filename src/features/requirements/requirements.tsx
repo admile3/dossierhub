@@ -134,7 +134,6 @@ function RequirementsHeader({ action }: { action?: ReactNode } = {}) {
     <PageHeader
       title="Requirements & Tasks"
       eyebrow="Academic progress"
-      description="Plan academic objectives, manage the work, and connect supporting records."
       breadcrumbs={
         <PageBreadcrumbs
           items={[
