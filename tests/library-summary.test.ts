@@ -1,12 +1,46 @@
+import { Timestamp } from "firebase-admin/firestore";
 import { beforeEach, expect, it, vi } from "vitest";
-vi.mock("server-only", () => ({}));
+import { AccountUnavailableError } from "@/lib/data/user-profile";
+import { readLibrarySummary } from "@/lib/data/academic-records";
+import { GET } from "@/app/api/academic-records/summary/route";
+
+const first = "A".repeat(20);
+const second = "B".repeat(20);
+const collection = "users/owner/academicRecords";
+
+function record(index: number, workspaceIds = [first], ownerUid = "owner") {
+  const id = String(index).padStart(20, "0");
+  const timestamp = Timestamp.fromMillis(1700000000000);
+  return {
+    id,
+    data: () => ({
+      id,
+      ownerUid,
+      workspaceIds,
+      schemaVersion: 1,
+      workspaceAssociationRevision: 1,
+      category: "publication",
+      title: "Private publication",
+      accomplishmentDate: "2023-11-14",
+      tags: [],
+      tagEncoding: "registry-v1",
+      status: index < 82 ? "active" : "archived",
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    }),
+  };
+}
+
 const state = vi.hoisted(() => ({
   session: vi.fn(),
   profile: vi.fn(),
-  rows: [] as { path: string; ownerUid: string; status: string }[],
-  paths: [] as string[],
-  outage: false,
+  doc: vi.fn(),
+  collection: vi.fn(),
+  where: vi.fn(),
+  limit: vi.fn(),
+  get: vi.fn(),
 }));
+vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/session", () => ({ currentSession: state.session }));
 vi.mock("@/lib/data/user-profile", () => ({
   ownProfile: state.profile,
@@ -14,90 +48,129 @@ vi.mock("@/lib/data/user-profile", () => ({
 }));
 vi.mock("@/lib/firebase/admin", () => ({
   adminServices: () => ({
-    db: {
-      collection(path: string) {
-        state.paths.push(path);
-        function query(filters: [string, unknown][] = []) {
-          return {
-            where(field: string, _operation: string, value: unknown) {
-              return query([...filters, [field, value]]);
-            },
-            count() {
-              return {
-                async get() {
-                  if (state.outage) throw Error("Index unavailable");
-                  return {
-                    data: () => ({
-                      count: state.rows.filter(
-                        (row) =>
-                          row.path.startsWith(path + "/") &&
-                          filters.every(
-                            ([key, value]) =>
-                              row[key as "ownerUid" | "status"] === value,
-                          ),
-                      ).length,
-                    }),
-                  };
-                },
-              };
-            },
-          };
-        }
-        return query();
-      },
-    },
+    db: { doc: state.doc, collection: state.collection },
   }),
 }));
-import { AccountUnavailableError } from "@/lib/data/user-profile";
-import { readLibrarySummary } from "@/lib/data/academic-records";
-import { GET } from "@/app/api/academic-records/summary/route";
+
+let selected: string | null;
+let rows: ReturnType<typeof record>[];
 beforeEach(() => {
-  vi.clearAllMocks();
-  state.paths = [];
-  state.outage = false;
+  vi.resetAllMocks();
+  selected = first;
+  rows = Array.from({ length: 103 }, (_, i) => record(i));
   state.session.mockResolvedValue({ uid: "owner" });
-  state.profile.mockResolvedValue({ status: "active" });
-  state.rows = Array.from({ length: 103 }, (_, i) => ({
-    path: `users/owner/academicRecords/${i}`,
-    ownerUid: "owner",
-    status: i < 82 ? "active" : "archived",
-  }));
-  state.rows.push(
-    {
-      path: "users/other/academicRecords/foreign",
-      ownerUid: "other",
-      status: "active",
-    },
-    {
-      path: "users/owner/academicRecords/forged",
-      ownerUid: "other",
-      status: "active",
-    },
+  state.profile.mockResolvedValue({ displayName: "Owner" });
+  const workspaces = new Map<string, object>(
+    [first, second].map(
+      (id) =>
+        [
+          `users/owner/academicWorkspaces/${id}`,
+          { id, ownerUid: "owner", schemaVersion: 1, status: "active" },
+        ] as const,
+    ),
   );
+  state.doc.mockImplementation((path: string) => ({
+    async get() {
+      const data =
+        path === "users/owner/preferences/academicWorkspace"
+          ? { workspaceId: selected }
+          : workspaces.get(path);
+      return { exists: Boolean(data), data: () => data };
+    },
+  }));
+  state.collection.mockImplementation((path: string) => ({
+    where(field: string, op: string, id: string) {
+      state.where(field, op, id);
+      if (field !== "workspaceIds" || op !== "array-contains")
+        throw Error("Unexpected query");
+      return {
+        limit(size: number) {
+          state.limit(size);
+          return {
+            async get() {
+              await state.get();
+              const collections: Record<string, typeof rows> = {
+                [collection]: rows,
+                "users/other/academicRecords": [record(1, [first], "other")],
+              };
+              const docs = (collections[path] ?? []).filter((doc) =>
+                doc.data().workspaceIds.includes(id),
+              );
+              return { docs: docs.slice(0, size) };
+            },
+          };
+        },
+      };
+    },
+  }));
 });
-it("counts the complete owned collection beyond 25/100, never another user's metadata", async () => {
+it("counts all 103 owned workspace records beyond pagination and isolates users", async () => {
+  rows.push(record(103, [second]));
   expect(await readLibrarySummary()).toEqual({ total: 103, active: 82 });
-  expect(state.paths).toEqual(["users/owner/academicRecords"]);
+  expect(state.collection.mock.calls).toEqual([[collection]]);
   expect(state.profile).toHaveBeenCalledWith({ uid: "owner" });
+  expect(state.doc.mock.calls).toEqual([
+    ["users/owner/preferences/academicWorkspace"],
+    [`users/owner/academicWorkspaces/${first}`],
+  ]);
+  expect(state.where).toHaveBeenCalledWith(
+    "workspaceIds",
+    "array-contains",
+    first,
+  );
+  expect(state.limit).toHaveBeenCalledWith(201);
 });
-it("returns accurate zero for an empty account and unknown rather than zero on aggregate failures", async () => {
-  state.rows = [];
+it("counts a shared canonical record once in each selected workspace", async () => {
+  rows = [record(0, [first, second]), record(82, [first]), record(2, [second])];
+  expect(await readLibrarySummary()).toEqual({ total: 2, active: 1 });
+  selected = second;
+  expect(await readLibrarySummary()).toEqual({ total: 2, active: 2 });
+});
+it("rejects a foreign owner inside the user's collection", async () => {
+  rows.push(record(103, [first], "other"));
+  expect((await GET()).status).toBe(404);
+});
+it("returns accurate zero for an empty workspace", async () => {
+  selected = second;
   expect(await readLibrarySummary()).toEqual({ total: 0, active: 0 });
-  state.outage = true;
+  expect(state.get).toHaveBeenCalledOnce();
+});
+it("never falls back to account-wide reads without a selection", async () => {
+  selected = null;
+  expect(await readLibrarySummary()).toEqual({ total: 0, active: 0 });
+  expect(state.get).not.toHaveBeenCalled();
+});
+it("returns unknown counts on a Firestore query outage", async () => {
+  state.get.mockRejectedValueOnce(Error("Firestore unavailable"));
   expect(await readLibrarySummary()).toEqual({ total: null, active: null });
+  expect(state.get).toHaveBeenCalledOnce();
+});
+it("accepts 200 records and rejects overflow without partial counts", async () => {
+  rows = Array.from({ length: 200 }, (_, i) => record(i));
+  expect(await readLibrarySummary()).toEqual({ total: 200, active: 82 });
+  rows.push(record(200), record(201));
+  const result = await GET();
+  expect(result.status).toBe(409);
+  expect(result.headers.get("Cache-Control")).toBe("no-store");
+  expect(await result.json()).toEqual({
+    error: expect.stringContaining("bounded read limit"),
+  });
 });
 it("authenticates the summary API and does not resolve collections for unauthenticated callers", async () => {
   state.session.mockResolvedValue(null);
   const result = await GET();
   expect(result.status).toBe(401);
-  expect(state.paths).toEqual([]);
+  expect(state.collection).not.toHaveBeenCalled();
 });
-it("preserves active-account enforcement before aggregates", async () => {
+it("preserves active-account enforcement before workspace reads", async () => {
   state.profile.mockRejectedValue(new AccountUnavailableError("Inactive"));
   await expect(readLibrarySummary()).rejects.toThrow("Inactive");
-  expect(state.paths).toEqual([]);
+  expect(state.collection).not.toHaveBeenCalled();
   const response = await GET();
   expect(response.status).toBe(403);
+  expect(state.collection).not.toHaveBeenCalled();
+  expect(state.doc).not.toHaveBeenCalled();
+  expect(response.headers.get("Cache-Control")).toBe("no-store");
 });
 it("returns only counts and no-store headers", async () => {
   const result = await GET();

@@ -15,7 +15,7 @@ import { FieldValue, type DocumentSnapshot } from "firebase-admin/firestore";
 import { matchesKeyword } from "@/features/library/query";
 import { encodeRecordCursor, decodeRecordCursor } from "./record-cursor";
 import { currentSession } from "@/lib/auth/session";
-import { ownProfile } from "@/lib/data/user-profile";
+import { AccountUnavailableError, ownProfile } from "@/lib/data/user-profile";
 import { adminServices } from "@/lib/firebase/admin";
 import {
   academicRecordInputSchema,
@@ -296,7 +296,11 @@ export async function readLibrarySummary() {
       active: records.filter((r) => r.status === "active").length,
     };
   } catch (error) {
-    if (error instanceof RecordAccessError) throw error;
+    if (
+      error instanceof RecordAccessError ||
+      error instanceof AccountUnavailableError
+    )
+      throw error;
     return { total: null, active: null };
   }
 }
