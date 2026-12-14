@@ -5,6 +5,7 @@ import {
   cleanup,
   fireEvent,
   render,
+  renderHook,
   screen,
 } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
@@ -239,4 +240,73 @@ it("survives a toast's portal target detaching during a modal transition", async
       Object.defineProperty(HTMLElement.prototype, "showPopover", descriptor);
     else Reflect.deleteProperty(HTMLElement.prototype, "showPopover");
   }
+});
+
+it("issues one error per rejected creation and retains the draft for retry", async () => {
+  const fetcher = vi
+    .fn()
+    .mockResolvedValue({
+      ok: false,
+      status: 403,
+      json: async () => ({ error: "Save denied" }),
+    });
+  vi.stubGlobal("fetch", fetcher);
+  const onSaved = vi.fn();
+  const { result } = renderHook(useToast, {
+    wrapper: ({ children }) => (
+      <ToastProvider>
+        {children}
+        <RecordForm onSaved={onSaved} onCancel={vi.fn()} />
+      </ToastProvider>
+    ),
+  });
+  const error = vi.spyOn(result.current, "error");
+  const success = vi.spyOn(result.current, "success");
+  const title = screen.getByLabelText("Title (required)");
+  const date = screen.getByLabelText("Accomplishment date (required)");
+  fireEvent.change(title, { target: { value: "New paper" } });
+  fireEvent.change(date, { target: { value: "2026-10-20" } });
+  for (const attempt of [1, 2]) {
+    fireEvent.click(screen.getByRole("button", { name: "Save record" }));
+    await act(async () => {});
+    expect(error).toHaveBeenCalledTimes(attempt);
+    expect(error).toHaveBeenCalledWith("Unable to save record");
+    expect(success).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(screen.getByText("Save denied")).toBeVisible();
+    expect(screen.queryByText("Saving your record…")).not.toBeInTheDocument();
+    expect(title).toHaveValue("New paper");
+    expect(date).toHaveValue("2026-10-20");
+  }
+});
+it("keeps a lost creation response uncertain and blocks duplicate submission", async () => {
+  const fetcher = vi.fn().mockRejectedValue(Error("offline"));
+  vi.stubGlobal("fetch", fetcher);
+  render(
+    <ToastProvider>
+      <RecordForm onSaved={vi.fn()} onCancel={vi.fn()} />
+    </ToastProvider>,
+  );
+  fireEvent.change(screen.getByLabelText("Title (required)"), {
+    target: { value: "New paper" },
+  });
+  fireEvent.change(screen.getByLabelText("Accomplishment date (required)"), {
+    target: { value: "2026-10-20" },
+  });
+  const save = screen.getByRole("button", { name: "Save record" });
+  fireEvent.click(save);
+  await act(async () => {});
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "A creation response may have been lost",
+  );
+  fireEvent.click(save);
+  await act(async () => {});
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "automatic retry is blocked",
+  );
+  expect(fetcher).toHaveBeenCalledOnce();
+  expect(
+    screen.queryByRole("region", { name: /notification/ }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Title (required)")).toHaveValue("New paper");
 });

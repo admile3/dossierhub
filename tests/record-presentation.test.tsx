@@ -170,7 +170,11 @@ it("creates the record before optional evidence and prevents duplicate creation 
     throw new Error("Unexpected request");
   });
   vi.stubGlobal("fetch", fetcher);
-  render(<RecordForm onSaved={onSaved} onCancel={vi.fn()} />);
+  render(
+    <ToastProvider>
+      <RecordForm onSaved={onSaved} onCancel={vi.fn()} />
+    </ToastProvider>,
+  );
   fireEvent.change(screen.getByLabelText("Title (required)"), {
     target: { value: "New research" },
   });
@@ -184,6 +188,9 @@ it("creates the record before optional evidence and prevents duplicate creation 
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Record saved. 0 files uploaded and verified; 1 failed",
   );
+  expect(
+    screen.queryByRole("region", { name: /notification/ }),
+  ).not.toBeInTheDocument();
   expect(onSaved).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Save record" })).toBeEnabled();
   fireEvent.click(screen.getByRole("button", { name: "Save record" }));
@@ -341,4 +348,36 @@ it("keeps registered, archived and legacy labels distinct in the compact view an
   expect(screen.getByText("Details").closest("details")).not.toHaveAttribute(
     "open",
   );
+});
+
+it("retains a rejected edit and reports one error per attempt", async () => {
+  const onSaved = vi.fn();
+  const fetcher = vi
+    .fn()
+    .mockResolvedValue({
+      ...response({ error: "Edit denied" }, false),
+      status: 403,
+    });
+  vi.stubGlobal("fetch", fetcher);
+  render(
+    <ToastProvider>
+      <RecordForm record={record} onSaved={onSaved} onCancel={vi.fn()} />
+    </ToastProvider>,
+  );
+  const title = screen.getByLabelText("Title (required)");
+  fireEvent.change(title, { target: { value: "Revised research" } });
+  for (const attempt of [1, 2]) {
+    fireEvent.click(screen.getByRole("button", { name: "Save record" }));
+    expect(await screen.findByText("Edit denied")).toBeVisible();
+    expect(
+      screen.getByRole("region", { name: "error notification" }),
+    ).toHaveTextContent("Unable to save record");
+    expect(
+      screen.queryByRole("region", { name: "success notification" }),
+    ).not.toBeInTheDocument();
+    expect(title).toHaveValue("Revised research");
+    expect(fetcher).toHaveBeenCalledTimes(attempt);
+    expect(fetcher.mock.calls[attempt - 1][1].method).toBe("PUT");
+    expect(onSaved).not.toHaveBeenCalled();
+  }
 });

@@ -242,6 +242,8 @@ export function RecordForm({
         });
         const body = await response.json();
         if (!response.ok) {
+          setProgress("");
+          toast.error("Unable to save record");
           if (response.status < 500) unconfirmedCreate.current = false;
           setFields(body.fields ?? {});
           const invalid = Object.keys(body.fields ?? {})[0];
