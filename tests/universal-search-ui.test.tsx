@@ -70,6 +70,12 @@ it("loads encoded tag URLs, exposes existing deep links and restores state on UR
   expect(
     screen.getByRole("combobox", { name: "Search records or use #tag" }),
   ).toHaveValue("#Psych102");
+  expect(
+    screen.getByRole("combobox", { name: "Search records or use #tag" }),
+  ).toHaveAccessibleDescription(/Academic records only/);
+  expect(
+    screen.getByRole("list", { name: "Search results" }),
+  ).toHaveTextContent(row.context);
   expect(screen.getByLabelText("Record status")).toHaveValue("all");
   expect(fetcher.mock.calls[0][0]).toContain("q=%23Psych102");
   state.parameters = "q=older&status=archived&category=research";

@@ -1,4 +1,5 @@
 "use client";
+import { useLocalToday } from "./use-local-today";
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { useAcademicWorkspaces } from "@/features/workspaces/workspace-context";
@@ -28,43 +29,58 @@ function CampusHeader({ id, name }: { id?: string; name?: string }) {
   );
   const uk = override ?? saved;
   const [temporary, setTemporary] = useState(false);
+  const today = useLocalToday();
   return (
     <>
-      <div className="campus-cover" data-photo={uk}>
-        <p>{uk ? "University of Kentucky" : "DossierHub"}</p>
-        <h1>{name || "Your Academic Workspace"}</h1>
+      <div className="campus-heading">
+        <time dateTime={today || undefined}>
+          {today &&
+            new Date(today + "T12:00:00").toLocaleDateString("en-US", {
+              weekday: "long",
+              month: "long",
+              day: "numeric",
+              year: "numeric",
+            })}
+        </time>
+        {id && (
+          <details className="campus-settings">
+            <summary>Campus appearance</summary>
+            <label>
+              Campus theme on this device{" "}
+              <select
+                value={uk ? "uk" : "plain"}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setUK(value === "uk");
+                  try {
+                    localStorage.setItem(key, value);
+                    setUK(null);
+                    window.dispatchEvent(new Event("campus-change"));
+                    setTemporary(false);
+                  } catch {
+                    setTemporary(true);
+                  }
+                }}
+              >
+                <option value="plain">No photograph</option>
+                <option value="uk">University of Kentucky</option>
+              </select>
+            </label>
+            {temporary && (
+              <span role="status">Theme cannot be saved on this device.</span>
+            )}
+          </details>
+        )}
+      </div>
+      <div className="campus-cover" data-photo={!!uk}>
+        {uk && <p>{name}</p>}
+        <h1>
+          {uk ? "University of Kentucky" : name || "Your Academic Workspace"}
+        </h1>
         <Link href="/library" prefetch={false}>
           Open Record Library
         </Link>
       </div>
-      {id && (
-        <div className="campus-settings">
-          <label>
-            Campus theme on this device{" "}
-            <select
-              value={uk ? "uk" : "plain"}
-              onChange={(e) => {
-                const value = e.target.value;
-                setUK(value === "uk");
-                try {
-                  localStorage.setItem(key, value);
-                  setUK(null);
-                  window.dispatchEvent(new Event("campus-change"));
-                  setTemporary(false);
-                } catch {
-                  setTemporary(true);
-                }
-              }}
-            >
-              <option value="plain">No photograph</option>
-              <option value="uk">University of Kentucky</option>
-            </select>
-          </label>
-          {temporary && (
-            <span role="status">Theme cannot be saved on this device.</span>
-          )}
-        </div>
-      )}
     </>
   );
 }
@@ -79,12 +95,7 @@ export function WelcomeActions({
       id={dashboardSectionIds.welcome}
       aria-label="Welcome and quick actions"
     >
-      <div className="campus-heading">
-        <span>{displayName ? `Welcome, ${displayName}` : "Dashboard"}</span>
-        <Link href="/library?action=create" prefetch={false} className="button">
-          Add Academic Record
-        </Link>
-      </div>
+      {!selected && displayName && <span>Welcome, {displayName}</span>}
       <CampusHeader
         key={selected?.id}
         id={selected?.id}

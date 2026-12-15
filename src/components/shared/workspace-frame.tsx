@@ -33,10 +33,12 @@ export function WorkspaceFrame({
   children,
   panel,
   resizable = false,
+  defaultPanelWidth,
 }: {
   children: ReactNode;
   panel?: ReactNode;
   resizable?: boolean;
+  defaultPanelWidth?: number;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; width: number } | null>(null);
@@ -82,7 +84,7 @@ export function WorkspaceFrame({
   }, [resizable]);
   const width = Math.min(
     bounds.maximum,
-    Math.max(bounds.minimum, preferred ?? bounds.minimum),
+    Math.max(bounds.minimum, preferred ?? defaultPanelWidth ?? bounds.minimum),
   );
   const resize = (value: number) => {
     const next = Math.min(bounds.maximum, Math.max(bounds.minimum, value));

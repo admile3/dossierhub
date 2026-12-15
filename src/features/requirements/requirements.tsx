@@ -9,20 +9,14 @@ import { TaskRow } from "@/components/shared/task-row";
 import { ActionMore } from "@/components/shared/action-more";
 import { RequirementsOverview } from "./requirements-overview";
 import {
+  Fragment,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
 } from "react";
-import {
-  BookOpen,
-  CheckCircle2,
-  GraduationCap,
-  ListChecks,
-  Plus,
-  Target,
-} from "lucide-react";
+import { Plus } from "lucide-react";
 import {
   useAcademicWorkspaces,
   workspaceRequest,
@@ -61,11 +55,6 @@ import {
   SelectableRow,
   Tabs,
 } from "@/components/shared/visual";
-import {
-  StatisticCard,
-  type StatisticCardData,
-} from "@/features/dashboard/statistic-card";
-
 import { RequirementEditor } from "./requirement-editor";
 
 // Empty titles are drafts only; server parsing is always mandatory.
@@ -128,6 +117,10 @@ function Progress({ tasks }: { tasks: RequirementTask[] }) {
     />
   );
 }
+function countLabel(count: number, noun: string) {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
 function RequirementsHeader({ action }: { action?: ReactNode } = {}) {
   const context = useAcademicWorkspaces();
   return (
@@ -260,6 +253,7 @@ export function WorkspaceRequirements({
   const [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [tab, setTab] = useState("Overview"),
     [search, setSearch] = useState(""),
     [status, setStatus] = useState("all"),
@@ -631,6 +625,25 @@ export function WorkspaceRequirements({
           text.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
         )),
   );
+  const filterCount = [
+    status !== "all",
+    priority !== "all",
+    area !== "all",
+    archive !== "active",
+  ].filter(Boolean).length;
+  const agenda =
+    tab === "Tasks"
+      ? visible
+          .flatMap((item) => item.tasks.map((task) => ({ item, task })))
+          .sort(
+            (a, b) =>
+              Number(a.task.status === "complete") -
+                Number(b.task.status === "complete") ||
+              (a.task.dueDate || "9999-99-99").localeCompare(
+                b.task.dueDate || "9999-99-99",
+              ),
+          )
+      : [];
   const closeDetail = () => {
     if (operation.current) return;
     restorePanelFocus.current = true;
@@ -1070,72 +1083,49 @@ export function WorkspaceRequirements({
               onChange={setTab}
               panelId="requirements-view"
             />
-            {tab === "Overview" && (
-              <div className="requirements-v2-summary">
-                {(
-                  [
+            {tab === "Overview" && !loading && !error && (
+              <dl className="plan-totals">
+                <div>
+                  <dt>Requirements fulfilled</dt>
+                  <dd>
+                    {fulfilled} <small>of {active.length}</small>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Tasks complete</dt>
+                  <dd>
+                    {progress.complete} <small>of {progress.total}</small>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Open targets</dt>
+                  <dd>
                     {
-                      id: "requirements-fulfilled",
-                      title: "Requirements fulfilled",
-                      icon: Target,
-                      value: fulfilled,
-                      supportingText: `of ${active.length} active requirements`,
-                      completionPercentage: active.length
-                        ? Math.round((fulfilled / active.length) * 100)
-                        : 0,
-                      progressLabel: "Requirement fulfillment",
-                      progressPresentation: "circular",
-                    },
-                    {
-                      id: "requirements-count",
-                      title: "Total requirements",
-                      icon: ListChecks,
-                      value: active.length,
-                      supportingText: "Active requirements",
-                    },
-                    {
-                      id: "requirements-tasks",
-                      title: "Tasks complete",
-                      icon: CheckCircle2,
-                      value: progress.complete,
-                      supportingText: `of ${progress.total} tasks`,
-                      completionPercentage: progress.percent,
-                      progressLabel: "Task completion",
-                    },
-                    {
-                      id: "requirements-links",
-                      title: "Record links",
-                      icon: BookOpen,
-                      value: active.reduce(
-                        (count, item) => count + item.relatedRecords.length,
-                        0,
-                      ),
-                      supportingText: `${active.filter((item) => item.targetDate && item.status !== "fulfilled").length} open requirements with targets`,
-                    },
-                  ] satisfies Omit<StatisticCardData, "unavailableReason">[]
-                ).map((data) => (
-                  <StatisticCard
-                    key={data.id}
-                    data={{
-                      ...data,
-                      dataState: loading
-                        ? "loading"
-                        : error
-                          ? "unavailable"
-                          : "ready",
-                      unavailableReason:
-                        "Reload requirements to refresh summaries.",
-                    }}
-                  />
-                ))}
-              </div>
+                      active.filter(
+                        (item) =>
+                          item.targetDate && item.status !== "fulfilled",
+                      ).length
+                    }
+                  </dd>
+                </div>
+                <div>
+                  <dt>Record links</dt>
+                  <dd>
+                    {active.reduce(
+                      (n, item) => n + item.relatedRecords.length,
+                      0,
+                    )}
+                  </dd>
+                </div>
+              </dl>
             )}
-            <p className="muted-text text-sm" role="status">
-              {incomplete
-                ? "Summaries and filters cover loaded requirements only. Load remaining requirements for a complete workspace view."
-                : "All workspace requirements loaded."}{" "}
-              Task completion and requirement fulfillment are independent.
-            </p>
+            {incomplete && (
+              <p className="muted-text text-sm" role="status">
+                {loading
+                  ? "Loading requirements…"
+                  : "Summaries and filters cover loaded requirements only. Load remaining requirements for a complete workspace view."}
+              </p>
+            )}
             {error && !panel && (
               <div role="alert" className="auth-error">
                 {error}{" "}
@@ -1173,12 +1163,22 @@ export function WorkspaceRequirements({
                   <DirectoryToolbar
                     label="Requirement search and filters"
                     search={
-                      <SearchField
-                        label="Search requirements and tasks"
-                        value={search}
-                        onChange={setSearch}
-                        placeholder="Search requirements and tasks…"
-                      />
+                      <div className="plan-search">
+                        <SearchField
+                          label="Search requirements and tasks"
+                          value={search}
+                          onChange={setSearch}
+                          placeholder="Search requirements and tasks…"
+                        />
+                        <button
+                          type="button"
+                          className="button button-secondary"
+                          aria-expanded={filtersOpen}
+                          onClick={() => setFiltersOpen((open) => !open)}
+                        >
+                          Filters{filterCount ? ` (${filterCount})` : ""}
+                        </button>
+                      </div>
                     }
                     filters={
                       <>
@@ -1247,89 +1247,107 @@ export function WorkspaceRequirements({
                     className="ui-stack"
                   >
                     {tab === "Tasks" ? (
-                      <div className="surface-card ui-stack">
-                        <h2>Tasks</h2>
-                        {visible.flatMap((item) =>
-                          item.tasks.map((task) => (
-                            <TaskRow
-                              key={`${item.id}-${task.id}`}
-                              title={task.title}
-                              priority={
-                                <Badge
-                                  tone={
-                                    task.priority === "high"
-                                      ? "danger"
-                                      : "neutral"
-                                  }
-                                >
-                                  <span
-                                    className={
-                                      task.priority === "low"
-                                        ? "muted-text"
-                                        : undefined
+                      <div className="plan-agenda">
+                        {agenda.map(({ item, task }, index) => {
+                          const complete = task.status === "complete";
+                          const first =
+                            !index ||
+                            complete !==
+                              (agenda[index - 1].task.status === "complete");
+                          return (
+                            <Fragment key={`${item.id}-${task.id}`}>
+                              {first && (
+                                <h2>
+                                  {complete ? "Completed tasks" : "Open tasks"}
+                                </h2>
+                              )}
+                              <TaskRow
+                                title={task.title}
+                                priority={
+                                  <Badge
+                                    tone={
+                                      task.priority === "high"
+                                        ? "danger"
+                                        : "neutral"
                                     }
                                   >
-                                    {priorities[task.priority]} priority
-                                  </span>
-                                </Badge>
-                              }
-                              metadata={`${item.title}${task.dueDate ? ` · Due ${readableDate(task.dueDate)}` : ""}`}
-                              complete={task.status === "complete"}
-                              disabled={busy}
-                              onOpen={() =>
-                                directoryTask(item.id, task.id, "edit")
-                              }
-                              onToggle={
-                                item.archived
-                                  ? undefined
-                                  : () =>
-                                      directoryTask(item.id, task.id, "toggle")
-                              }
-                              actions={
-                                !item.archived && (
-                                  <ActionMore title={task.title}>
-                                    <button
-                                      className="button button-secondary"
-                                      disabled={busy}
-                                      onClick={() =>
-                                        directoryTask(item.id, task.id, "edit")
+                                    <span
+                                      className={
+                                        task.priority === "low"
+                                          ? "muted-text"
+                                          : undefined
                                       }
                                     >
-                                      Edit task
-                                    </button>
-                                    <button
-                                      className="button button-secondary"
-                                      disabled={busy}
-                                      onClick={() =>
+                                      {priorities[task.priority]} priority
+                                    </span>
+                                  </Badge>
+                                }
+                                metadata={`${item.title}${task.dueDate ? ` · Due ${readableDate(task.dueDate)}` : ""}`}
+                                complete={task.status === "complete"}
+                                disabled={busy}
+                                onOpen={() =>
+                                  directoryTask(item.id, task.id, "edit")
+                                }
+                                onToggle={
+                                  item.archived
+                                    ? undefined
+                                    : () =>
                                         directoryTask(
                                           item.id,
                                           task.id,
-                                          "delete",
+                                          "toggle",
                                         )
-                                      }
-                                    >
-                                      Delete
-                                    </button>
-                                  </ActionMore>
-                                )
-                              }
-                              status={
-                                <Badge
-                                  tone={
-                                    task.status === "complete"
-                                      ? "success"
-                                      : task.status === "in_progress"
-                                        ? "info"
-                                        : "neutral"
-                                  }
-                                >
-                                  {taskStatuses[task.status]}
-                                </Badge>
-                              }
-                            />
-                          )),
-                        )}
-                        {!visible.some((item) => item.tasks.length) && (
+                                }
+                                actions={
+                                  !item.archived && (
+                                    <ActionMore title={task.title}>
+                                      <button
+                                        className="button button-secondary"
+                                        disabled={busy}
+                                        onClick={() =>
+                                          directoryTask(
+                                            item.id,
+                                            task.id,
+                                            "edit",
+                                          )
+                                        }
+                                      >
+                                        Edit task
+                                      </button>
+                                      <button
+                                        className="button button-secondary"
+                                        disabled={busy}
+                                        onClick={() =>
+                                          directoryTask(
+                                            item.id,
+                                            task.id,
+                                            "delete",
+                                          )
+                                        }
+                                      >
+                                        Delete
+                                      </button>
+                                    </ActionMore>
+                                  )
+                                }
+                                status={
+                                  <Badge
+                                    tone={
+                                      task.status === "complete"
+                                        ? "success"
+                                        : task.status === "in_progress"
+                                          ? "info"
+                                          : "neutral"
+                                    }
+                                  >
+                                    {taskStatuses[task.status]}
+                                  </Badge>
+                                }
+                              />
+                            </Fragment>
+                          );
+                        })}
+                        {!agenda.length && (
                           <p className="muted-text">
                             No tasks in the matching loaded requirements.
                           </p>
@@ -1361,8 +1379,14 @@ export function WorkspaceRequirements({
                               <ExpandableGroup
                                 key={name}
                                 title={name}
-                                icon={<GraduationCap size={22} />}
-                                description={`${items.length} requirements · ${items.reduce((sum, item) => sum + item.tasks.length, 0)} tasks · ${items.filter((item) => item.status === "fulfilled").length} fulfilled`}
+
+                                description={`${countLabel(items.length, "requirement")} · ${countLabel(
+                                  items.reduce(
+                                    (sum, item) => sum + item.tasks.length,
+                                    0,
+                                  ),
+                                  "task",
+                                )} · ${items.filter((item) => item.status === "fulfilled").length} fulfilled`}
                                 summaryContent={
                                   <Progress
                                     tasks={items.flatMap((item) => item.tasks)}
@@ -1374,7 +1398,7 @@ export function WorkspaceRequirements({
                                     <li key={item.id}>
                                       <SelectableRow
                                         title={item.title}
-                                        description={`${item.tasks.length} tasks · ${item.relatedRecords.length} linked records · ${priorities[item.priority]} priority`}
+                                        description={`${item.targetDate ? "Target " + readableDate(item.targetDate) + " · " : ""}${countLabel(item.tasks.length, "task")} · ${countLabel(item.relatedRecords.length, "linked record")} · ${priorities[item.priority]} priority`}
                                         selected={selected?.id === item.id}
                                         disabled={busy}
                                         onSelect={() => void open(item.id)}

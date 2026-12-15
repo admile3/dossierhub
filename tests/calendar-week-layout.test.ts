@@ -160,3 +160,12 @@ it("keeps single-day events in one cell and compacts previously hidden spans whe
     weeks[2].segments.find((item) => item.entry.eventId === "single"),
   ).toMatchObject({ start: 4, end: 4, lane: 0 });
 });
+
+it("gives earlier appointments the first lane regardless of title", () => {
+  const date = "2026-10-21";
+  const segments = layout([
+    { ...span("a", date, date, "Afternoon")[0], startTime: "14:00" },
+    { ...span("b", date, date, "Morning")[0], startTime: "09:00" },
+  ]).flatMap((week) => week.segments);
+  expect(segments.find((s) => s.lane === 0)?.entry.title).toBe("Morning");
+});

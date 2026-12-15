@@ -18,8 +18,9 @@ export default async function WorkspaceLayout({
   children: React.ReactNode;
 }) {
   const identity = await requireSession();
+  let profile;
   try {
-    await ownProfile(identity);
+    profile = await ownProfile(identity);
   } catch (error) {
     if (!(error instanceof AccountUnavailableError)) throw error;
     return (
@@ -39,7 +40,7 @@ export default async function WorkspaceLayout({
     <>
       <script dangerouslySetInnerHTML={{ __html: appearanceBootstrapScript }} />
       <AcademicWorkspaceProvider>
-        <AuthenticatedShell>
+        <AuthenticatedShell displayName={profile.displayName}>
           <WorkspaceContent serverScope={scope}>{children}</WorkspaceContent>
         </AuthenticatedShell>
       </AcademicWorkspaceProvider>

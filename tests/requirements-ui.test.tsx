@@ -1334,3 +1334,37 @@ it("saves a linked task before completing a pending browser navigation", async (
     fetcher.mock.calls.filter(([, options]) => options?.method === "PATCH"),
   ).toHaveLength(1);
 });
+
+it("orders open tasks by deadline before undated and completed work", async () => {
+  const base = item.tasks[0];
+  item.tasks.push(
+    {
+      ...base,
+      id: "U".repeat(20),
+      title: "Undated",
+      status: "not_started",
+      dueDate: "",
+    },
+    {
+      ...base,
+      id: "V".repeat(20),
+      title: "Later",
+      status: "in_progress",
+      dueDate: "2027-05-02",
+    },
+    {
+      ...base,
+      id: "X".repeat(20),
+      title: "Earlier",
+      status: "in_progress",
+      dueDate: "2027-05-01",
+    },
+  );
+  render(<WorkspaceRequirements workspaceId={wid} workspaceType="tenure" />);
+  await screen.findByRole("heading", { name: "Progress by academic area" });
+  fireEvent.click(screen.getByRole("tab", { name: "Tasks" }));
+  const list = screen.getByRole("region", { name: "Workspace requirements" });
+  expect(list).toHaveTextContent(
+    /Open tasks.*Earlier.*Later.*Undated.*Completed tasks.*Draft article/,
+  );
+});

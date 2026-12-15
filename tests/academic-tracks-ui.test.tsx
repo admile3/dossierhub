@@ -757,6 +757,10 @@ it("keeps overview and selected detail together, highlights selection and rememb
       .getByRole("button", { name: /PhD Plan My academic goals/ })
       .closest("tr"),
   ).toHaveClass("is-selected");
+  fireEvent.click(screen.getByRole("button", { name: "Track history" }));
+  expect(
+    screen.getByRole("heading", { name: "Workspace Track & History" }),
+  ).toHaveFocus();
   fireEvent.click(screen.getByRole("button", { name: "Collapse Track List" }));
   expect(
     screen.getByRole("button", { name: "Expand Track List" }),
@@ -928,4 +932,21 @@ it("makes legacy conflicts explicit while preserving all tracks for review", asy
   expect(screen.getByRole("button", { name: "Create Track" })).toBeDisabled();
   expect(tracks.size).toBe(2);
   expect(patchCalls()).toHaveLength(0);
+});
+
+it("opens the next unfinished milestone and excludes archived work", async () => {
+  const track = tracks.get(tid)!;
+  track.milestones[0].completionStatus = "completed";
+  track.milestones[1].archived = true;
+  render(<AcademicTracks />);
+  await openTrack();
+  const title = track.milestones[2].title;
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: `Edit next milestone: ${title}`,
+    }),
+  );
+  expect(
+    await screen.findByRole("complementary", { name: title }),
+  ).toBeVisible();
 });

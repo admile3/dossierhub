@@ -6,14 +6,14 @@ import {
 } from "@/components/shared/page-header";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, Eye, Hash, BookOpen } from "lucide-react";
+import { Search, Eye, Hash } from "lucide-react";
 import { recordCategories } from "@/schemas/record";
 import {
   RecordCategoryBadge,
   RecordStatusBadge,
 } from "@/features/library/record-detail";
 import { tagSearchToken, type SearchPage } from "@/schemas/search";
-import { PanelEmptyState } from "@/components/shared/panel-section";
+
 import type { GlobalTag } from "@/schemas/tag";
 import { Library, type RecordPreviewHandle } from "@/features/library/library";
 
@@ -155,12 +155,25 @@ function SearchPanel({ parameters }: { parameters: string }) {
     if (activeId)
       document.getElementById(activeId)?.scrollIntoView?.({ block: "nearest" });
   }, [activeId]);
+  const guidance = (
+    <div className="search-guidance">
+      <p id={`${id}-help`} className="sr-only">
+        Use a text phrase or exact #tag name. Multiple tags narrow results
+        together.
+      </p>
+      <p id={`${id}-scope`} className="muted-text text-sm">
+        Academic records only. Requirements, tasks, calendar events, and
+        attachment names or contents are not currently searchable.
+      </p>
+    </div>
+  );
+  const term = initial.get("q")?.trim();
   return (
     <div className="universal-search ui-stack">
       <PageHeader
         title="Universal Search"
         eyebrow="Academic discovery"
-        description="Search your account-wide academic records by text and registered tags."
+
         breadcrumbs={
           <PageBreadcrumbs
             items={[
@@ -171,7 +184,7 @@ function SearchPanel({ parameters }: { parameters: string }) {
         }
       />
       <form
-        className="surface-card search-query-panel"
+        className="search-query-panel"
         aria-label="Universal search"
         onSubmit={(event) => {
           event.preventDefault();
@@ -185,7 +198,10 @@ function SearchPanel({ parameters }: { parameters: string }) {
               setSuggestOpen(false);
           }}
         >
-          <label htmlFor={id}>Search records or use #tag</label>
+          <label htmlFor={id} className="sr-only">
+            Search records or use #tag
+          </label>
+          <p className="catalog-scope">Account-wide record search</p>
           <div className="search-input-row">
             <input
               ref={input}
@@ -199,7 +215,7 @@ function SearchPanel({ parameters }: { parameters: string }) {
               value={q}
               maxLength={300}
               autoComplete="off"
-              placeholder="Title, contributor, venue, or #tag…"
+              placeholder="Title, contributor, venue or #tag…"
               onChange={(event) => {
                 setQ(event.target.value);
                 setSuggestions([]);
@@ -310,7 +326,7 @@ function SearchPanel({ parameters }: { parameters: string }) {
           </div>
           {(q || category || status !== "active") && (
             <button
-              className="button button-secondary search-reset"
+              className="text-link search-reset"
               type="button"
               disabled={loading}
               onClick={() => {
@@ -325,16 +341,7 @@ function SearchPanel({ parameters }: { parameters: string }) {
             </button>
           )}
         </ModuleToolbar>
-        <div className="search-guidance">
-          <p id={`${id}-help`} className="muted-text text-sm">
-            Use a text phrase or exact #tag name. Multiple tags narrow results
-            together.
-          </p>
-          <p id={`${id}-scope`} className="muted-text text-sm">
-            Academic records only. Requirements, tasks, calendar events, and
-            attachment names or contents are not currently searchable.
-          </p>
-        </div>
+        {!term && guidance}
       </form>
       <section
         className="search-results"
@@ -342,7 +349,13 @@ function SearchPanel({ parameters }: { parameters: string }) {
         aria-busy={loading}
       >
         <h2 id="search-results-heading">
-          {initial.get("q")?.trim() ? "Search results" : "Ready to search"}
+          {term ? (
+            <>
+              Results for <em>“{term}”</em>
+            </>
+          ) : (
+            "Find an academic record"
+          )}
         </h2>
         <p role="status" aria-live="polite" className="muted-text text-sm">
           {loading
@@ -382,11 +395,27 @@ function SearchPanel({ parameters }: { parameters: string }) {
               not resolve as registered tags.
             </p>
           </div>
-        ) : !initial.get("q")?.trim() ? (
-          <PanelEmptyState
-            title="Find an academic record"
-            description="Search existing academic records by a phrase or registered tag."
-          />
+        ) : !term ? (
+          <dl className="catalog-examples">
+            <div>
+              <dt>By phrase</dt>
+              <dd>teaching philosophy</dd>
+              <dd>Enter words from a title, contributor or venue.</dd>
+            </div>
+            <div>
+              <dt>By registered tag</dt>
+              <dd>#Teaching</dd>
+              <dd>
+                Type # and choose a suggestion. Use quotes for names with
+                spaces.
+              </dd>
+            </div>
+            <div>
+              <dt>By phrase and tag</dt>
+              <dd>syllabus #Teaching</dd>
+              <dd>Combine a phrase with your tags. Every tag must match.</dd>
+            </div>
+          </dl>
         ) : (
           !loading &&
           !error &&
@@ -407,95 +436,65 @@ function SearchPanel({ parameters }: { parameters: string }) {
           )
         )}
         {!!count && (
-          <div className="surface-card search-directory">
-            <table className="record-directory-table search-directory-table">
-              <caption className="sr-only">Search results</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Record</th>
-                  <th scope="col">Category</th>
-                  <th scope="col">Tags</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pages
-                  .flatMap((page) => page.results)
-                  .map((result) => (
-                    <tr
-                      key={`${result.type}-${result.id}`}
-                      className="search-directory-row"
-                    >
-                      <th scope="row" className="search-record-cell">
-                        <div className="search-result-identity">
-                          <BookOpen size={18} aria-hidden="true" />
-                          <a
-                            className="library-record-title"
-                            href={result.href}
-                            onClick={(event) => {
-                              if (
-                                event.button !== 0 ||
-                                event.metaKey ||
-                                event.ctrlKey ||
-                                event.shiftKey ||
-                                event.altKey
-                              )
-                                return;
-                              event.preventDefault();
-                              preview.current?.open(result.id);
-                            }}
-                          >
-                            {result.title}
-                          </a>
-                        </div>
-                        {result.context && (
-                          <p className="muted-text text-sm">{result.context}</p>
-                        )}
-                      </th>
-                      <td data-label="Category">
-                        <RecordCategoryBadge category={result.category} />
-                      </td>
-                      <td data-label="Tags">
-                        {result.tags.length ? (
-                          <ul
-                            className="record-chips"
-                            aria-label="Registered tags"
-                          >
-                            {result.tags.map((tag) => (
-                              <li key={tag.id}>
-                                {tag.name}
-                                {tag.status === "archived" ? " (archived)" : ""}
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <span className="muted-text text-sm">
-                            None assigned
-                          </span>
-                        )}
-                      </td>
-                      <td data-label="Status">
-                        <RecordStatusBadge status={result.status} />
-                      </td>
-                      <td data-label="Action">
-                        <button
-                          className="button button-secondary directory-icon-button"
-                          aria-label={`View ${result.title}`}
-                          title={`View ${result.title}`}
-                          onClick={(event) => {
-                            event.currentTarget.focus({ preventScroll: true });
-                            preview.current?.open(result.id);
-                          }}
-                        >
-                          <Eye size={18} aria-hidden="true" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className="catalog-results" aria-label="Search results">
+            {pages
+              .flatMap((page) => page.results)
+              .map((result) => (
+                <li key={`${result.type}-${result.id}`}>
+                  <div>
+                    <div className="catalog-meta">
+                      <RecordCategoryBadge category={result.category} />
+                      <RecordStatusBadge status={result.status} />
+                    </div>
+                    <h3>
+                      {" "}
+                      <a
+                        href={result.href}
+                        onClick={(event) => {
+                          if (
+                            event.button !== 0 ||
+                            event.metaKey ||
+                            event.ctrlKey ||
+                            event.shiftKey ||
+                            event.altKey
+                          )
+                            return;
+                          event.preventDefault();
+                          preview.current?.open(result.id);
+                        }}
+                      >
+                        {result.title}
+                      </a>
+                    </h3>
+                    {result.context && (
+                      <p className="muted-text text-sm">{result.context}</p>
+                    )}
+                  </div>
+                  {!!result.tags.length && (
+                    <ul className="catalog-tags" aria-label="Registered tags">
+                      {result.tags.map((tag) => (
+                        <li key={tag.id}>
+                          #{tag.name}
+                          {tag.status === "archived" ? " (archived)" : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <button
+                    className="catalog-preview"
+                    aria-label={`View ${result.title}`}
+                    title={`View ${result.title}`}
+                    onClick={(event) => {
+                      event.currentTarget.focus({ preventScroll: true });
+                      preview.current?.open(result.id);
+                    }}
+                  >
+                    <Eye size={18} aria-hidden="true" />
+                    <span>View</span>
+                  </button>
+                </li>
+              ))}
+          </ul>
         )}
         <div className="search-result-footer">
           {!!pages.length && !latest?.unresolvedTags.length && !error && (
@@ -521,6 +520,7 @@ function SearchPanel({ parameters }: { parameters: string }) {
           )}
         </div>
       </section>
+      {term && guidance}
       <Library
         initialPage={{ records: [], nextCursor: null }}
         previewOnly

@@ -52,7 +52,9 @@ export function AppearanceControl({
       <dialog
         ref={panel}
         id={id}
-        className="appearance-dialog"
+        className={
+          settings ? "appearance-dialog settings-dialog" : "appearance-dialog"
+        }
         aria-labelledby={`${id}-title`}
         onKeyDown={keepDialogFocus}
       >
@@ -69,7 +71,7 @@ export function AppearanceControl({
             <X aria-hidden="true" size={20} />
           </button>
         </header>
-        <fieldset className="appearance-options">
+        <fieldset className="appearance-options theme-options">
           <legend>Color theme</legend>
           {colorThemes.map((theme) => (
             <label key={theme} className="appearance-option">
@@ -80,6 +82,17 @@ export function AppearanceControl({
                 checked={preferences.theme === theme}
                 onChange={() => update({ theme })}
               />
+              {settings && (
+                <span
+                  className="theme-sample"
+                  data-sample={theme}
+                  aria-hidden="true"
+                >
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              )}
               <span>{theme[0].toUpperCase() + theme.slice(1)}</span>
             </label>
           ))}
@@ -87,7 +100,7 @@ export function AppearanceControl({
         <p className="muted-text text-sm">
           System follows your device’s light or dark appearance.
         </p>
-        <fieldset className="appearance-options">
+        <fieldset className="appearance-options density-options">
           <legend>Display density</legend>
           {displayDensities.map((density) => (
             <label key={density} className="appearance-option">
@@ -98,6 +111,17 @@ export function AppearanceControl({
                 checked={preferences.density === density}
                 onChange={() => update({ density })}
               />
+              {settings && (
+                <span
+                  className="density-sample"
+                  data-sample={density}
+                  aria-hidden="true"
+                >
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              )}
               <span>{density[0].toUpperCase() + density.slice(1)}</span>
             </label>
           ))}

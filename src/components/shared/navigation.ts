@@ -16,14 +16,13 @@ export const destinations = [
     label: "Dashboard",
     icon: LayoutDashboard,
   },
-  { id: "search", href: "/search", label: "Search", icon: Search },
-  { id: "calendar", href: "/calendar", label: "Calendar", icon: CalendarDays },
   {
     id: "requirements",
     href: "/requirements",
     label: "Requirements & Tasks",
     icon: ListTodo,
   },
+  { id: "calendar", href: "/calendar", label: "Calendar", icon: CalendarDays },
   {
     id: "library",
     href: "/library",
@@ -40,6 +39,7 @@ export const destinations = [
     label: "Academic Tracks",
     icon: Target,
   },
+  { id: "search", href: "/search", label: "Search", icon: Search },
   {
     id: "academic-workspaces",
     href: "/academic-workspaces",

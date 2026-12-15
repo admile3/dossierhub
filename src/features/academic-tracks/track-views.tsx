@@ -225,6 +225,12 @@ export function TrackDetail({
     (group) =>
       group.id !== null || track.milestones.some((m) => m.phaseId === null),
   );
+  const next =
+    !track.archived &&
+    track.milestones.find(
+      (milestone) =>
+        !milestone.archived && milestone.completionStatus !== "completed",
+    );
   return (
     <>
       <div className="track-detail-identity surface-card">
@@ -263,30 +269,53 @@ export function TrackDetail({
         className="surface-card track-progress-summary"
         aria-label="Track progress summary"
       >
-        {progress.percent === null ? (
-          <Target size={44} aria-hidden="true" />
-        ) : (
-          <ProgressIndicator
-            circular
-            value={progress.percent}
-            label="Self-reported track completion"
-          />
-        )}
         <div className="track-progress-copy">
-          <strong className="muted-text text-sm">
-            Track Progress (Self-Reported)
-          </strong>
+          <strong className="muted-text text-sm">Self-reported progress</strong>
           <p className="track-progress-count">
             {progress.total
               ? `${progress.complete} of ${progress.total} milestones completed`
               : "Add milestones to calculate progress."}
           </p>
+          {progress.percent !== null && (
+            <div
+              className="track-steps"
+              role="progressbar"
+              aria-label="Self-reported track completion"
+              aria-valuenow={progress.percent}
+            >
+              <span aria-hidden="true">
+                {Array.from({ length: progress.total }, (_, i) => (
+                  <i key={i} data-complete={i < progress.complete} />
+                ))}
+              </span>
+              {progress.percent}%
+            </div>
+          )}
           {track.archived && (
             <p className="muted-text text-sm">
               Archived: historical progress, not an active progress item.
             </p>
           )}
         </div>
+        {next && (
+          <div className="track-next">
+            <span className="muted-text text-sm">
+              Next incomplete milestone
+            </span>
+            <button
+              type="button"
+              className="text-link"
+              disabled={busy}
+              aria-label={`Edit next milestone: ${next.title}`}
+              onClick={() => onMilestone(next.id)}
+            >
+              {next.title}
+            </button>
+            {next.targetDate && (
+              <small>Target {readableDate(next.targetDate)}</small>
+            )}
+          </div>
+        )}
         <div className="track-target">
           <span className="muted-text text-sm">Target Completion</span>
           <strong>
@@ -382,11 +411,19 @@ export function TrackDetail({
                 const milestones = track.milestones.filter(
                   (m) => m.phaseId === group.id,
                 );
+                const phase = trackProgress(milestones);
                 return (
                   <ExpandableGroup
                     key={group.id ?? "ungrouped"}
                     title={group.name}
                     description={`${milestones.length} milestone${milestones.length === 1 ? "" : "s"}`}
+                    summaryContent={
+                      phase.total ? (
+                        <span className="phase-count">
+                          {phase.complete} of {phase.total} complete
+                        </span>
+                      ) : undefined
+                    }
                     initialOpen={index === 0}
                   >
                     <ul

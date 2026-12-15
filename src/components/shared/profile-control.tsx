@@ -1,17 +1,22 @@
 "use client";
 import { useEffect, useId, useRef } from "react";
 import { UserRound, X } from "lucide-react";
+import { useAcademicWorkspaces } from "@/features/workspaces/workspace-context";
 import { SignOut } from "@/features/auth/sign-out";
 import { keepDialogFocus } from "./dialog-focus";
 
 /** Existing session actions only; no profile data is fetched or invented. */
 export function ProfileControl({
   sidebar = false,
+  displayName,
   onSampleSignOut,
 }: {
   sidebar?: boolean;
+  displayName?: string | null;
   onSampleSignOut?: () => void;
 }) {
+  const workspace = useAcademicWorkspaces();
+  const name = typeof displayName === "string" ? displayName.trim() : "";
   const panel = useRef<HTMLDialogElement>(null),
     id = useId();
   useEffect(() => {
@@ -53,22 +58,44 @@ export function ProfileControl({
             <X size={20} aria-hidden="true" />
           </button>
         </header>
-        <p className="muted-text">
-          Account actions for your signed-in session.
-        </p>
-        {onSampleSignOut ? (
-          <>
-            <p className="muted-text text-sm">
-              Local demonstration only. Your real session is unchanged.
-            </p>
-            <button type="button" className="button" onClick={onSampleSignOut}>
-              Sample sign out
-            </button>
-          </>
-        ) : (
-          <SignOut />
+        <div className="profile-identity">
+          <span aria-hidden="true">
+            {name ? Array.from(name)[0].toUpperCase() : <UserRound size={26} />}
+          </span>
+          <div>
+            <p>{onSampleSignOut ? "Preview" : "Signed in"}</p>
+            <h3>{name || "DossierHub account"}</h3>
+          </div>
+        </div>
+        {workspace && !onSampleSignOut && (
+          <dl className="profile-context">
+            <dt>Current workspace</dt>
+            <dd>
+              {workspace.loading
+                ? "Loading…"
+                : workspace.error
+                  ? "Unavailable"
+                  : (workspace.selected?.name ?? "None selected")}
+            </dd>
+          </dl>
         )}
         <footer className="appearance-panel-footer">
+          {onSampleSignOut ? (
+            <>
+              <p className="muted-text text-sm">
+                Local demonstration only. Your real session is unchanged.
+              </p>
+              <button
+                type="button"
+                className="button"
+                onClick={onSampleSignOut}
+              >
+                Sample sign out
+              </button>
+            </>
+          ) : (
+            <SignOut />
+          )}
           <button
             type="button"
             className="appearance-done"

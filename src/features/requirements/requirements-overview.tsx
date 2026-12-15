@@ -59,47 +59,74 @@ export function RequirementsOverview({
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const { deadlines, attention, areas } = overviewData(requirements, today);
   return (
-    <div className="requirements-overview ui-stack">
-      <div className="ui-grid requirements-overview-columns">
-        {[
-          {
-            title: "Upcoming requirement deadlines",
-            items: deadlines,
-            empty: "No upcoming deadlines in loaded requirements.",
-          },
-          {
-            title: "Requirements needing attention",
-            items: attention,
-            empty: "No attention items in loaded requirements.",
-          },
-        ].map((section) => (
-          <section key={section.title} className="surface-card ui-stack">
-            <h2>{section.title}</h2>
-            <p className="muted-text text-sm">
-              {section.title.startsWith("Upcoming")
-                ? "Open targets from today onward, earliest first."
-                : "Open requirements with high priority, overdue targets, or overdue incomplete tasks."}
+    <div className="plan-overview">
+      <div>
+        <section>
+          <h2>Requirements needing attention</h2>
+          {!attention.length && (
+            <p className="muted-text">
+              No attention items in loaded requirements.
             </p>
-            {section.items.length ? (
-              section.items.map((item) => (
-                <SelectableRow
-                  key={item.id}
-                  selected={selectedId === item.id}
-                  title={item.title}
-                  description={`${item.area}${item.targetDate ? ` · Target ${readableDate(item.targetDate)}` : ""}`}
-                  disabled={disabled}
-                  onSelect={() => onSelect(item.id)}
-                >
-                  <Badge tone="info">{requirementStatuses[item.status]}</Badge>
-                </SelectableRow>
-              ))
-            ) : (
-              <p className="muted-text">{section.empty}</p>
-            )}
-          </section>
-        ))}
+          )}
+          {attention.map((item) => {
+            const overdue = item.tasks.filter(
+              (task) =>
+                task.status !== "complete" &&
+                task.dueDate &&
+                task.dueDate < today,
+            ).length;
+            const reasons = [
+              item.targetDate &&
+                item.targetDate < today &&
+                "Target overdue · " + readableDate(item.targetDate),
+              overdue &&
+                `${overdue} overdue ${overdue === 1 ? "task" : "tasks"}`,
+              item.priority === "high" && "High priority",
+            ].filter(Boolean);
+            return (
+              <SelectableRow
+                key={item.id}
+                title={item.title}
+                description={reasons.join(" · ")}
+                selected={selectedId === item.id}
+                disabled={disabled}
+                onSelect={() => onSelect(item.id)}
+              >
+                <Badge tone="info">{item.area}</Badge>
+              </SelectableRow>
+            );
+          })}
+        </section>
+        <section>
+          <h2>Upcoming requirement deadlines</h2>
+          {!deadlines.length && (
+            <p className="muted-text">
+              No upcoming deadlines in loaded requirements.
+            </p>
+          )}
+          {deadlines.map((item) => (
+            <div className="plan-deadline" key={item.id}>
+              <time
+                dateTime={item.targetDate}
+                aria-label={readableDate(item.targetDate)}
+              >
+                {readableDate(item.targetDate).slice(0, 3)}
+                <strong>{Number(item.targetDate.slice(-2))}</strong>
+              </time>
+              <SelectableRow
+                title={item.title}
+                description={`${item.area} · ${item.targetDate.slice(0, 4)}`}
+                selected={selectedId === item.id}
+                disabled={disabled}
+                onSelect={() => onSelect(item.id)}
+              >
+                <Badge tone="info">{requirementStatuses[item.status]}</Badge>
+              </SelectableRow>
+            </div>
+          ))}
+        </section>
       </div>
-      <section className="surface-card ui-stack">
+      <section className="plan-areas">
         <h2>Progress by academic area</h2>
         {!areas.length && (
           <p className="muted-text">
@@ -107,19 +134,24 @@ export function RequirementsOverview({
           </p>
         )}
         {areas.map((area) => (
-          <div key={area.area} className="ui-stack">
+          <div key={area.area}>
             <strong>{area.area}</strong>
-            <p className="muted-text text-sm">
-              {area.fulfilled} of {area.total} requirements fulfilled ·{" "}
-              {area.tasks.complete} of {area.tasks.total} tasks complete
-            </p>
             <ProgressIndicator
               label={`${area.area} requirement fulfillment`}
               value={Math.round((area.fulfilled / area.total) * 100)}
               tone="success"
             />
+            <p className="muted-text text-sm">
+              {area.fulfilled} of {area.total} fulfilled · {area.tasks.complete}{" "}
+              of {area.tasks.total} tasks complete
+            </p>
           </div>
         ))}
+        {!!areas.length && (
+          <p className="muted-text text-sm">
+            Mark each requirement fulfilled separately from its tasks.
+          </p>
+        )}
       </section>
     </div>
   );

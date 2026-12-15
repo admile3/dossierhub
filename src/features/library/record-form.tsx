@@ -73,6 +73,7 @@ export function RecordForm({
   const toast = useToast();
   const formId = useId();
   const tagSection = useRef<HTMLDivElement>(null);
+  const focusTitle = useRef(false);
   const focusTagPicker = useRef(false);
   const [editing, setEditing] = useState(!readOnly);
   const [sectionChoice, setSectionChoice] = useState({
@@ -320,6 +321,13 @@ export function RecordForm({
   );
 
   useLayoutEffect(() => {
+    if (editing && focusTitle.current) {
+      focusTitle.current = false;
+      document
+        .getElementById(formId)
+        ?.querySelector<HTMLInputElement>("#record-title")
+        ?.focus();
+    }
     if (editing && focusTagPicker.current) {
       focusTagPicker.current = false;
       tagSection.current
@@ -422,7 +430,30 @@ export function RecordForm({
   );
   const body = (
     <>
-      {record && <RecordBadges record={record} />}
+      {record && !editing && (
+        <div className="record-reading-tools">
+          <RecordBadges record={record} />
+          {section === "details" && (
+            <button
+              type="button"
+              className="button"
+              disabled={lifecycle.busy}
+              onClick={() => {
+                focusTitle.current = true;
+                setEditing(true);
+              }}
+            >
+              Edit record
+            </button>
+          )}
+        </div>
+      )}
+      {(record?.workspaceIds?.length ?? 0) > 1 && (
+        <p className="muted-text text-sm record-sharing-note">
+          Shared across {record?.workspaceIds?.length} workspaces. Changes to
+          this record and its documents apply in all of them.
+        </p>
+      )}
       <Tabs
         label="Record sections"
         value={section[0].toUpperCase() + section.slice(1)}
@@ -460,88 +491,88 @@ export function RecordForm({
         <fieldset disabled={lifecycle.busy} className="min-w-0">
           <div hidden={section !== "details"} className="ui-stack">
             {record && !editing ? (
-              <>
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  onClick={() => setEditing(true)}
-                >
-                  Edit record
-                </button>
-                <RecordContent record={record} detailsOnly />
-              </>
+              <RecordContent record={record} detailsOnly />
             ) : (
-              <>
-                <h3>Basic information</h3>
-                {field("title", "Title", "text", true, 300)}
-                <div className="form-field">
-                  <label htmlFor="record-category">Category (required)</label>
-                  <select
-                    id="record-category"
-                    value={lifecycle.draft.category}
-                    onChange={(e) => change("category", e.target.value)}
-                    aria-invalid={!!fields.category}
-                    aria-describedby={
-                      fields.category ? "error-category" : undefined
-                    }
-                  >
-                    {Object.entries(recordCategories).map(([id, label]) => (
-                      <option key={id} value={id}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                  {fields.category && (
-                    <p id="error-category" className="auth-error">
-                      {fields.category.join(" ")}
-                    </p>
-                  )}
-                </div>
-                <div className="form-field">
-                  <label htmlFor="record-description">Description</label>
-                  <textarea
-                    id="record-description"
-                    rows={4}
-                    aria-invalid={!!fields.description}
-                    aria-describedby={
-                      fields.description ? "error-description" : undefined
-                    }
-                    maxLength={10000}
-                    value={lifecycle.draft.description}
-                    onChange={(e) => change("description", e.target.value)}
-                  />
-                  {fields.description && (
-                    <p id="error-description" className="auth-error">
-                      {fields.description.join(" ")}
-                    </p>
-                  )}
-                </div>
-                <div className="record-edit-dates">
+              <div className="record-editor">
+                <section aria-label="Record identity">
+                  {field("title", "Title", "text", true, 300)}
+                  <div className="record-field-pair">
+                    <div className="form-field">
+                      <label htmlFor="record-category">
+                        Category (required)
+                      </label>
+                      <select
+                        id="record-category"
+                        value={lifecycle.draft.category}
+                        onChange={(e) => change("category", e.target.value)}
+                        aria-invalid={!!fields.category}
+                        aria-describedby={
+                          fields.category ? "error-category" : undefined
+                        }
+                      >
+                        {Object.entries(recordCategories).map(([id, label]) => (
+                          <option key={id} value={id}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                      {fields.category && (
+                        <p id="error-category" className="auth-error">
+                          {fields.category.join(" ")}
+                        </p>
+                      )}
+                    </div>
+                    {field(
+                      "accomplishmentDate",
+                      "Accomplishment date",
+                      "date",
+                      true,
+                    )}
+                  </div>
+                </section>
+                <section aria-labelledby={formId + "-context"}>
+                  <h3 id={formId + "-context"}>Academic context</h3>
                   {field(
-                    "accomplishmentDate",
-                    "Accomplishment date",
-                    "date",
-                    true,
+                    "organization",
+                    "Organization, institution, publisher, or venue",
+                    "text",
+                    false,
+                    300,
                   )}
-                  {field("startDate", "Start date", "date")}
-                  {field("endDate", "End date", "date")}
-                </div>
-                {field(
-                  "organization",
-                  "Organization, institution, publisher, or venue",
-                  "text",
-                  false,
-                  300,
-                )}
-                {field(
-                  "collaborators",
-                  "Collaborators or contributors (comma-separated)",
-                )}
-                <p className="muted-text text-sm">
-                  Up to 50 contributors (200 characters each). Dates are
-                  calendar dates with no time zone.
-                </p>
-              </>
+                  {field(
+                    "collaborators",
+                    "Collaborators or contributors (comma-separated)",
+                  )}
+                  <p className="muted-text text-sm">
+                    Up to 50 contributors, 200 characters each.
+                  </p>
+                  <div className="record-field-pair">
+                    {field("startDate", "Start date", "date")}
+                    {field("endDate", "End date", "date")}
+                  </div>
+                </section>
+                <section aria-label="Narrative">
+                  <div className="form-field">
+                    <label htmlFor="record-description">Description</label>
+                    <textarea
+                      id="record-description"
+                      rows={7}
+                      aria-invalid={!!fields.description}
+                      aria-describedby={
+                        fields.description ? "error-description" : undefined
+                      }
+                      maxLength={10000}
+                      value={lifecycle.draft.description}
+                      onChange={(e) => change("description", e.target.value)}
+                    />
+                    {fields.description && (
+                      <p id="error-description" className="auth-error">
+                        {fields.description.join(" ")}
+                      </p>
+                    )}
+                  </div>
+                </section>
+              </div>
             )}
           </div>
           <div hidden={section !== "attachments"} className="ui-stack">
@@ -550,8 +581,8 @@ export function RecordForm({
               titleId={`${formId}-attachments-heading`}
               description={
                 durableId
-                  ? "Choose files, then Save record to upload. Selected files are kept only until you leave or refresh."
-                  : "Choose files now; they upload after the record is saved. Selected files are not retained on refresh."
+                  ? "Save record to upload selected files. Leaving or refreshing clears your selection."
+                  : "Files upload after the record is saved. Refreshing clears your selection."
               }
             >
               <FileSelection
@@ -562,8 +593,7 @@ export function RecordForm({
               {!!files.length && (
                 <p className="muted-text text-sm">
                   {files.length} selected files awaiting upload or recovery.
-                  Removing a selection does not delete an existing upload
-                  journal.
+                  Removing a selection keeps any existing upload history.
                 </p>
               )}
             </PanelSection>

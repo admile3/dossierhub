@@ -78,7 +78,9 @@ function Brand({ demonstration }: { demonstration?: ShellDemonstration }) {
       title="DossierHub — Dashboard"
     >
       <GraduationCap aria-hidden="true" size={28} />
-      <span className="workspace-label">DossierHub</span>
+      <span className="workspace-label">
+        Dossier<em>Hub</em>
+      </span>
     </Link>
   );
 }
@@ -86,8 +88,10 @@ function Brand({ demonstration }: { demonstration?: ShellDemonstration }) {
 /** Application usage is session-verified by its layout. The isolated UI kit supplies local demo actions only. */
 export function AuthenticatedShell({
   children,
+  displayName,
   demonstration,
 }: {
+  displayName?: string | null;
   demonstration?: ShellDemonstration;
   children: React.ReactNode;
 }) {
@@ -159,6 +163,7 @@ export function AuthenticatedShell({
         </nav>
         <div className="workspace-account">
           <ProfileControl
+            displayName={displayName}
             sidebar={sidebar}
             onSampleSignOut={demonstration?.onSignOut}
           />

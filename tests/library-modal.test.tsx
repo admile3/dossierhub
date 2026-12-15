@@ -222,6 +222,7 @@ it("keeps view/editor close controls outside the scrolling body and uses the sam
   expect(footer.querySelector(".muted-text")).toHaveTextContent("Created:");
   expect(footer.querySelector(".muted-text")).toHaveTextContent("Updated:");
   fireEvent.click(within(dialog).getByRole("button", { name: "Edit record" }));
+  expect(screen.getByLabelText("Title (required)")).toHaveFocus();
   fireEvent.change(screen.getByLabelText("Title (required)"), {
     target: { value: "Unsaved" },
   });

@@ -30,7 +30,11 @@ afterEach(() => {
 it("opens functional Profile and Settings surfaces, keeping real sign-out and preference behavior", async () => {
   const fetch = vi.fn().mockResolvedValue({ ok: false });
   vi.stubGlobal("fetch", fetch);
-  render(<AuthenticatedShell>Private content</AuthenticatedShell>);
+  render(
+    <AuthenticatedShell displayName="Alex Morgan">
+      Private content
+    </AuthenticatedShell>,
+  );
   const sidebar = within(
     screen.getByRole("complementary", { name: "Workspace sidebar" }),
   );
@@ -40,6 +44,7 @@ it("opens functional Profile and Settings surfaces, keeping real sign-out and pr
   );
   fireEvent.click(sidebar.getByRole("button", { name: "Profile" }));
   const profile = within(screen.getByRole("dialog", { name: "Profile" }));
+  expect(profile.getByRole("heading", { name: "Alex Morgan" })).toBeVisible();
   fireEvent.click(profile.getByRole("button", { name: "Sign out" }));
   expect(fetch).toHaveBeenCalledWith("/api/auth/session", {
     method: "DELETE",

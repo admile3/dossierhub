@@ -6,7 +6,7 @@ import { PanelEmptyState } from "@/components/shared/panel-section";
 import { Badge } from "@/components/shared/visual";
 import { useLocalToday } from "./use-local-today";
 import { taskTargetHref, taskUrgency } from "@/schemas/dashboard";
-import { ChevronRight } from "lucide-react";
+
 import { taskDueDate } from "@/schemas/dashboard";
 import {
   priorities,
@@ -42,8 +42,13 @@ export function DashboardTasks() {
     >
       <header className="dashboard-widget-header">
         <h2 id="dashboard-tasks-title">Open Tasks</h2>
-        <Link className="button button-primary" href="/requirements">
-          Manage Tasks
+        <Link
+          href="/library?action=create"
+          prefetch={false}
+          className="button campus-add"
+          aria-label="Add Academic Record"
+        >
+          + Add record
         </Link>
       </header>
       {context?.loading ? (
@@ -56,24 +61,20 @@ export function DashboardTasks() {
         <WorkspaceTasks
           key={context.selected.id}
           workspaceId={context.selected.id}
-          name={context.selected.name}
         />
       ) : (
         <PanelEmptyState
           title="Choose an academic workspace"
-          description="Select an active workspace to see its tasks. Milestone tracking is planned."
+          description="Select an active workspace to see its tasks."
         />
       )}
+      <Link className="campus-all-tasks" href="/requirements">
+        Manage Tasks
+      </Link>
     </section>
   );
 }
-function WorkspaceTasks({
-  workspaceId,
-  name,
-}: {
-  workspaceId: string;
-  name: string;
-}) {
+function WorkspaceTasks({ workspaceId }: { workspaceId: string }) {
   const today = useLocalToday();
   const [page, setPage] = useState<RequirementPage | null>(null);
   const [error, setError] = useState("");
@@ -101,10 +102,6 @@ function WorkspaceTasks({
   const tasks = page ? loadedOpenTasks(page) : [];
   return (
     <>
-      <p className="muted-text text-sm">
-        {name} · A preview from loaded requirements, not a workspace-wide task
-        list.
-      </p>
       {error ? (
         <div role="alert">
           <p>{error}</p>
@@ -153,17 +150,20 @@ function WorkspaceTasks({
                         <small>{taskUrgency(task.dueDate, today).label}</small>
                       )}
                     </div>
-                    <Badge
-                      tone={task.status === "in_progress" ? "info" : "neutral"}
-                    >
-                      {taskStatuses[task.status]}
-                    </Badge>
-                    <Badge
-                      tone={task.priority === "high" ? "danger" : "neutral"}
-                    >
-                      {priorities[task.priority]} priority
-                    </Badge>
-                    <ChevronRight size={16} aria-hidden="true" />
+                    <div className="dashboard-task-badges">
+                      <Badge
+                        tone={
+                          task.status === "in_progress" ? "info" : "neutral"
+                        }
+                      >
+                        {taskStatuses[task.status]}
+                      </Badge>
+                      <Badge
+                        tone={task.priority === "high" ? "danger" : "neutral"}
+                      >
+                        {priorities[task.priority]} priority
+                      </Badge>
+                    </div>
                   </Link>
                 </li>
               ))}
@@ -174,13 +174,13 @@ function WorkspaceTasks({
               description="Open Requirements & Tasks to review the workspace. This does not indicate track completion."
             />
           )}
-          <p className="muted-text text-sm">
-            Showing up to five open tasks, due dates first within this loaded
-            subset.
-            {page.nextCursor
-              ? " More requirements remain unloaded; open Requirements & Tasks for the full view."
-              : ""}
-          </p>
+          <div className="campus-task-foot">
+            <p className="muted-text text-sm">
+              Up to five tasks from loaded requirements, not a workspace-wide
+              task list.
+              {page.nextCursor && " More requirements remain unloaded."}
+            </p>
+          </div>
         </>
       )}
     </>
