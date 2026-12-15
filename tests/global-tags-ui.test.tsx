@@ -184,6 +184,7 @@ it("Library tag selection resets pagination and combines with existing filters",
     );
   vi.stubGlobal("fetch", fetcher);
   render(<Library initialPage={{ records: [], nextCursor: "old-cursor" }} />);
+  fireEvent.click(screen.getByRole("button", { name: "Filters" }));
   const input = screen.getByRole("combobox", { name: "Filter by tag" });
   fireEvent.focus(input);
   fireEvent.click(await screen.findByRole("option", { name: "Science" }));
@@ -198,7 +199,7 @@ it("Library tag selection resets pagination and combines with existing filters",
   expect(call[0]).toContain("status=active");
   expect(call[0]).not.toContain("cursor=");
   expect(
-    within(screen.getByRole("form", { name: "Library search" })).getByRole(
+    within(screen.getByRole("region", { name: "Academic records" })).getByRole(
       "link",
       { name: "Manage tags" },
     ),
