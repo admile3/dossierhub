@@ -1,3 +1,4 @@
+import { StarterList } from "@/features/getting-started/guide";
 import { DashboardRecentSummary } from "@/features/dashboard/recent-summary";
 import { RecentRecords } from "@/features/dashboard/recent-records";
 import { Suspense } from "react";
@@ -33,27 +34,35 @@ export default async function DashboardPage() {
     );
   }
   return (
-    <Dashboard
-      displayName={profile.displayName}
-      track={
-        <Suspense fallback={<DashboardTrackProgress loading />}>
-          <DashboardTrackSummary />
-        </Suspense>
-      }
-      recent={
-        <Suspense fallback={<RecentRecords records={null} loading />}>
-          <DashboardRecentSummary />
-        </Suspense>
-      }
-      summary={
-        <Suspense
-          fallback={
-            <RecordStatistics summary={{ total: null, active: null }} loading />
-          }
-        >
-          <DashboardRecordSummary />
-        </Suspense>
-      }
-    />
+    <>
+      {Array.isArray(profile.gettingStarted) && (
+        <StarterList initial={profile.gettingStarted} />
+      )}
+      <Dashboard
+        displayName={profile.displayName}
+        track={
+          <Suspense fallback={<DashboardTrackProgress loading />}>
+            <DashboardTrackSummary />
+          </Suspense>
+        }
+        recent={
+          <Suspense fallback={<RecentRecords records={null} loading />}>
+            <DashboardRecentSummary />
+          </Suspense>
+        }
+        summary={
+          <Suspense
+            fallback={
+              <RecordStatistics
+                summary={{ total: null, active: null }}
+                loading
+              />
+            }
+          >
+            <DashboardRecordSummary />
+          </Suspense>
+        }
+      />
+    </>
   );
 }

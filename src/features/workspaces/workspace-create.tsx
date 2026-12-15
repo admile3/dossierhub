@@ -26,11 +26,15 @@ const paths = [
 export function WorkspaceCreate({
   disabled,
   focusCreate,
+  onPathChange,
+  draftOnly = false,
   onCreate,
   onError,
 }: {
   disabled: boolean;
   focusCreate: boolean;
+  draftOnly?: boolean;
+  onPathChange?: (type: keyof typeof workspaceTypes) => void;
   onCreate: (input: {
     name: string;
     type: "phd_defense" | "tenure";
@@ -60,10 +64,12 @@ export function WorkspaceCreate({
           id="workspace-create-title"
           className="text-xl font-semibold"
         >
-          Create an academic workspace
+          {draftOnly ? "Choose your path" : "Create an academic workspace"}
         </h2>
         <p className="muted-text text-sm ui-space-top-sm">
-          Choose an academic path for this workspace.
+          {draftOnly
+            ? "You can change your path and name until you confirm on step 4."
+            : "Choose an academic path for this workspace."}
         </p>
       </div>
       <form
@@ -79,6 +85,7 @@ export function WorkspaceCreate({
           }
           try {
             await onCreate(parsed.data);
+            if (draftOnly) return;
             setType(null);
             setName("");
             setCustomName(false);
@@ -103,6 +110,7 @@ export function WorkspaceCreate({
                   checked={type === path.type}
                   onChange={() => {
                     setType(path.type);
+                    onPathChange?.(path.type);
                     if (!customName) setName(workspaceTypes[path.type]);
                   }}
                 />
@@ -144,7 +152,11 @@ export function WorkspaceCreate({
             </div>
             <div>
               <button className="button" type="submit" disabled={disabled}>
-                {disabled ? "Saving…" : "Create workspace"}
+                {draftOnly
+                  ? "Continue"
+                  : disabled
+                    ? "Saving…"
+                    : "Create workspace"}
               </button>
             </div>
           </div>

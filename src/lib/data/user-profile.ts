@@ -1,4 +1,5 @@
 import "server-only";
+import { progressSchema } from "@/schemas/getting-started";
 import type { DecodedIdToken, UserRecord } from "firebase-admin/auth";
 import { FieldValue } from "firebase-admin/firestore";
 import { adminServices } from "@/lib/firebase/admin";
@@ -15,7 +16,7 @@ function profilePath(identity: DecodedIdToken) {
   return `users/${identity.uid}`;
 }
 
-// This is the only profile write path. Both inputs come from Admin verification,
+// Only this path writes identity metadata. Both inputs come from Admin verification,
 // never from request profile fields or a client-supplied uid.
 export async function syncOwnProfile(
   identity: DecodedIdToken,
@@ -39,6 +40,7 @@ export async function syncOwnProfile(
     else
       transaction.create(ref, {
         ...metadata,
+        gettingStarted: "welcome",
         createdAt: FieldValue.serverTimestamp(),
         accountStatus: "active",
       });
@@ -50,5 +52,25 @@ export async function ownProfile(identity: DecodedIdToken) {
   const snapshot = await adminServices().db.doc(profilePath(identity)).get();
   if (!snapshot.exists || snapshot.data()?.accountStatus !== "active")
     throw new AccountUnavailableError();
-  return { displayName: snapshot.data()?.displayName as string | null };
+  const progress = progressSchema.safeParse(snapshot.data()?.gettingStarted);
+  return {
+    ...(progress.success ? { gettingStarted: progress.data } : {}),
+    displayName: snapshot.data()?.displayName as string | null,
+  };
+}
+
+export async function saveGettingStarted(
+  identity: DecodedIdToken,
+  input: unknown,
+) {
+  const progress = progressSchema.parse(input);
+  const db = adminServices().db;
+  const ref = db.doc(profilePath(identity));
+  await db.runTransaction(async (transaction) => {
+    const profile = await transaction.get(ref);
+    if (!profile.exists || profile.data()?.accountStatus !== "active")
+      throw new AccountUnavailableError();
+    transaction.update(ref, { gettingStarted: progress });
+  });
+  return { saved: true };
 }

@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   GraduationCap,
+  Compass,
   Menu,
   X,
 } from "lucide-react";
@@ -159,6 +160,15 @@ export function AuthenticatedShell({
                 }}
               />
             ))}
+            {!demonstration && (
+              <SidebarItem
+                href="/getting-started"
+                label="Getting Started"
+                icon={Compass}
+                active={pathname === "/getting-started"}
+                onClick={closeForNavigation}
+              />
+            )}
           </div>
         </nav>
         <div className="workspace-account">

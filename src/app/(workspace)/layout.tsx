@@ -41,7 +41,12 @@ export default async function WorkspaceLayout({
       <script dangerouslySetInnerHTML={{ __html: appearanceBootstrapScript }} />
       <AcademicWorkspaceProvider>
         <AuthenticatedShell displayName={profile.displayName}>
-          <WorkspaceContent serverScope={scope}>{children}</WorkspaceContent>
+          <WorkspaceContent
+            showWelcome={profile.gettingStarted === "welcome"}
+            serverScope={scope}
+          >
+            {children}
+          </WorkspaceContent>
         </AuthenticatedShell>
       </AcademicWorkspaceProvider>
     </>
