@@ -57,3 +57,13 @@ For local interactive Google testing, configure approved nonproduction Firebase 
 `npm ci`, lint, TypeScript, unit tests, and production build require no Firebase credentials. Missing browser configuration produces an accessible sign-in message; missing server credentials prevent session creation with a generic service-unavailable response. Service error pages do not expose credential details. Mocked tests verify session guards, CSRF, token rejection, profile transactions/ownership, cookie deletion, and sign-in error/loading behavior. No client security rules were opened, so no new rules emulator tests are needed.
 
 Before production approval, an administrator must complete the configuration above and perform a real Google popup login, session refresh, authenticated dashboard, profile creation/repeat sign-in, and logout check on the intended domain. These live integration checks cannot be substituted with mocked tests. Confirm disabled accounts, token revocation, cookie attributes, and origin rejection in the deployed environment. API/Firestore outages intentionally deny access.
+
+### Concept D mobile preview
+
+On the stable Concept D branch host only, phones and touch iPads use Firebase redirect sign-in. Desktop, deployment-specific hosts and the mobile popup fallback retain the existing popup path. Use the stable branch alias when sharing. Confirm the approved environment's AUTH_ORIGIN matches the alias and the Firebase authorized domains include its hostname. Register this exact additional redirect URI on the Firebase Google web OAuth client before live testing.
+
+`https://dossierhub-git-feature-concept-d-redesign-admile3s-projects.vercel.app/__/auth/handler`
+
+The same-origin route serves five fixed Firebase helper files so the iframe can use first-party storage. It forwards no request headers, cookies, query values or bodies. Only a pending flag is written by the app to tab storage. The mobile Auth instance uses memory persistence and exchanges the Google sign-in result through the existing verified session endpoint. No production domain, session policy, Firebase project or data permissions change.
+
+Check in a signed-out iPhone browser with preview access. Confirm navigation to Google in the current tab, account selection, return to the dashboard, reload, logout, Back/cancel and popup fallback. Do not paste Vercel sharing tokens into OAuth settings.
