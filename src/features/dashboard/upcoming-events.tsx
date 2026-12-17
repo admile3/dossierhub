@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CalendarDays } from "lucide-react";
 import {
@@ -32,21 +33,28 @@ export function UpcomingEvents() {
     return () => abort.abort();
   }, []);
   return (
-    <StatisticCard
-      data={{
-        id: "upcoming-events",
-        title: "Upcoming Events",
-        icon: CalendarDays,
-        value: data?.count,
-        dataState: !data
-          ? "loading"
-          : data.count === null
-            ? "unavailable"
-            : "ready",
-        unavailableReason: `Event summary unavailable. ${data?.failure ? dashboardFailureMessage(data.failure) : "Revisit Dashboard to retry."}`,
-        supportingText:
-          "Workspace native events starting in the next 30 days; all-day includes today.",
-      }}
-    />
+    <section className="campus-events">
+      <div className="dashboard-widget-header">
+        <h2>Calendar</h2>
+        <Link href="/calendar" prefetch={false} aria-label="Calendar">
+          View calendar
+        </Link>
+      </div>
+      <StatisticCard
+        data={{
+          id: "upcoming-events",
+          title: "Upcoming Events",
+          icon: CalendarDays,
+          value: data?.count,
+          dataState: !data
+            ? "loading"
+            : data.count === null
+              ? "unavailable"
+              : "ready",
+          unavailableReason: `Event summary unavailable. ${data?.failure ? dashboardFailureMessage(data.failure) : "Revisit Dashboard to retry."}`,
+          supportingText: "Next 30 days",
+        }}
+      />
+    </section>
   );
 }

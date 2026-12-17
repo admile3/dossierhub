@@ -14,6 +14,14 @@ import {
   workspaceRequest,
 } from "./workspace-context";
 
+function revealAlert(alert: HTMLDivElement | null) {
+  alert?.scrollIntoView?.({ block: "nearest" });
+}
+
+function focusRename(field: HTMLInputElement | null) {
+  field?.focus();
+}
+
 export function WorkspaceManager({
   focusCreate = false,
 }: {
@@ -122,62 +130,57 @@ export function WorkspaceManager({
       setBusy(false);
     }
   }
-  const rows = page?.workspaces ?? [];
+  const selectedId = context.selected?.id;
+  const order = (item: AcademicWorkspace) =>
+    item.id === selectedId ? 0 : item.status === "active" ? 1 : 2;
+  const rows = [...(page?.workspaces ?? [])].sort(
+    (a, b) => order(a) - order(b),
+  );
   const nextCursor = page?.nextCursor;
   return (
-    <div className="ui-section grid min-w-0 ui-stack">
-      <WorkspaceCreate
-        disabled={disabled}
-        focusCreate={focusCreate}
-        onError={setError}
-        onCreate={async (input) => {
-          await change(
-            () =>
-              workspaceRequest(
-                "/api/academic-workspaces",
-                workspaceMutation(input, "POST"),
-              ),
-            "Workspace created. Your selection has been updated if needed.",
-            "Workspace created",
-          );
-        }}
-      />
+    <div className="ui-section workspace-manager">
       <section
-        className="grid min-w-0 ui-stack"
+        className="workspace-register"
         aria-labelledby="workspace-list-title"
       >
-        <div className="flex flex-wrap items-center ui-inline">
+        <div className="workspace-register-heading">
           <h2 id="workspace-list-title" className="text-xl font-semibold">
-            Your academic workspaces
+            Your workspaces
           </h2>
-          <div
-            className="workspace-status-filter"
-            role="group"
-            aria-label="Filter workspaces"
+          <a
+            className="workspace-create-jump text-link"
+            href="#workspace-create-title"
           >
-            {(["all", "active", "archived"] as const).map((view) => (
-              <button
-                key={view}
-                type="button"
-                className="workspace-filter-option"
-                aria-pressed={status === view}
-                disabled={disabled}
-                onClick={() => {
-                  setStatus(view);
-                  setPage(null);
-                  setEditing(null);
-                  setError("");
-                  setNotice("");
-                  void loadPage(view).catch(() => {});
-                }}
-              >
-                {view[0].toUpperCase() + view.slice(1)}
-              </button>
-            ))}
-          </div>
+            New workspace
+          </a>
+        </div>
+        <div
+          className="workspace-status-filter"
+          role="group"
+          aria-label="Filter workspaces"
+        >
+          {(["all", "active", "archived"] as const).map((view) => (
+            <button
+              key={view}
+              type="button"
+              className="workspace-filter-option"
+              aria-pressed={status === view}
+              disabled={disabled}
+              onClick={() => {
+                setStatus(view);
+                setPage(null);
+                setEditing(null);
+                setError("");
+                setNotice("");
+                void loadPage(view).catch(() => {});
+              }}
+            >
+              {view[0].toUpperCase() + view.slice(1)}
+            </button>
+          ))}
         </div>
         {(error || context.error) && (
-          <div role="alert" className="surface-card">
+          <div role="alert" ref={revealAlert} className="surface-card">
             <p>{error || context.error}</p>
             <button
               className="button"
@@ -200,24 +203,28 @@ export function WorkspaceManager({
         {!loading && !error && !context.error && rows.length === 0 && (
           <p className="surface-card muted-text">
             {status === "all"
-              ? "No academic workspaces yet. Choose a path above to create your first workspace."
+              ? "No academic workspaces yet. Choose a path to create your first workspace."
               : status === "active"
-                ? "No active academic workspaces. Create one above or restore an archived workspace."
+                ? "No active academic workspaces. Create one or restore an archived workspace."
                 : "No archived academic workspaces."}
           </p>
         )}
-        <div className="grid ui-grid workspace-management-grid">
+        <div className="workspace-management-grid">
           {rows.map((item: AcademicWorkspace) => (
             <article
               key={item.id}
-              className="surface-card grid min-w-0 ui-stack"
+              className="workspace-entry"
+              aria-current={selectedId === item.id ? "true" : undefined}
+              data-status={item.status}
             >
               <div>
-                <h3 className="text-lg font-semibold">{item.name}</h3>
+                {selectedId === item.id && (
+                  <p className="workspace-current-label">Current workspace</p>
+                )}
+                <h3>{item.name}</h3>
                 <p className="muted-text text-sm">
                   {workspaceTypes[item.type]} ·{" "}
                   {item.status === "active" ? "Active" : "Archived"}
-                  {context.selected?.id === item.id ? " · Selected" : ""}
                 </p>
               </div>
               {editing === item.id ? (
@@ -245,6 +252,7 @@ export function WorkspaceManager({
                     New workspace name
                     <input
                       required
+                      ref={focusRename}
                       maxLength={150}
                       value={editName}
                       disabled={disabled}
@@ -270,12 +278,12 @@ export function WorkspaceManager({
                   </div>
                 </form>
               ) : (
-                <div className="flex flex-wrap items-center ui-inline">
-                  {item.status === "active" && (
+                <div className="workspace-entry-actions">
+                  {item.status === "active" && selectedId !== item.id && (
                     <button
                       className="button"
                       type="button"
-                      disabled={disabled || context.selected?.id === item.id}
+                      disabled={disabled}
                       onClick={() =>
                         void change(
                           () => context.select(item.id),
@@ -283,7 +291,7 @@ export function WorkspaceManager({
                         ).catch(() => {})
                       }
                     >
-                      {context.selected?.id === item.id ? "Selected" : "Select"}
+                      Select<span className="sr-only"> {item.name}</span>
                     </button>
                   )}
                   <button
@@ -343,7 +351,7 @@ export function WorkspaceManager({
         {context.selected && (
           <button
             type="button"
-            className="button button-secondary"
+            className="text-link workspace-clear"
             disabled={disabled}
             onClick={() =>
               void change(
@@ -356,6 +364,22 @@ export function WorkspaceManager({
           </button>
         )}
       </section>
+      <WorkspaceCreate
+        disabled={disabled}
+        focusCreate={focusCreate}
+        onError={setError}
+        onCreate={async (input) => {
+          await change(
+            () =>
+              workspaceRequest(
+                "/api/academic-workspaces",
+                workspaceMutation(input, "POST"),
+              ),
+            "Workspace created. Your selection has been updated if needed.",
+            "Workspace created",
+          );
+        }}
+      />
     </div>
   );
 }

@@ -66,6 +66,9 @@ export function calendarWeeks(
         ) ||
         a.start - b.start ||
         b.end - a.end ||
+        (a.entry.startTime ?? "24:00").localeCompare(
+          b.entry.startTime ?? "24:00",
+        ) ||
         a.entry.title.localeCompare(b.entry.title) ||
         a.entry.id.localeCompare(b.entry.id)
       );

@@ -37,6 +37,35 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 describe("academic library UI", () => {
+  it("leads with creation only when the workspace is confirmed empty", () => {
+    render(
+      <Library
+        initialPage={{ records: [], nextCursor: null }}
+        initialSummary={{ total: 0, active: 0 }}
+      />,
+    );
+    expect(screen.getByText("No records in this workspace yet")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Add Record" })).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "Existing records" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("form", { name: "Library search" })).toBeNull();
+    expect(
+      screen.queryByRole("navigation", { name: "Record pages" }),
+    ).toBeNull();
+  });
+  it("keeps archive access and reveals filters when only archived records exist", () => {
+    render(
+      <Library
+        initialPage={{ records: [], nextCursor: null }}
+        initialSummary={{ total: 3, active: 0 }}
+      />,
+    );
+    expect(screen.getByLabelText("View")).toBeEnabled();
+    expect(screen.getByLabelText("Category")).not.toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    expect(screen.getByLabelText("Category")).toBeVisible();
+  });
   it("shows a clear empty state and scoped search with accessible controls", () => {
     render(<Library initialPage={{ records: [], nextCursor: null }} />);
     expect(screen.getByText("No active records yet")).toBeInTheDocument();

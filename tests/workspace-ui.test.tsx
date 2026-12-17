@@ -305,6 +305,7 @@ it("renames, falls back on archive, clears when none remain, and restores withou
   mount();
   await screen.findByRole("heading", { name: "Defense" });
   fireEvent.click(screen.getByRole("button", { name: "Rename Defense" }));
+  expect(screen.getByLabelText("New workspace name")).toHaveFocus();
   fireEvent.change(screen.getByLabelText("New workspace name"), {
     target: { value: "Renamed defense" },
   });
@@ -503,4 +504,19 @@ it("keeps keyboard focus inside the menu when loading the last workspace page re
   expect(screen.getByRole("menu")).toContainElement(
     document.activeElement as HTMLElement,
   );
+});
+
+it("places the current workspace first and identifies the other selection by name", async () => {
+  rows = [workspace("Second defense", otherId), workspace("Defense")];
+  selectedId = id;
+  mount();
+  await screen.findByText("Current workspace");
+  const [current, other] = screen.getAllByRole("article");
+  expect(current).toHaveAttribute("aria-current", "true");
+  expect(
+    within(current).getByRole("heading", { name: "Defense" }),
+  ).toBeVisible();
+  expect(
+    within(other).getByRole("button", { name: "Select Second defense" }),
+  ).toBeEnabled();
 });

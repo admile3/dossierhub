@@ -421,6 +421,7 @@ export function Attachments({
                       <span className="sr-only"> {item.displayName}</span>
                     </a>
                     <CopyReferenceLink
+                      iconOnly={!!headingId}
                       reference={{
                         type: "supportingDocument",
                         recordId,

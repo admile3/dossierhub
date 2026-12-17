@@ -10,8 +10,7 @@ const paths = [
   {
     type: "phd_defense",
     icon: GraduationCap,
-    description:
-      "Organize the work leading up to your doctoral defense and final dissertation submission.",
+    description: "Plan your dissertation, committee review and final defense.",
     details:
       "Dissertation planning, research milestones, committee preparation, defense scheduling, and final submission.",
   },
@@ -19,7 +18,7 @@ const paths = [
     type: "tenure",
     icon: Landmark,
     description:
-      "Build and maintain an organized portfolio of your academic contributions and achievements.",
+      "Collect evidence of teaching, research and service for tenure review.",
     details:
       "Teaching, research, service, evidence collection, review requirements, and tenure dossier preparation.",
   },
@@ -27,11 +26,15 @@ const paths = [
 export function WorkspaceCreate({
   disabled,
   focusCreate,
+  onPathChange,
+  draftOnly = false,
   onCreate,
   onError,
 }: {
   disabled: boolean;
   focusCreate: boolean;
+  draftOnly?: boolean;
+  onPathChange?: (type: keyof typeof workspaceTypes) => void;
   onCreate: (input: {
     name: string;
     type: "phd_defense" | "tenure";
@@ -51,7 +54,7 @@ export function WorkspaceCreate({
   }, [focusCreate]);
   return (
     <section
-      className="surface-card grid min-w-0 ui-stack"
+      className="workspace-creation ui-stack"
       aria-labelledby="workspace-create-title"
     >
       <div>
@@ -61,10 +64,12 @@ export function WorkspaceCreate({
           id="workspace-create-title"
           className="text-xl font-semibold"
         >
-          Create an academic workspace
+          {draftOnly ? "Choose your path" : "Create an academic workspace"}
         </h2>
         <p className="muted-text text-sm ui-space-top-sm">
-          Choose an academic path for this workspace.
+          {draftOnly
+            ? "You can change your path and name until you confirm on step 4."
+            : "Choose an academic path for this workspace."}
         </p>
       </div>
       <form
@@ -80,6 +85,7 @@ export function WorkspaceCreate({
           }
           try {
             await onCreate(parsed.data);
+            if (draftOnly) return;
             setType(null);
             setName("");
             setCustomName(false);
@@ -93,10 +99,7 @@ export function WorkspaceCreate({
           {paths.map((path) => {
             const Icon = path.icon;
             return (
-              <label
-                key={path.type}
-                className="workspace-path-card surface-card"
-              >
+              <label key={path.type} className="workspace-path-card">
                 <input
                   className="sr-only"
                   type="radio"
@@ -107,6 +110,7 @@ export function WorkspaceCreate({
                   checked={type === path.type}
                   onChange={() => {
                     setType(path.type);
+                    onPathChange?.(path.type);
                     if (!customName) setName(workspaceTypes[path.type]);
                   }}
                 />
@@ -123,10 +127,7 @@ export function WorkspaceCreate({
                 <span id={`${id}-${path.type}-description`} className="text-sm">
                   {path.description}
                 </span>
-                <span
-                  id={`${id}-${path.type}-details`}
-                  className="muted-text text-sm"
-                >
+                <span id={`${id}-${path.type}-details`} className="sr-only">
                   {path.details}
                 </span>
               </label>
@@ -134,7 +135,7 @@ export function WorkspaceCreate({
           })}
         </fieldset>
         {type && (
-          <div className="grid ui-grid">
+          <div className="workspace-name-fields ui-stack">
             <div className="form-field">
               <label htmlFor={`${id}-name`}>Workspace name</label>
               <input
@@ -151,16 +152,19 @@ export function WorkspaceCreate({
             </div>
             <div>
               <button className="button" type="submit" disabled={disabled}>
-                {disabled ? "Saving…" : "Create workspace"}
+                {draftOnly
+                  ? "Continue"
+                  : disabled
+                    ? "Saving…"
+                    : "Create workspace"}
               </button>
             </div>
           </div>
         )}
       </form>
       <p id={`${id}-scope`} className="muted-text text-sm">
-        You can create additional workspaces later. Records stay account-wide;
-        reuse across workspaces is planned. The workflow areas described above
-        are not yet implemented modules.
+        You can use a record in more than one workspace. Official defense and
+        tenure submissions are not yet implemented modules.
       </p>
     </section>
   );

@@ -1,5 +1,11 @@
 import { getApps, initializeApp, type FirebaseApp } from "firebase/app";
-import { getAuth, type Auth } from "firebase/auth";
+import {
+  getAuth,
+  initializeAuth,
+  inMemoryPersistence,
+  browserPopupRedirectResolver,
+  type Auth,
+} from "firebase/auth";
 import { getFirestore, type Firestore } from "firebase/firestore";
 import { getStorage, type FirebaseStorage } from "firebase/storage";
 
@@ -44,4 +50,16 @@ export function firebaseServices(): {
     db: getFirestore(app),
     storage: getStorage(app),
   };
+}
+
+// Keep desktop/popup authentication on the original Firebase domain.
+export function redirectAuth() {
+  const name = "dossierhub-mobile";
+  const app =
+    getApps().find((candidate) => candidate.name === name) ??
+    initializeApp({ ...config(), authDomain: window.location.hostname }, name);
+  return initializeAuth(app, {
+    persistence: inMemoryPersistence,
+    popupRedirectResolver: browserPopupRedirectResolver,
+  });
 }

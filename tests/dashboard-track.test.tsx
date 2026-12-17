@@ -58,7 +58,7 @@ it("automatically uses the selected workspace and existing self-reported progres
   );
   expect(screen.getByText("1 of 3")).toBeVisible();
   expect(screen.getByRole("progressbar")).toHaveAttribute(
-    "aria-valuenow",
+    "value",
     "33",
   );
   expect(screen.getByRole("link", { name: "Open Track" })).toHaveAttribute(

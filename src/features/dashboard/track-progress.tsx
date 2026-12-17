@@ -29,7 +29,11 @@ export function DashboardTrackProgress({
       aria-busy={loading}
     >
       <header className="dashboard-widget-header">
-        <h2 id="dashboard-track-title">Academic Track Progress</h2>
+        <h2 id="dashboard-track-title">
+          {!loading && !unavailableReason && data
+            ? data.name
+            : "Academic Track Progress"}
+        </h2>
         <div
           className="dashboard-track-actions"
           role="group"
@@ -72,23 +76,21 @@ export function DashboardTrackProgress({
         <div
           className={`dashboard-track-primary${data.progress.percent === null ? " has-no-progress" : ""}`}
         >
-          <div className="dashboard-track-ring">
-            {data.progress.percent !== null && (
-              <ProgressIndicator
-                circular
-                value={data.progress.percent}
-                label="Self-reported track completion"
-              />
-            )}
-            <p className="muted-text text-sm">Self-reported progress</p>
-          </div>
           <div className="dashboard-track-copy">
-            <h3>{data.name}</h3>
             <div className="dashboard-track-badges">
               <Badge tone="info">{trackTypeLabels[data.type]}</Badge>
               <Badge tone={data.status === "paused" ? "warning" : "neutral"}>
                 {data.status === "paused" ? "Paused" : "Active"}
               </Badge>
+            </div>
+            <div className="dashboard-track-ring">
+              {data.progress.percent !== null && (
+                <ProgressIndicator
+                  value={data.progress.percent}
+                  label="Self-reported track completion"
+                />
+              )}
+              <p className="muted-text text-sm">Self-reported progress</p>
             </div>
             <dl className="dashboard-track-metrics">
               <div>

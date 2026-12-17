@@ -1,12 +1,5 @@
 "use client";
-import {
-  CalendarDays,
-  Building2,
-  Users,
-  Tag,
-  Tags,
-  ChevronRight,
-} from "lucide-react";
+import { Tag, Tags, ChevronRight } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
 import { recordCategories, type AcademicRecord } from "@/schemas/record";
@@ -102,34 +95,42 @@ export function RecordContent({
 }) {
   return (
     <>
-      <dl className="record-metadata record-overview">
-        {(
-          [
-            ["Accomplishment date", record.accomplishmentDate],
-            ["Start date", record.startDate],
-            ["End date", record.endDate],
-          ] as const
-        ).map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>
-              <CalendarDays size={20} aria-hidden="true" />
-              {value ? (
-                <time dateTime={value}>{readableDate(value)}</time>
-              ) : (
-                <span className="muted-text">Not provided</span>
-              )}
-            </dd>
-          </div>
-        ))}
-        <div>
-          <dt>Organization / venue</dt>
-          <dd>
-            <Building2 size={20} aria-hidden="true" />
-            <span>{record.organization || "Not provided"}</span>
-          </dd>
-        </div>
-      </dl>
+      <div className="record-citation">
+        {!!record.collaborators.length && (
+          <section aria-label="Contributors">
+            <h3 className="sr-only">Contributors</h3>
+            <ul className="citation-authors">
+              {record.collaborators.map((name, index) => (
+                <li key={index}>{name}</li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {record.organization && (
+          <p className="citation-venue">
+            <span className="sr-only">Organization / venue: </span>
+            {record.organization}
+          </p>
+        )}
+        <dl className="citation-dates">
+          {(
+            [
+              ["Accomplishment date", record.accomplishmentDate],
+              ["Start date", record.startDate],
+              ["End date", record.endDate],
+            ] as const
+          ).map(([label, value]) =>
+            value ? (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>
+                  <time dateTime={value}>{readableDate(value)}</time>
+                </dd>
+              </div>
+            ) : null,
+          )}
+        </dl>
+      </div>
       {record.description && (
         <section className="record-section" aria-label="Description">
           <h3>Description</h3>
@@ -139,21 +140,6 @@ export function RecordContent({
         </section>
       )}
       <div className="record-chip-columns">
-        <section className="record-chip-column" aria-label="Contributors">
-          <h3>
-            <Users size={21} aria-hidden="true" />
-            Contributors
-          </h3>
-          {record.collaborators.length ? (
-            <ul className="record-chips">
-              {record.collaborators.map((name, index) => (
-                <li key={`${index}-${name}`}>{name}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted-text text-sm">None added.</p>
-          )}
-        </section>
         <section
           hidden={detailsOnly}
           className="record-chip-column"
@@ -227,8 +213,8 @@ export function RecordContent({
             size={18}
             aria-hidden="true"
           />
-          <span>Details</span>
-          <span className="record-details-hint"> (click to expand)</span>
+          <span>Details</span>{" "}
+          <span className="record-details-hint">· Created and updated</span>
         </summary>
         <dl className="record-metadata ui-space-top-sm">
           <div>

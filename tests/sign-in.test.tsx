@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+// @vitest-environment-options {"url":"https://dossierhub-git-feature-concept-d-redesign-admile3s-projects.vercel.app/login"}
+import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cleanup,
@@ -13,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   services: vi.fn(),
   popup: vi.fn(),
+  redirect: vi.fn(),
+  result: vi.fn(),
   persistence: vi.fn(),
   signOut: vi.fn(),
 }));
@@ -22,6 +26,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/firebase/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/firebase/client")>()),
   firebaseServices: mocks.services,
+  redirectAuth: mocks.services,
 }));
 vi.mock("firebase/auth", () => ({
   GoogleAuthProvider: class {
@@ -30,6 +35,8 @@ vi.mock("firebase/auth", () => ({
   inMemoryPersistence: "memory",
   setPersistence: mocks.persistence,
   signInWithPopup: mocks.popup,
+  signInWithRedirect: mocks.redirect,
+  getRedirectResult: mocks.result,
   signOut: mocks.signOut,
 }));
 import { SignIn } from "@/features/auth/sign-in";
@@ -105,12 +112,10 @@ describe("Google sign-in UI", () => {
     });
     vi.stubGlobal(
       "fetch",
-      vi
-        .fn()
-        .mockResolvedValue({
-          ok: false,
-          json: async () => ({ error: "Sign-in is temporarily unavailable." }),
-        }),
+      vi.fn().mockResolvedValue({
+        ok: false,
+        json: async () => ({ error: "Sign-in is temporarily unavailable." }),
+      }),
     );
     render(<SignIn />);
     fireEvent.click(screen.getByRole("button"));
@@ -140,5 +145,58 @@ describe("Google sign-in UI", () => {
     const message = authenticationError({ code, message: "PRIVATE details" });
     expect(message.length).toBeGreaterThan(20);
     expect(message).not.toContain("PRIVATE");
+  });
+});
+
+describe("mobile Google return", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.stubGlobal("isSecureContext", true);
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
+    mocks.services.mockReturnValue({ auth: {} });
+    mocks.signOut.mockResolvedValue(undefined);
+  });
+  afterEach(() => {
+    cleanup();
+    sessionStorage.clear();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+  it("uses the current tab on iPhone and keeps popup available", async () => {
+    mocks.redirect.mockRejectedValue({ code: "auth/network-request-failed" });
+    render(<SignIn />);
+    fireEvent.click(screen.getByText("Continue with Google"));
+    await screen.findByRole("alert");
+    expect(mocks.redirect).toHaveBeenCalledOnce();
+    expect(sessionStorage.getItem("dossierhub.google.return")).toBeNull();
+    fireEvent.click(screen.getByText("Use a popup instead"));
+    await waitFor(() => expect(mocks.popup).toHaveBeenCalledOnce());
+  });
+  it("consumes the return once and signs out after server exchange", async () => {
+    sessionStorage.setItem("dossierhub.google.return", "1");
+    mocks.result.mockResolvedValue({
+      user: { getIdToken: async () => "test-token" },
+    });
+    const exchange = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal("fetch", exchange);
+    render(
+      <StrictMode>
+        <SignIn />
+      </StrictMode>,
+    );
+    await waitFor(() =>
+      expect(mocks.replace).toHaveBeenCalledWith("/dashboard"),
+    );
+    expect(exchange).toHaveBeenCalledOnce();
+    expect(mocks.result).toHaveBeenCalledOnce();
+    expect(mocks.signOut).toHaveBeenCalledOnce();
+  });
+  it("allows retry when Google returns without credentials", async () => {
+    sessionStorage.setItem("dossierhub.google.return", "1");
+    mocks.result.mockResolvedValue(null);
+    render(<SignIn />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("didn’t finish");
+    expect(screen.getByText("Continue with Google")).toBeEnabled();
+    expect(mocks.replace).not.toHaveBeenCalled();
   });
 });

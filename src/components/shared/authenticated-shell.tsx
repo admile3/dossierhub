@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   GraduationCap,
+  Compass,
   Menu,
   X,
 } from "lucide-react";
@@ -78,7 +79,9 @@ function Brand({ demonstration }: { demonstration?: ShellDemonstration }) {
       title="DossierHub — Dashboard"
     >
       <GraduationCap aria-hidden="true" size={28} />
-      <span className="workspace-label">DossierHub</span>
+      <span className="workspace-label">
+        Dossier<em>Hub</em>
+      </span>
     </Link>
   );
 }
@@ -86,8 +89,10 @@ function Brand({ demonstration }: { demonstration?: ShellDemonstration }) {
 /** Application usage is session-verified by its layout. The isolated UI kit supplies local demo actions only. */
 export function AuthenticatedShell({
   children,
+  displayName,
   demonstration,
 }: {
+  displayName?: string | null;
   demonstration?: ShellDemonstration;
   children: React.ReactNode;
 }) {
@@ -155,10 +160,20 @@ export function AuthenticatedShell({
                 }}
               />
             ))}
+            {!demonstration && (
+              <SidebarItem
+                href="/getting-started"
+                label="Getting Started"
+                icon={Compass}
+                active={pathname === "/getting-started"}
+                onClick={closeForNavigation}
+              />
+            )}
           </div>
         </nav>
         <div className="workspace-account">
           <ProfileControl
+            displayName={displayName}
             sidebar={sidebar}
             onSampleSignOut={demonstration?.onSignOut}
           />
@@ -254,9 +269,6 @@ export function AuthenticatedShell({
         <main id="workspace" tabIndex={-1} className="workspace-content">
           {children}
         </main>
-        <footer className="workspace-footer">
-          DossierHub — Built for Academics
-        </footer>
       </div>
     </div>
   );

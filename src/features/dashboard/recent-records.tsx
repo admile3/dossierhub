@@ -34,9 +34,7 @@ export function RecentRecords({
           View All Records
         </Link>
       </header>
-      <p className="muted-text text-sm">
-        Your most recently updated academic records.
-      </p>
+
       {loading ? (
         <p role="status">Loading recent records…</p>
       ) : records === null ? (
@@ -45,10 +43,7 @@ export function RecentRecords({
           description={unavailableReason}
         />
       ) : !records.length ? (
-        <PanelEmptyState
-          title="No active records yet"
-          description="Add an academic record to begin."
-        />
+        <p className="muted-text">No active records yet</p>
       ) : (
         <div className="dashboard-recent-directory">
           <div className="dashboard-recent-columns" aria-hidden="true">

@@ -70,6 +70,7 @@ export function Library({
   previewRefreshNotice?: string;
 }) {
   const toast = useToast();
+  const [expanded, setExpanded] = useState(!!initialCategory);
   const [summary, setSummary] = useState(initialSummary);
   const [targetAttachment, setTargetAttachment] = useState(
     initialTarget?.resolution.ref.type === "supportingDocument"
@@ -560,6 +561,19 @@ export function Library({
   const previewRecordId =
     detail?.id ?? (editor && editor !== "new" ? editor.id : null);
   const records = page.records;
+  const filtered = !!(applied.category || applied.keyword || applied.tag);
+  const emptyWorkspace =
+    summary?.total === 0 &&
+    !records.length &&
+    !filtered &&
+    !cursor &&
+    !page.nextCursor &&
+    !history.length &&
+    status === "active" &&
+    !keyword &&
+    !category &&
+    !tagFilter.length;
+  const paginated = !!page.nextCursor || history.length > 0;
   const main = (
     <div
       className={
@@ -631,160 +645,210 @@ export function Library({
               });
             }}
           />
-          <LibrarySummaryCards summary={summary} />
-          <ModuleToolbar label="Library controls">
-            <form
-              className="surface-card library-filter-card"
-              aria-label="Library search"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void navigate(status, null, [], {
-                  category,
-                  tag: tagFilter[0]?.id ?? "",
-                  keyword: keyword.trim(),
-                  sort,
-                });
-              }}
-            >
-              <fieldset disabled={busy} className="library-filter-fields">
-                <legend className="sr-only">Library search and filters</legend>
-                <div className="form-field">
-                  <label htmlFor="library-search">Search your library</label>
-                  <input
-                    id="library-search"
-                    type="search"
-                    placeholder="Search titles, descriptions, contributors or tags…"
-                    value={keyword}
-                    maxLength={300}
-                    onChange={(event) => setKeyword(event.target.value)}
-                  />
-                </div>
-                <div className="form-field">
-                  <label htmlFor="library-status">View</label>
-                  <select
-                    id="library-status"
-                    value={status}
-                    onChange={(event) =>
-                      void navigate(
-                        event.target.value as typeof status,
-                        null,
-                        [],
-                        {
-                          category,
-                          tag: tagFilter[0]?.id ?? "",
-                          keyword: keyword.trim(),
-                          sort,
-                        },
-                      )
-                    }
-                  >
-                    <option value="active">Active records</option>
-                    <option value="archived">Archived records</option>
-                  </select>
-                </div>
-                <div className="form-field">
-                  <label htmlFor="library-category">Category</label>
-                  <select
-                    id="library-category"
-                    value={category}
-                    onChange={(event) => {
-                      setCategory(event.target.value);
-                      void navigate(status, null, [], {
-                        category: event.target.value,
-                        tag: tagFilter[0]?.id ?? "",
-                        keyword: keyword.trim(),
-                        sort,
-                      });
-                    }}
-                  >
-                    <option value="">All categories</option>
-                    {Object.entries(recordCategories).map(([id, label]) => (
-                      <option key={id} value={id}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="form-field">
-                  <label htmlFor="library-sort">Sort records</label>
-                  <select
-                    id="library-sort"
-                    value={sort}
-                    onChange={(event) => {
-                      const next = event.target.value as LibrarySort;
-                      setSort(next);
-                      void navigate(status, null, [], {
-                        category,
-                        tag: tagFilter[0]?.id ?? "",
-                        keyword: keyword.trim(),
-                        sort: next,
-                      });
-                    }}
-                  >
-                    <option value="date-desc">Date: newest first</option>
-                    <option value="date-asc">Date: oldest first</option>
-                    <option value="title">Title: A–Z</option>
-                  </select>
-                </div>
-                <TagPicker
-                  disabled={busy}
-                  label="Filter by tag"
-                  value={tagFilter}
-                  allowCreate={false}
-                  includeArchived
-                  multiple={false}
-                  onChange={(tags) => {
-                    setTagFilter(tags);
+          {emptyWorkspace ? (
+            <section className="archive-start" aria-label="Academic records">
+              <h2 id="library-records-heading" tabIndex={-1}>
+                No records in this workspace yet
+              </h2>
+              <p>
+                Add your first academic record or choose Existing records to
+                bring in work from your account.
+              </p>
+              <Link href="/library/tags">Manage tags</Link>
+            </section>
+          ) : (
+            <>
+              <ModuleToolbar label="Library controls">
+                <form
+                  className="archive-tools"
+                  aria-label="Library search"
+                  onSubmit={(event) => {
+                    event.preventDefault();
                     void navigate(status, null, [], {
                       category,
+                      tag: tagFilter[0]?.id ?? "",
                       keyword: keyword.trim(),
                       sort,
-                      tag: tags[0]?.id ?? "",
                     });
                   }}
-                />
-                <div className="flex flex-wrap ui-inline sm:col-span-2 lg:col-span-4">
-                  <button className="button" type="submit">
-                    Search
-                  </button>
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    onClick={() => {
-                      setTagFilter([]);
-                      setKeyword("");
-                      setCategory("");
-                      setSort("date-desc");
-                      void navigate(status, null, [], {
-                        keyword: "",
-                        tag: "",
-                        category: "",
-                        sort: "date-desc",
-                      });
-                    }}
-                  >
-                    Clear filters
-                  </button>
-                  <Link
-                    href="/library/tags"
-                    className="button button-secondary"
-                  >
-                    Manage tags
-                  </Link>
-                </div>
-              </fieldset>
-            </form>
-          </ModuleToolbar>
-          <p
-            id="library-scope"
-            className="muted-text text-sm"
-            aria-live="polite"
-          >
-            {applied.keyword
-              ? `Search segment ${history.length + 1} · ${records.length} matches · ${page.scanned ?? 0} candidates checked. ${page.nextCursor ? "More records remain to search." : "End of traversal; earlier segments may contain other matches."}`
-              : `Page ${history.length + 1} · ${records.length} records${page.nextCursor ? " · More records available" : " · End of results"}`}
-            {applied.sort === "title" && " · Case-sensitive title order"}
-          </p>
+                >
+                  <fieldset disabled={busy} className="archive-fields">
+                    <legend className="sr-only">
+                      Library search and filters
+                    </legend>
+                    <div className="form-field">
+                      <label htmlFor="library-search">
+                        Search your library
+                      </label>
+                      <input
+                        id="library-search"
+                        type="search"
+                        placeholder="Title, description, contributor or tag…"
+                        value={keyword}
+                        maxLength={300}
+                        onChange={(event) => setKeyword(event.target.value)}
+                      />
+                    </div>
+                    <div className="form-field">
+                      <label htmlFor="library-status">View</label>
+                      <select
+                        id="library-status"
+                        value={status}
+                        onChange={(event) =>
+                          void navigate(
+                            event.target.value as typeof status,
+                            null,
+                            [],
+                            {
+                              category,
+                              tag: tagFilter[0]?.id ?? "",
+                              keyword: keyword.trim(),
+                              sort,
+                            },
+                          )
+                        }
+                      >
+                        <option value="active">Active records</option>
+                        <option value="archived">Archived records</option>
+                      </select>
+                    </div>
+                    <div className="form-field">
+                      <label htmlFor="library-sort">Sort records</label>
+                      <select
+                        id="library-sort"
+                        value={sort}
+                        onChange={(event) => {
+                          const next = event.target.value as LibrarySort;
+                          setSort(next);
+                          void navigate(status, null, [], {
+                            category,
+                            tag: tagFilter[0]?.id ?? "",
+                            keyword: keyword.trim(),
+                            sort: next,
+                          });
+                        }}
+                      >
+                        <option value="date-desc">Date: newest first</option>
+                        <option value="date-asc">Date: oldest first</option>
+                        <option value="title">Title: A–Z</option>
+                      </select>
+                    </div>
+                    <button className="button button-secondary" type="submit">
+                      Search
+                    </button>
+                    <button
+                      type="button"
+                      className="button button-secondary"
+                      aria-expanded={expanded}
+                      aria-controls="archive-filters"
+                      onClick={() => setExpanded(!expanded)}
+                    >
+                      Filters
+                      {category || tagFilter.length
+                        ? " (" + (Number(!!category) + tagFilter.length) + ")"
+                        : ""}
+                    </button>
+                    <div id="archive-filters" hidden={!expanded}>
+                      <div className="archive-refine">
+                        <div className="form-field">
+                          <label htmlFor="library-category">Category</label>
+                          <select
+                            id="library-category"
+                            value={category}
+                            onChange={(event) => {
+                              setCategory(event.target.value);
+                              void navigate(status, null, [], {
+                                category: event.target.value,
+                                tag: tagFilter[0]?.id ?? "",
+                                keyword: keyword.trim(),
+                                sort,
+                              });
+                            }}
+                          >
+                            <option value="">All categories</option>
+                            {Object.entries(recordCategories).map(
+                              ([id, label]) => (
+                                <option key={id} value={id}>
+                                  {label}
+                                </option>
+                              ),
+                            )}
+                          </select>
+                        </div>
+                        <TagPicker
+                          disabled={busy}
+                          label="Filter by tag"
+                          value={tagFilter}
+                          allowCreate={false}
+                          includeArchived
+                          multiple={false}
+                          onChange={(tags) => {
+                            setTagFilter(tags);
+                            void navigate(status, null, [], {
+                              category,
+                              keyword: keyword.trim(),
+                              sort,
+                              tag: tags[0]?.id ?? "",
+                            });
+                          }}
+                        />
+                      </div>
+                    </div>
+                    {(keyword ||
+                      category ||
+                      tagFilter.length > 0 ||
+                      filtered ||
+                      sort !== "date-desc") && (
+                      <div className="archive-options">
+                        <button
+                          className="button button-secondary"
+                          type="button"
+                          onClick={() => {
+                            setTagFilter([]);
+                            setKeyword("");
+                            setCategory("");
+                            setSort("date-desc");
+                            void navigate(status, null, [], {
+                              keyword: "",
+                              tag: "",
+                              category: "",
+                              sort: "date-desc",
+                            });
+                          }}
+                        >
+                          Clear filters
+                        </button>
+                        {!expanded && category && (
+                          <span>
+                            {recordCategories[category as RecordCategory]}
+                          </span>
+                        )}
+                        {!expanded && tagFilter[0] && (
+                          <span>#{tagFilter[0].name}</span>
+                        )}
+                      </div>
+                    )}
+                  </fieldset>
+                </form>
+              </ModuleToolbar>
+              <p
+                hidden={
+                  !paginated &&
+                  !filtered &&
+                  applied.sort !== "title" &&
+                  records.length > 0
+                }
+                id="library-scope"
+                className="muted-text text-sm"
+                aria-live="polite"
+              >
+                {applied.keyword
+                  ? `Search segment ${history.length + 1} · ${records.length} matches · ${page.scanned ?? 0} candidates checked. ${page.nextCursor ? "More records remain to search." : "End of traversal; earlier segments may contain other matches."}`
+                  : `Page ${history.length + 1} · ${records.length} records${page.nextCursor ? " · More records available" : " · End of results"}`}
+                {applied.sort === "title" && " · Case-sensitive title order"}
+              </p>
+            </>
+          )}
           <div
             role="status"
             aria-live="polite"
@@ -804,106 +868,127 @@ export function Library({
               </button>
             </div>
           )}
-          <section
-            className="surface-card library-directory"
-            aria-label="Academic records"
-            aria-busy={busy}
-            aria-describedby="library-scope"
-          >
-            <div className="library-directory-bar">
-              <h2
-                id="library-records-heading"
-                className="library-directory-heading"
-                tabIndex={-1}
+          {!emptyWorkspace && (
+            <>
+              <section
+                className="library-directory"
+                aria-label="Academic records"
+                aria-busy={busy}
+                aria-describedby="library-scope"
               >
-                Your records
-              </h2>
-              <SegmentedControl
-                label="Directory view"
-                options={["Card view", "List view"]}
-                value={directoryView === "cards" ? "Card view" : "List view"}
-                icons={{
-                  "Card view": <LayoutGrid size={16} aria-hidden="true" />,
-                  "List view": <List size={16} aria-hidden="true" />,
-                }}
-                onChange={(value) => {
-                  const next = value === "Card view" ? "cards" : "list";
-                  setDirectoryView(next);
-                  try {
-                    localStorage.setItem("dossierhub.library-view", next);
-                  } catch {
-                    /* Persistence is optional. */
-                  }
-                }}
-              />
-            </div>
-            {records.length === 0 ? (
-              <div className="surface-card">
-                <h3 className="font-semibold">
-                  {applied.keyword && (page.nextCursor || history.length > 0)
-                    ? "No matches in this search segment"
-                    : applied.keyword || applied.category
-                      ? "No matching records"
-                      : !cursor
-                        ? status === "active"
-                          ? "No active records yet"
-                          : "No archived records"
-                        : "No more records"}
-                </h3>
-                <p className="muted-text mt-2">
-                  {page.nextCursor && applied.keyword
-                    ? "More records remain. Choose Continue search to keep searching your library."
-                    : applied.keyword || applied.category
-                      ? "Try a different search or category. Earlier search segments may contain matches."
-                      : !cursor && status === "active"
-                        ? "Add your first academic accomplishment to begin your library."
-                        : "Try another view or return to a previous page."}
-                </p>
-              </div>
-            ) : (
-              <RecordDirectory
-                page={page}
-                disabled={busy}
-                view={directoryView}
-                selectedId={
-                  detail?.id ??
-                  (editor && editor !== "new" ? editor.id : undefined)
-                }
-                onView={(record) => openRecord(record)}
-                onAttachments={(record) =>
-                  openRecord(record, false, "attachments")
-                }
-                onEdit={(record) => openRecord(record, true)}
-                onStatus={(record) =>
-                  leaveThen(() => void changeStatus(record))
-                }
-              />
-            )}
-          </section>
-          <nav className="flex flex-wrap ui-inline" aria-label="Record pages">
-            <button
-              className="button button-secondary"
-              disabled={busy || !history.length}
-              onClick={() =>
-                void navigate(
-                  status,
-                  history[history.length - 1],
-                  history.slice(0, -1),
-                )
-              }
-            >
-              {applied.keyword ? "Previous search segment" : "Previous page"}
-            </button>
-            <button
-              className="button button-secondary"
-              disabled={busy || !page.nextCursor}
-              onClick={() =>
-                void navigate(status, page.nextCursor, [...history, cursor])
-              }
-            >
-              {applied.keyword ? "Continue search" : "Next page"}
-            </button>
-          </nav>
+                <div className="library-directory-bar">
+                  <h2
+                    id="library-records-heading"
+                    className="sr-only focus:not-sr-only"
+                    tabIndex={-1}
+                  >
+                    Your records
+                  </h2>
+                  <div className="archive-options">
+                    <LibrarySummaryCards summary={summary} />
+                    <Link href="/library/tags">Manage tags</Link>
+                  </div>
+                  <SegmentedControl
+                    label="Directory view"
+                    options={["Card view", "List view"]}
+                    value={
+                      directoryView === "cards" ? "Card view" : "List view"
+                    }
+                    icons={{
+                      "Card view": <LayoutGrid size={16} aria-hidden="true" />,
+                      "List view": <List size={16} aria-hidden="true" />,
+                    }}
+                    onChange={(value) => {
+                      const next = value === "Card view" ? "cards" : "list";
+                      setDirectoryView(next);
+                      try {
+                        localStorage.setItem("dossierhub.library-view", next);
+                      } catch {
+                        /* Persistence is optional. */
+                      }
+                    }}
+                  />
+                </div>
+                {records.length === 0 ? (
+                  <div className="archive-start">
+                    <h3 className="font-semibold">
+                      {applied.keyword &&
+                      (page.nextCursor || history.length > 0)
+                        ? "No matches in this search segment"
+                        : filtered
+                          ? "No matching records"
+                          : !cursor
+                            ? status === "active"
+                              ? "No active records yet"
+                              : "No archived records"
+                            : "No more records"}
+                    </h3>
+                    <p className="muted-text mt-2">
+                      {page.nextCursor && applied.keyword
+                        ? "More records remain. Choose Continue search to keep searching your library."
+                        : filtered
+                          ? "Clear filters or try a different search. Earlier segments may contain matches."
+                          : !cursor && status === "active"
+                            ? "Add your first academic accomplishment to begin your library."
+                            : "Try another view or return to a previous page."}
+                    </p>
+                  </div>
+                ) : (
+                  <RecordDirectory
+                    page={page}
+                    disabled={busy}
+                    view={directoryView}
+                    selectedId={
+                      detail?.id ??
+                      (editor && editor !== "new" ? editor.id : undefined)
+                    }
+                    onView={(record) => openRecord(record)}
+                    onAttachments={(record) =>
+                      openRecord(record, false, "attachments")
+                    }
+                    onEdit={(record) => openRecord(record, true)}
+                    onStatus={(record) =>
+                      leaveThen(() => void changeStatus(record))
+                    }
+                  />
+                )}
+              </section>
+              {(paginated || !summary) && (
+                <nav
+                  className="flex flex-wrap ui-inline"
+                  aria-label="Record pages"
+                >
+                  <button
+                    className="button button-secondary"
+                    disabled={busy || !history.length}
+                    onClick={() =>
+                      void navigate(
+                        status,
+                        history[history.length - 1],
+                        history.slice(0, -1),
+                      )
+                    }
+                  >
+                    {applied.keyword
+                      ? "Previous search segment"
+                      : "Previous page"}
+                  </button>
+                  <button
+                    className="button button-secondary"
+                    disabled={busy || !page.nextCursor}
+                    onClick={() =>
+                      void navigate(status, page.nextCursor, [
+                        ...history,
+                        cursor,
+                      ])
+                    }
+                  >
+                    {applied.keyword ? "Continue search" : "Next page"}
+                  </button>
+                </nav>
+              )}
+            </>
+          )}
         </>
       )}
       {previewOnly && (editor || detail) && (
@@ -1036,6 +1121,7 @@ export function Library({
     <div className="library-module">
       <WorkspaceFrame
         resizable
+        defaultPanelWidth={552}
         panel={
           editor || detail ? (
             <RecordForm

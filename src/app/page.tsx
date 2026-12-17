@@ -1,51 +1,38 @@
 import Link from "next/link";
-import { AppShell } from "@/components/shared/app-shell";
-import { PageHeader } from "@/components/shared/page-header";
-const pillars = [
-  {
-    title: "Academic library",
-    detail:
-      "Maintain one canonical record of accomplishments and supporting evidence.",
-  },
-  {
-    title: "Preparation",
-    detail:
-      "Organize requirements, portfolios, and milestones by academic track.",
-  },
-  {
-    title: "Dossier builder",
-    detail: "Assemble reusable records into structured, versioned submissions.",
-  },
-];
+import { ArrowRight } from "lucide-react";
+import { PublicShell } from "@/components/shared/public-shell";
+
 export default function Home() {
   return (
-    <AppShell>
-      <PageHeader
-        appearance="plain"
-        title="Your academic work, organized"
-        description="A foundation preview for graduate defense preparation and faculty promotion and tenure. Sign in to begin your private workspace."
-      >
+    <PublicShell>
+      <section className="public-intro">
+        <h1>
+          Your academic work, <em>organized.</em>
+        </h1>
+        <p>
+          Keep your records and supporting documents together as you prepare for
+          a doctoral defense or tenure review.
+        </p>
         <Link href="/login" className="button">
-          Sign in
+          Sign in <ArrowRight size={18} aria-hidden="true" />
         </Link>
-      </PageHeader>
-      <div className="mt-8 grid gap-4 md:grid-cols-3">
-        {pillars.map((p) => (
-          <section
-            key={p.title}
-            className="rounded-xl border bg-white p-6"
-            style={{ borderColor: "var(--border)" }}
-          >
-            <h2 className="font-semibold">{p.title}</h2>
-            <p
-              className="mt-3 text-sm leading-6"
-              style={{ color: "var(--muted)" }}
-            >
-              {p.detail}
-            </p>
-          </section>
-        ))}
+      </section>
+      <div className="public-paths">
+        <section>
+          <h2>Doctoral defense</h2>
+          <p>
+            Map out your dissertation milestones, keep committee meetings on the
+            calendar, and track the revisions still on your list.
+          </p>
+        </section>
+        <section>
+          <h2>Tenure review</h2>
+          <p>
+            Collect publications, teaching evaluations, and service records.
+            Link the evidence to your review requirements as you go.
+          </p>
+        </section>
       </div>
-    </AppShell>
+    </PublicShell>
   );
 }

@@ -17,7 +17,11 @@ vi.mock("@/lib/firebase/admin", () => ({
     },
   }),
 }));
-import { syncOwnProfile, ownProfile } from "@/lib/data/user-profile";
+import {
+  saveGettingStarted,
+  syncOwnProfile,
+  ownProfile,
+} from "@/lib/data/user-profile";
 const identity = { uid: "owner" } as DecodedIdToken;
 const user = {
   uid: "owner",
@@ -40,6 +44,7 @@ describe("server-only profile authorization", () => {
         uid: "owner",
         displayName: "Scholar",
         accountStatus: "active",
+        gettingStarted: "welcome",
         createdAt: expect.anything(),
         updatedAt: expect.anything(),
       }),
@@ -106,4 +111,25 @@ describe("server-only profile authorization", () => {
     ).rejects.toThrow();
     expect(mocks.doc).not.toHaveBeenCalled();
   });
+});
+it("stores guide progress only on the verified active account", async () => {
+  mocks.get.mockResolvedValue({
+    exists: true,
+    data: () => ({ accountStatus: "active" }),
+  });
+  mocks.update.mockClear();
+  await saveGettingStarted(identity, ["record"]);
+  expect(mocks.doc).toHaveBeenCalledWith("users/owner");
+  expect(mocks.update).toHaveBeenCalledWith(expect.anything(), {
+    gettingStarted: ["record"],
+  });
+  mocks.get.mockResolvedValue({
+    exists: true,
+    data: () => ({ accountStatus: "disabled" }),
+  });
+  await expect(saveGettingStarted(identity, "done")).rejects.toThrow();
+  await expect(
+    saveGettingStarted(identity, { uid: "other" }),
+  ).rejects.toThrow();
+  expect(mocks.update).toHaveBeenCalledTimes(1);
 });

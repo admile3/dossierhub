@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { WelcomeActions } from "./welcome";
-import { Workspaces } from "./workspaces";
+
 import { RecordStatistics } from "./record-statistics";
 import { UpcomingEvents } from "./upcoming-events";
 import { RecentRecords } from "./recent-records";
@@ -21,17 +21,18 @@ export function Dashboard({
   return (
     <div className="dashboard-foundation ui-stack">
       <WelcomeActions displayName={displayName} />
-      <div className="dashboard-kpis">
-        {summary ?? (
-          <RecordStatistics summary={{ total: null, active: null }} />
-        )}
-        <UpcomingEvents />
-      </div>
-      <div className="dashboard-foundation-grid">
-        {track ?? <DashboardTrackProgress loading />}
-        <Workspaces />
-        {recent ?? <RecentRecords records={null} />}
-        <DashboardTasks />
+      <div className="campus-columns">
+        <div className="campus-column">
+          <DashboardTasks />
+          {recent ?? <RecentRecords records={null} />}
+          {summary ?? (
+            <RecordStatistics summary={{ total: null, active: null }} />
+          )}
+        </div>
+        <div className="campus-column">
+          <UpcomingEvents />
+          {track ?? <DashboardTrackProgress loading />}
+        </div>
       </div>
     </div>
   );

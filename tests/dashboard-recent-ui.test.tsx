@@ -170,8 +170,8 @@ it("renders consistent preview columns without institution text and preserves fu
     within(directory as HTMLElement).getByText("Last Updated", { exact: true }),
   ).toBeInTheDocument();
   expect(
-    screen.getByText("Your most recently updated academic records."),
-  ).toBeVisible();
+    screen.queryByText("Your most recently updated academic records."),
+  ).not.toBeInTheDocument();
   expect(
     within(directory as HTMLElement).queryByText("University"),
   ).not.toBeInTheDocument();

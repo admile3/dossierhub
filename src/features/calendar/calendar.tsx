@@ -218,16 +218,24 @@ export function Calendar() {
             label: event.allDay
               ? "Calendar appointment · All day"
               : `Calendar appointment · ${event.startTime} ${event.timeZone}`,
-            time: event.allDay ? "All day" : timeLabel(event.startTime),
+            time: event.allDay
+              ? "All day"
+              : day === event.startDate
+                ? timeLabel(event.startTime)
+                : "Continues",
             spanStart: event.startDate,
             spanEnd,
             kind: "native",
+            startTime:
+              event.allDay || day !== event.startDate ? "" : event.startTime,
+            timeZone: event.timeZone,
             eventId: event.id,
           });
     }
     return projected.sort(
       (a, b) =>
         a.date.localeCompare(b.date) ||
+        (a.startTime ?? "24:00").localeCompare(b.startTime ?? "24:00") ||
         a.title.localeCompare(b.title) ||
         a.id.localeCompare(b.id),
     );
@@ -412,19 +420,13 @@ export function Calendar() {
                 ]}
               />
             }
-            description="Plan appointments alongside dates from your account-wide Record Library."
             navigation={
               <ModuleToolbar
                 label="Calendar navigation"
                 actions={
                   <>
-                    <span
-                      className="module-view-indicator"
-                      aria-label="Current calendar view"
-                    >
-                      Month
-                    </span>
                     <button
+                      title="Refresh calendar"
                       className="button button-secondary"
                       disabled={records.loading || natives.loading}
                       onClick={() => {
@@ -434,12 +436,19 @@ export function Calendar() {
                         });
                       }}
                     >
-                      <RefreshCw size={16} aria-hidden="true" />
-                      <span>Refresh</span>
+                      <RefreshCw size={18} aria-hidden="true" />
+                      <span className="sr-only">Refresh</span>
                     </button>
                   </>
                 }
               >
+                <h2
+                  id="calendar-month-heading"
+                  tabIndex={-1}
+                  data-record-preview-focus
+                >
+                  {monthLabel(month)}
+                </h2>
                 <div className="ui-inline flex flex-wrap">
                   <button
                     className="button button-secondary"
@@ -474,14 +483,6 @@ export function Calendar() {
                     <ChevronRight size={18} aria-hidden="true" />
                   </button>
                 </div>
-
-                <h2
-                  id="calendar-month-heading"
-                  tabIndex={-1}
-                  data-record-preview-focus
-                >
-                  {monthLabel(month)}
-                </h2>
               </ModuleToolbar>
             }
             utilities={
@@ -626,14 +627,16 @@ export function Calendar() {
             aria-labelledby="calendar-month-heading"
           >
             <div className="calendar-coverage" aria-live="polite" role="status">
-              {records.error || natives.error
-                ? "Some calendar entries couldn’t be loaded."
-                : recordIncomplete ||
-                    nativeIncomplete ||
-                    records.loading ||
-                    natives.loading
-                  ? "Finishing calendar loading…"
-                  : "Calendar is up to date."}
+              {records.error || natives.error ? (
+                "Some calendar entries couldn’t be loaded."
+              ) : recordIncomplete ||
+                nativeIncomplete ||
+                records.loading ||
+                natives.loading ? (
+                "Finishing calendar loading…"
+              ) : (
+                <span className="sr-only">Calendar is up to date.</span>
+              )}
               {(records.error || natives.error) && (
                 <button
                   className="text-link"
@@ -733,23 +736,16 @@ export function Calendar() {
                     aria-label={`${entry.label} · ${entry.title}`}
                     onClick={() => openEntry(entry)}
                   >
-                    <span className="calendar-day-icon" aria-hidden="true">
-                      {entry.recordId ? (
-                        <FileText size={21} />
-                      ) : (
-                        <CalendarDays size={21} />
-                      )}
+                    <span className="day-schedule-time" aria-hidden="true">
+                      {entry.recordId ? <FileText size={21} /> : entry.time}
                     </span>
                     <span>
-                      <small>
-                        {entry.recordId ? entry.label : "Calendar event"}
-                      </small>
                       <strong>{entry.title}</strong>
-                      {entry.eventId && (
-                        <span className="muted-text text-sm">
-                          {entry.label.replace("Calendar appointment · ", "")}
-                        </span>
-                      )}
+                      <span className="muted-text text-sm">
+                        {entry.recordId
+                          ? entry.label
+                          : entry.timeZone || "Calendar event"}
+                      </span>
                       {entry.category && entry.status && (
                         <span className="record-badges">
                           <RecordCategoryBadge category={entry.category} />
